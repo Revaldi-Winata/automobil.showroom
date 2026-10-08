@@ -1,0 +1,26 @@
+{
+  "name": "autodealer-apps",
+  "version": "1.0.0",
+  "private": true,
+  "description": "AutoMobil - Integrated Dealer Management System (IMS)",
+  "scripts": {
+    "dev:backend": "cd backend && npm run start:dev",
+    "dev:frontend": "cd frontend && npm run dev",
+    "build:backend": "cd backend && npm run build",
+    "build:frontend": "cd frontend && npm run build",
+    "build": "npm run build:backend && npm run build:frontend",
+    "seed": "cd backend && npm run seed",
+    "prisma:studio": "cd backend && npm run prisma:studio",
+    "prisma:push": "cd backend && npm run prisma:push"
+  },
+  "keywords": [
+    "automobil",
+    "dealer-management",
+    "nestjs",
+    "react",
+    "prisma",
+    "mysql"
+  ],
+  "author": "Revaldi Winata & Team",
+  "license": "ISC"
+}
