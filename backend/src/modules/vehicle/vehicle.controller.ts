@@ -1,6 +1,7 @@
 import {
   Controller,
   Get,
+  Post,
   Patch,
   Param,
   Query,
@@ -60,5 +61,29 @@ export class VehicleController {
     @CurrentUser('id') userId: number,
   ) {
     return this.vehicleService.updateStatus(id, newStatus, userId, notes);
+  }
+
+  @Post()
+  @ApiOperation({ summary: 'Registrasi unit kendaraan baru ke inventaris dealer' })
+  async create(
+    @Body()
+    body: {
+      vin: string;
+      variantId?: number;
+      modelName?: string;
+      brandName?: string;
+      price?: number | string;
+      engineNumber?: string;
+      plateNumber?: string;
+      color?: string;
+      manufactureYear?: number;
+      odometer?: number;
+      status?: VehicleStatus;
+      description?: string;
+      branch?: string;
+    },
+    @CurrentUser('id') userId?: number,
+  ) {
+    return this.vehicleService.create(body, userId);
   }
 }

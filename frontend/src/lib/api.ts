@@ -8,7 +8,9 @@ export const api = axios.create({
 });
 
 api.interceptors.request.use((config) => {
-  const token = localStorage.getItem('token');
+  const token =
+    localStorage.getItem('automobil_auth_token') ||
+    localStorage.getItem('token');
   if (token && config.headers) {
     config.headers.Authorization = `Bearer ${token}`;
   }
@@ -20,11 +22,356 @@ api.interceptors.response.use(
   (error) => {
     if (error.response?.status === 401) {
       // Don't auto-redirect on check /me failure
-      if (!error.config.url.includes('/auth/me')) {
+      if (!error.config?.url?.includes('/auth/me')) {
+        localStorage.removeItem('automobil_auth_token');
         localStorage.removeItem('token');
+        localStorage.removeItem('automobil_auth_user');
         localStorage.removeItem('user');
       }
     }
     return Promise.reject(error);
   }
 );
+
+// Standard Response Envelope
+export interface ApiResponse<T> {
+  success: boolean;
+  statusCode: number;
+  data: T;
+  message?: string;
+}
+
+// 1. Dashboard Summary Data Contract (GET /api/reports/dashboard)
+export interface MonthlyRevenueSummary {
+  amount: number;
+  totalRevenue: number;
+  targetRevenue: number;
+  pacingPercentage: number;
+  currency: string;
+  formatted: string;
+  amountEur?: number;
+  targetEur?: number;
+  formattedEur?: string;
+}
+
+export interface SpkBookingsSummary {
+  total: number;
+  confirmed: number;
+  pending: number;
+  thisWeek: number;
+}
+
+export interface PendingLeasesSummary {
+  total: number;
+  submitted: number;
+  underReview: number;
+}
+
+export interface ServiceBacklogSummary {
+  total: number;
+  inProgress: number;
+  waitingParts: number;
+  totalStalls: number;
+  stallUtilizationPercent: number;
+}
+
+export interface ShowroomReadySummary {
+  availableUnits: number;
+  totalBays: number;
+  ratio: number;
+  percentage: number;
+  formatted: string;
+}
+
+export interface TestDriveQueueSummary {
+  activeConfirmed: number;
+  capacity: number;
+  ratio: number;
+  percentage: number;
+  formatted: string;
+}
+
+export interface DashboardSummaryData {
+  monthlyRevenue: MonthlyRevenueSummary;
+  spkBookings: SpkBookingsSummary;
+  pendingLeases: PendingLeasesSummary;
+  serviceBacklog: ServiceBacklogSummary;
+  showroomReady: ShowroomReadySummary;
+  testDriveQueue: TestDriveQueueSummary;
+  vehicles?: {
+    total: number;
+    available: number;
+    reserved: number;
+    sold: number;
+  };
+  sales?: {
+    monthlyRevenue: number;
+    activeLeads: number;
+    testDrivesThisMonth: number;
+    spkBookingsThisWeek: number;
+  };
+  workshop?: {
+    activeWorkOrders: number;
+    completedThisMonth: number;
+    serviceBacklog: number;
+  };
+  inventoryAlerts?: {
+    lowStockPartsCount: number;
+  };
+}
+
+// 2. Executive KPI & Recharts Chart Data (GET /api/reports/kpi)
+export interface RevenueTrendItem {
+  month: string;
+  monthKey?: string;
+  revenue: number;
+  omzet?: number;
+  target: number;
+  orderCount?: number;
+  formattedRevenue?: string;
+  formattedTarget?: string;
+}
+
+export interface BranchFleetItem {
+  branch: string;
+  name?: string;
+  branchCode?: string;
+  totalFleet: number;
+  activeFleet: number;
+  available: number;
+  testDrive: number;
+  maintenance: number;
+  utilizationRate: number;
+  capacity: number;
+}
+
+export interface KpiReportData {
+  kpi?: {
+    totalVehicles: number;
+    availableVehicles: number;
+    totalOrders: number;
+    totalLeads: number;
+    activeWorkOrders: number;
+  };
+  revenueTrend: RevenueTrendItem[];
+  branchFleet: BranchFleetItem[];
+  fleetUtilization?: BranchFleetItem[];
+  recentActivity?: Array<{
+    title: string;
+    time: string;
+    type: string;
+  }>;
+}
+
+// 3. Vehicle Inventory Types (GET /api/vehicles, POST /api/vehicles, PATCH /api/vehicles/:id/status)
+export interface BackendVehicle {
+  id: number;
+  variantId: number;
+  vin: string;
+  engineNumber: string;
+  plateNumber?: string;
+  color: string;
+  odometer: number;
+  manufactureYear: number;
+  price: string | number;
+  status: 'AVAILABLE' | 'RESERVED' | 'SOLD' | 'INACTIVE';
+  description?: string;
+  isTradeInStock?: boolean;
+  branch?: string;
+  createdAt?: string;
+  updatedAt?: string;
+  variant?: {
+    id: number;
+    modelId: number;
+    name: string;
+    year: number;
+    engineCapacity?: number;
+    transmission: string;
+    fuelType: string;
+    seatCapacity?: number;
+    basePrice: string | number;
+    model?: {
+      id: number;
+      brandId: number;
+      name: string;
+      category: string;
+      brand?: {
+        id: number;
+        name: string;
+        country?: string;
+        logoUrl?: string;
+      };
+    };
+  };
+  photos?: Array<{
+    id: number;
+    photoUrl: string;
+    isPrimary: boolean;
+    caption?: string;
+  }>;
+}
+
+export interface CreateVehiclePayload {
+  vin: string;
+  modelName?: string;
+  brandName?: string;
+  variantId?: number;
+  price?: number | string;
+  branch?: string;
+  color?: string;
+  powertrain?: string;
+  batteryRange?: string;
+  transmission?: string;
+  odometer?: number;
+  manufactureYear?: number;
+  status?: string;
+  description?: string;
+}
+
+// High-Fidelity Offline / Dev Fallbacks
+export const FALLBACK_DASHBOARD_SUMMARY: DashboardSummaryData = {
+  monthlyRevenue: {
+    amount: 8450000000,
+    totalRevenue: 8450000000,
+    targetRevenue: 10000000000,
+    pacingPercentage: 84.5,
+    currency: 'IDR',
+    formatted: 'Rp 8.450.000.000',
+    amountEur: 497058.82,
+    targetEur: 588235.29,
+    formattedEur: '€4.82M',
+  },
+  spkBookings: {
+    total: 342,
+    confirmed: 280,
+    pending: 62,
+    thisWeek: 342,
+  },
+  pendingLeases: {
+    total: 48,
+    submitted: 30,
+    underReview: 18,
+  },
+  serviceBacklog: {
+    total: 12,
+    inProgress: 8,
+    waitingParts: 4,
+    totalStalls: 14,
+    stallUtilizationPercent: 85.7,
+  },
+  showroomReady: {
+    availableUnits: 78,
+    totalBays: 100,
+    ratio: 0.78,
+    percentage: 78.0,
+    formatted: '78/100 bays (78%)',
+  },
+  testDriveQueue: {
+    activeConfirmed: 25,
+    capacity: 40,
+    ratio: 0.625,
+    percentage: 63.0,
+    formatted: '25/40 fleet (63%)',
+  },
+  vehicles: {
+    total: 25,
+    available: 16,
+    reserved: 5,
+    sold: 4,
+  },
+  sales: {
+    monthlyRevenue: 8450000000,
+    activeLeads: 38,
+    testDrivesThisMonth: 24,
+    spkBookingsThisWeek: 342,
+  },
+  workshop: {
+    activeWorkOrders: 12,
+    completedThisMonth: 48,
+    serviceBacklog: 12,
+  },
+  inventoryAlerts: {
+    lowStockPartsCount: 3,
+  },
+};
+
+export const FALLBACK_CHART_DATA: KpiReportData = {
+  revenueTrend: [
+    { month: 'May', revenue: 2.8, target: 2.5, orderCount: 190 },
+    { month: 'Jun', revenue: 3.2, target: 2.8, orderCount: 230 },
+    { month: 'Jul', revenue: 3.6, target: 3.0, orderCount: 270 },
+    { month: 'Aug', revenue: 4.1, target: 3.4, orderCount: 310 },
+    { month: 'Sep', revenue: 4.5, target: 3.8, orderCount: 325 },
+    { month: 'Oct', revenue: 4.82, target: 4.0, orderCount: 342 },
+  ],
+  branchFleet: [
+    { branch: 'BSD', totalFleet: 90, activeFleet: 78, available: 48, testDrive: 30, maintenance: 12, utilizationRate: 86.6, capacity: 100 },
+    { branch: 'SCBD', totalFleet: 70, activeFleet: 64, available: 42, testDrive: 22, maintenance: 6, utilizationRate: 91.4, capacity: 80 },
+    { branch: 'PIK 2', totalFleet: 60, activeFleet: 52, available: 34, testDrive: 18, maintenance: 8, utilizationRate: 86.6, capacity: 70 },
+    { branch: 'Surabaya', totalFleet: 55, activeFleet: 44, available: 26, testDrive: 18, maintenance: 11, utilizationRate: 80.0, capacity: 60 },
+    { branch: 'Bandung', totalFleet: 45, activeFleet: 36, available: 20, testDrive: 16, maintenance: 9, utilizationRate: 80.0, capacity: 50 },
+  ],
+};
+
+// ==========================================
+// API CLIENT SERVICE METHODS
+// ==========================================
+
+export const fetchDashboardSummary = async (): Promise<DashboardSummaryData> => {
+  try {
+    const response = await api.get('/reports/dashboard');
+    return response.data?.data ?? response.data ?? FALLBACK_DASHBOARD_SUMMARY;
+  } catch (error) {
+    console.warn('fetchDashboardSummary: using fallback data due to network error', error);
+    return FALLBACK_DASHBOARD_SUMMARY;
+  }
+};
+
+export const fetchChartData = async (): Promise<KpiReportData> => {
+  try {
+    const response = await api.get('/reports/kpi');
+    const data = response.data?.data ?? response.data;
+    if (data && data.revenueTrend && data.revenueTrend.length > 0) {
+      return data;
+    }
+    return FALLBACK_CHART_DATA;
+  } catch (error) {
+    console.warn('fetchChartData: using fallback data due to network error', error);
+    return FALLBACK_CHART_DATA;
+  }
+};
+
+export const fetchVehicles = async (params?: {
+  brandId?: number;
+  modelId?: number;
+  status?: string;
+  search?: string;
+}): Promise<BackendVehicle[]> => {
+  try {
+    const response = await api.get('/vehicles', { params });
+    const list = response.data?.data ?? response.data;
+    if (Array.isArray(list)) {
+      return list;
+    }
+    return [];
+  } catch (error) {
+    console.warn('fetchVehicles: error fetching live inventory', error);
+    return [];
+  }
+};
+
+export const createVehicle = async (
+  payload: CreateVehiclePayload
+): Promise<BackendVehicle> => {
+  const response = await api.post('/vehicles', payload);
+  return response.data?.data ?? response.data;
+};
+
+export const updateVehicleStatus = async (
+  id: number | string,
+  status: string,
+  notes?: string
+): Promise<BackendVehicle> => {
+  const response = await api.patch(`/vehicles/${id}/status`, { status, notes });
+  return response.data?.data ?? response.data;
+};

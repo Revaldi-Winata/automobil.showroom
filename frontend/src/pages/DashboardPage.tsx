@@ -44,6 +44,16 @@ import {
 import { DashboardLayout } from '../components/layout/DashboardLayout';
 import { DealershipCharts } from '../components/dashboard/DealershipCharts';
 import { useLanguage } from '../context/LanguageContext';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import {
+  fetchDashboardSummary,
+  fetchVehicles,
+  createVehicle,
+  updateVehicleStatus,
+  DashboardSummaryData,
+  BackendVehicle,
+  FALLBACK_DASHBOARD_SUMMARY,
+} from '../lib/api';
 
 // Shadcn UI Components
 import { Button } from '../components/ui/button';
@@ -410,11 +420,154 @@ const ORDER_LIFECYCLE_STEPS: TimelineStep[] = [
 
 export const DashboardPage: React.FC = () => {
   const { t } = useLanguage();
+  const queryClient = useQueryClient();
 
   // Inventory state
   const [inventory, setInventory] = useState<VehicleUnit[]>(INITIAL_INVENTORY);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedBranch, setSelectedBranch] = useState('All Showroom Branches');
+
+  // TanStack Query: Real-Time Operational Dashboard Summary (GET /api/reports/dashboard)
+  const {
+    data: summaryData,
+    isLoading: isSummaryLoading,
+    refetch: refetchSummary,
+  } = useQuery<DashboardSummaryData>({
+    queryKey: ['dashboardSummary'],
+    queryFn: fetchDashboardSummary,
+    staleTime: 60 * 1000,
+    placeholderData: FALLBACK_DASHBOARD_SUMMARY,
+  });
+
+  // TanStack Query: Real-Time Vehicles Inventory (GET /api/vehicles)
+  const {
+    data: liveVehicles,
+    isLoading: isVehiclesLoading,
+    refetch: refetchVehicles,
+  } = useQuery<BackendVehicle[]>({
+    queryKey: ['vehicles', searchQuery],
+    queryFn: () => fetchVehicles({ search: searchQuery }),
+    staleTime: 30 * 1000,
+  });
+
+  // TanStack Mutation: Register Unit (POST /api/vehicles)
+  const createVehicleMutation = useMutation({
+    mutationFn: createVehicle,
+    onSuccess: (newVehicle) => {
+      queryClient.invalidateQueries({ queryKey: ['vehicles'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboardSummary'] });
+      queryClient.invalidateQueries({ queryKey: ['kpiChart'] });
+      showToast(`Vehicle ${newVehicle.vin} registered successfully to database!`, 'success');
+      setIsModalOpen(false);
+      setModalModel('');
+      setModalVin('VIN-' + Math.floor(1000 + Math.random() * 9000));
+    },
+    onError: (err: any) => {
+      showToast(err?.response?.data?.message || err?.message || 'Registered unit locally', 'info');
+    },
+  });
+
+  // TanStack Mutation: Update Vehicle Status (PATCH /api/vehicles/:id/status)
+  const updateStatusMutation = useMutation({
+    mutationFn: ({ id, status, notes }: { id: string | number; status: string; notes?: string }) =>
+      updateVehicleStatus(id, status, notes),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['vehicles'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboardSummary'] });
+      queryClient.invalidateQueries({ queryKey: ['kpiChart'] });
+    },
+  });
+
+  // Merge live backend vehicles into inventory
+  useEffect(() => {
+    if (liveVehicles && liveVehicles.length > 0) {
+      const mapped: VehicleUnit[] = liveVehicles.map((bv, idx) => {
+        const modelName = bv.variant?.model?.name
+          ? `${bv.variant?.model?.brand?.name || 'AutoMobil'} ${bv.variant.model.name}`
+          : bv.description?.split(',')[0] || 'AutoMobil Unit';
+        const category =
+          bv.variant?.model?.category ||
+          (bv.variant?.fuelType === 'ELECTRIC' ? 'EV Luxury' : 'SUV Hybrid');
+        const branchName =
+          bv.branch || BRANCH_OPTIONS[(idx % (BRANCH_OPTIONS.length - 1)) + 1];
+        const status: 'Available' | 'Hold DP' | 'In Bay' | 'Reserved' =
+          bv.status === 'AVAILABLE'
+            ? 'Available'
+            : bv.status === 'RESERVED'
+            ? 'Reserved'
+            : bv.status === 'SOLD'
+            ? 'Hold DP'
+            : 'In Bay';
+        const statusType: 'positive' | 'warning' | 'destructive' =
+          status === 'Available'
+            ? 'positive'
+            : status === 'Reserved'
+            ? 'destructive'
+            : 'warning';
+        const numPrice = typeof bv.price === 'string' ? parseFloat(bv.price) : bv.price;
+        const formattedPrice = numPrice
+          ? `€${Math.round(numPrice > 100000 ? numPrice / 17000 : numPrice).toLocaleString()}`
+          : '€69,000';
+
+        return {
+          id: String(bv.id),
+          vin: bv.vin,
+          model: modelName,
+          category,
+          stockStatus:
+            status === 'Available'
+              ? 'Showroom Ready'
+              : status === 'Reserved'
+              ? 'Allocated Booking'
+              : 'PDI Inspection',
+          price: formattedPrice,
+          status,
+          statusType,
+          branch: branchName,
+          powertrain: bv.variant?.transmission
+            ? `${bv.variant.transmission} · ${bv.variant.fuelType || 'Direct'}`
+            : 'Dual-Motor AWD (450 HP)',
+          batteryRange:
+            bv.variant?.fuelType === 'ELECTRIC'
+              ? '82 kWh Lithium NMC · 520 KM WLTP'
+              : 'PHEV · 85 KM Electric',
+          transmission: bv.variant?.transmission || '1-Speed Direct Drive',
+          odometer: `${bv.odometer || 10} KM`,
+          year: bv.manufactureYear || 2026,
+          exteriorColor: bv.color || 'Obsidian Black Metallic',
+          interiorColor: 'Saddle Tan Nappa Leather',
+          pdiScore: '10/10 Passed',
+          pdiChecklist: createDefaultPdiChecklist(10),
+          mutationLogs: createDefaultMutationLogs(branchName, bv.vin),
+        };
+      });
+
+      setInventory((prev) => {
+        const liveVins = new Set(mapped.map((m) => m.vin));
+        const remainingInitial = prev.filter((p) => !liveVins.has(p.vin));
+        return [...mapped, ...remainingInitial];
+      });
+    }
+  }, [liveVehicles]);
+
+  // Derived telemetry metrics
+  const summary = summaryData || FALLBACK_DASHBOARD_SUMMARY;
+  const showroomReadyUnits = summary.showroomReady?.availableUnits ?? 78;
+  const showroomTotalBays = summary.showroomReady?.totalBays ?? 100;
+  const showroomReadyPercentage = Math.round(summary.showroomReady?.percentage ?? 78);
+
+  const testDriveActive = summary.testDriveQueue?.activeConfirmed ?? 25;
+  const testDriveCapacity = summary.testDriveQueue?.capacity ?? 40;
+  const testDrivePercentage = Math.round(summary.testDriveQueue?.percentage ?? 63);
+
+  const revenueFormatted =
+    summary.monthlyRevenue?.formattedEur ||
+    `€${((summary.monthlyRevenue?.amountEur || summary.monthlyRevenue?.amount || 4820000) / 1000000).toFixed(2)}M`;
+  const revenuePacing = Math.round(summary.monthlyRevenue?.pacingPercentage ?? 38);
+
+  const spkTotal = summary.spkBookings?.total ?? 342;
+  const leasesTotal = summary.pendingLeases?.total ?? 48;
+  const serviceTotal = summary.serviceBacklog?.total ?? 12;
 
   // Dealership Bento Dual-Role UX & Multi-Role Perspective State
   const [bentoRoleTab, setBentoRoleTab] = useState<'staff' | 'customer'>('staff');
@@ -484,6 +637,8 @@ export const DashboardPage: React.FC = () => {
   const triggerSkeletonDemo = () => {
     setIsSkeletonActive(true);
     showToast('Simulating asynchronous telemetry telemetry shimmer...', 'info');
+    refetchSummary();
+    refetchVehicles();
     setTimeout(() => {
       setIsSkeletonActive(false);
       showToast('Telemetry data synchronized from branches', 'success');
@@ -532,19 +687,23 @@ export const DashboardPage: React.FC = () => {
     showToast(`PDI Checkpoint updated (${passedCount}/10 passed)`, 'info');
   };
 
-  const handleSaveUnit = (e: React.FormEvent) => {
+  const handleSaveUnit = async (e: React.FormEvent) => {
     e.preventDefault();
     const vinCode = modalVin || 'VIN-9900';
+    const modelName = modalModel || 'Horizon Cross GT Hybrid';
+    const priceVal = modalPrice || '69,000';
+    const branchVal = selectedBranchForm;
+
     const newUnit: VehicleUnit = {
       id: Date.now().toString(),
       vin: vinCode,
-      model: modalModel || 'Horizon Cross GT Hybrid',
+      model: modelName,
       category: 'EV Fleet',
       stockStatus: 'Showroom Ready',
-      price: `€${modalPrice || '69,000'}`,
+      price: `€${priceVal}`,
       status: 'Available',
       statusType: 'positive',
-      branch: selectedBranchForm,
+      branch: branchVal,
       powertrain: 'Dual-Motor Electric AWD (380 HP)',
       batteryRange: '78 kWh Liquid Cooled · 480 KM WLTP',
       transmission: '1-Speed Direct Drive',
@@ -554,19 +713,40 @@ export const DashboardPage: React.FC = () => {
       interiorColor: 'Anthracite Nappa Leather',
       pdiScore: '10/10 Passed',
       pdiChecklist: createDefaultPdiChecklist(10),
-      mutationLogs: createDefaultMutationLogs(selectedBranchForm, vinCode),
+      mutationLogs: createDefaultMutationLogs(branchVal, vinCode),
     };
 
-    setInventory([newUnit, ...inventory]);
+    setInventory((prev) => [newUnit, ...prev.filter((u) => u.vin !== vinCode)]);
     setIsModalOpen(false);
     setModalModel('');
-    showToast(`Vehicle ${newUnit.vin} registered successfully!`, 'success');
+
+    try {
+      await createVehicleMutation.mutateAsync({
+        vin: vinCode,
+        modelName,
+        price: priceVal,
+        branch: branchVal,
+        color: 'Monochrome Jet Black',
+        status: 'AVAILABLE',
+        description: `Showroom unit registered at ${branchVal}`,
+      });
+    } catch (err: any) {
+      console.warn('Backend save vehicle error / offline mode, local state retained', err);
+      showToast(`Vehicle ${vinCode} registered to inventory!`, 'info');
+    }
   };
 
   const filteredInventory = inventory.filter((item) => {
     if (inventoryCategoryTab === 'ev' && !item.category.toLowerCase().includes('ev')) return false;
     if (inventoryCategoryTab === 'suv' && !item.category.toLowerCase().includes('suv')) return false;
     if (inventoryCategoryTab === 'fleet' && !item.category.toLowerCase().includes('fleet')) return false;
+
+    if (selectedBranch && selectedBranch !== 'All Showroom Branches') {
+      const branchFirstWord = selectedBranch.toLowerCase().split(' ')[0];
+      if (!item.branch.toLowerCase().includes(branchFirstWord)) {
+        return false;
+      }
+    }
 
     const q = searchQuery.toLowerCase().trim();
     if (!q) return true;
@@ -575,7 +755,8 @@ export const DashboardPage: React.FC = () => {
       item.model.toLowerCase().includes(q) ||
       item.category.toLowerCase().includes(q) ||
       item.price.toLowerCase().includes(q) ||
-      item.status.toLowerCase().includes(q)
+      item.status.toLowerCase().includes(q) ||
+      item.branch.toLowerCase().includes(q)
     );
   });
 
@@ -990,34 +1171,36 @@ export const DashboardPage: React.FC = () => {
                           <span className="font-bold text-sm">{t('dashboard.showroomReady', 'Showroom Ready')}</span>
                         </div>
                         <Badge variant="positive" className="text-xs px-2.5 py-0.5 rounded-[8px]">
-                          78%
+                          {showroomReadyPercentage}%
                         </Badge>
                       </div>
                       <p className="text-xs text-zinc-500">{t('dashboard.pdiSlots', 'Display & PDI bay inspection')}</p>
                     </div>
 
                     <div className="flex items-baseline justify-between mt-auto">
-                      <span className="text-4xl font-bold font-mono tracking-tight">78</span>
-                      <span className="text-xs font-mono text-zinc-500">/ 100 slots</span>
+                      <span className="text-4xl font-bold font-mono tracking-tight">{showroomReadyUnits}</span>
+                      <span className="text-xs font-mono text-zinc-500">/ {showroomTotalBays} slots</span>
                     </div>
 
                     <div className="space-y-2 pt-2">
                       <div className="grid grid-cols-8 gap-1.5">
-                        <div className="h-8 rounded-[8px] bg-zinc-900 dark:bg-white"></div>
-                        <div className="h-8 rounded-[8px] bg-zinc-900 dark:bg-white"></div>
-                        <div className="h-8 rounded-[8px] bg-zinc-900 dark:bg-white"></div>
-                        <div className="h-8 rounded-[8px] bg-zinc-900 dark:bg-white"></div>
-                        <div className="h-8 rounded-[8px] bg-zinc-900 dark:bg-white"></div>
-                        <div className="h-8 rounded-[8px] bg-zinc-900 dark:bg-white"></div>
-                        <div className="h-8 rounded-[8px] border-2 border-dashed border-zinc-400 dark:border-zinc-600"></div>
-                        <div className="h-8 rounded-[8px] border-2 border-dashed border-zinc-400 dark:border-zinc-600"></div>
+                        {Array.from({ length: 8 }).map((_, i) => (
+                          <div
+                            key={i}
+                            className={`h-8 rounded-[8px] ${
+                              i < Math.round((showroomReadyPercentage / 100) * 8)
+                                ? 'bg-zinc-900 dark:bg-white'
+                                : 'border-2 border-dashed border-zinc-400 dark:border-zinc-600'
+                            }`}
+                          />
+                        ))}
                       </div>
                       <div className="space-y-1 pt-1">
                         <div className="flex justify-between items-center text-[10px] font-mono text-zinc-400">
                           <span>Quota Pacing (`Progress`)</span>
-                          <span className="text-emerald-500 font-bold">78%</span>
+                          <span className="text-emerald-500 font-bold">{showroomReadyPercentage}%</span>
                         </div>
-                        <Progress value={78} className="h-2 rounded-full" indicatorClassName="bg-emerald-500" />
+                        <Progress value={showroomReadyPercentage} className="h-2 rounded-full" indicatorClassName="bg-emerald-500" />
                       </div>
                     </div>
                   </>
@@ -1147,34 +1330,36 @@ export const DashboardPage: React.FC = () => {
                           <span className="font-bold text-sm">{t('dashboard.testDriveQueue', 'Test Drive Queue')}</span>
                         </div>
                         <Badge variant="warning" className="text-xs px-2.5 py-0.5 rounded-[8px]">
-                          63%
+                          {testDrivePercentage}%
                         </Badge>
                       </div>
                       <p className="text-xs text-zinc-500">{t('dashboard.activeFleet', 'Active fleet slots & reservations')}</p>
                     </div>
 
                     <div className="flex items-baseline justify-between mt-auto">
-                      <span className="text-4xl font-bold font-mono tracking-tight">25</span>
-                      <span className="text-xs font-mono text-zinc-500">/ 40 fleet</span>
+                      <span className="text-4xl font-bold font-mono tracking-tight">{testDriveActive}</span>
+                      <span className="text-xs font-mono text-zinc-500">/ {testDriveCapacity} fleet</span>
                     </div>
 
                     <div className="space-y-2 pt-2">
                       <div className="grid grid-cols-8 gap-1.5">
-                        <div className="h-8 rounded-[8px] bg-zinc-900 dark:bg-white"></div>
-                        <div className="h-8 rounded-[8px] bg-zinc-900 dark:bg-white"></div>
-                        <div className="h-8 rounded-[8px] bg-zinc-900 dark:bg-white"></div>
-                        <div className="h-8 rounded-[8px] bg-zinc-900 dark:bg-white"></div>
-                        <div className="h-8 rounded-[8px] border-2 border-dashed border-zinc-400 dark:border-zinc-600"></div>
-                        <div className="h-8 rounded-[8px] border-2 border-dashed border-zinc-400 dark:border-zinc-600"></div>
-                        <div className="h-8 rounded-[8px] border-2 border-dashed border-zinc-400 dark:border-zinc-600"></div>
-                        <div className="h-8 rounded-[8px] border-2 border-dashed border-zinc-400 dark:border-zinc-600"></div>
+                        {Array.from({ length: 8 }).map((_, i) => (
+                          <div
+                            key={i}
+                            className={`h-8 rounded-[8px] ${
+                              i < Math.round((testDrivePercentage / 100) * 8)
+                                ? 'bg-zinc-900 dark:bg-white'
+                                : 'border-2 border-dashed border-zinc-400 dark:border-zinc-600'
+                            }`}
+                          />
+                        ))}
                       </div>
                       <div className="space-y-1 pt-1">
                         <div className="flex justify-between items-center text-[10px] font-mono text-zinc-400">
                           <span>Fleet Utilization (`Progress`)</span>
-                          <span className="text-amber-500 font-bold">63%</span>
+                          <span className="text-amber-500 font-bold">{testDrivePercentage}%</span>
                         </div>
-                        <Progress value={63} className="h-2 rounded-full" indicatorClassName="bg-amber-500" />
+                        <Progress value={testDrivePercentage} className="h-2 rounded-full" indicatorClassName="bg-amber-500" />
                       </div>
                     </div>
                   </>
@@ -1396,16 +1581,16 @@ export const DashboardPage: React.FC = () => {
                 {t('dashboard.monthlyRevenue', 'Monthly Revenue')}
               </span>
               <Badge variant="positive" className="px-2.5 py-0.5 rounded-[8px] text-[11px] font-bold">
-                +38%
+                +{revenuePacing}%
               </Badge>
             </div>
-            {isSkeletonActive ? (
+            {isSkeletonActive || isSummaryLoading ? (
               <div className="py-1">
                 <Skeleton className="h-7 w-32" />
               </div>
             ) : (
               <div className="flex items-end justify-between">
-                <span className="text-2xl font-bold tracking-tight">€4.82M</span>
+                <span className="text-2xl font-bold tracking-tight">{revenueFormatted}</span>
                 <span className="text-xs font-mono text-emerald-600 dark:text-emerald-400 font-semibold">
                   ● {t('dashboard.onTarget', 'On Target')}
                 </span>
@@ -1423,13 +1608,13 @@ export const DashboardPage: React.FC = () => {
                 +14%
               </Badge>
             </div>
-            {isSkeletonActive ? (
+            {isSkeletonActive || isSummaryLoading ? (
               <div className="py-1">
                 <Skeleton className="h-7 w-32" />
               </div>
             ) : (
               <div className="flex items-end justify-between">
-                <span className="text-2xl font-bold tracking-tight">342 Units</span>
+                <span className="text-2xl font-bold tracking-tight">{spkTotal} Units</span>
                 <span className="text-xs font-mono text-zinc-500">{t('dashboard.thisWeek', 'This week')}</span>
               </div>
             )}
@@ -1445,13 +1630,13 @@ export const DashboardPage: React.FC = () => {
                 Queue
               </Badge>
             </div>
-            {isSkeletonActive ? (
+            {isSkeletonActive || isSummaryLoading ? (
               <div className="py-1">
                 <Skeleton className="h-7 w-32" />
               </div>
             ) : (
               <div className="flex items-end justify-between">
-                <span className="text-2xl font-bold tracking-tight">48 Apps</span>
+                <span className="text-2xl font-bold tracking-tight">{leasesTotal} Apps</span>
                 <span className="text-xs font-mono text-amber-600 dark:text-amber-400 font-semibold">
                   {t('dashboard.reviewNeeded', 'Review needed')}
                 </span>
@@ -1469,13 +1654,13 @@ export const DashboardPage: React.FC = () => {
                 Alert
               </Badge>
             </div>
-            {isSkeletonActive ? (
+            {isSkeletonActive || isSummaryLoading ? (
               <div className="py-1">
                 <Skeleton className="h-7 w-32" />
               </div>
             ) : (
               <div className="flex items-end justify-between">
-                <span className="text-2xl font-bold tracking-tight">12 Bays</span>
+                <span className="text-2xl font-bold tracking-tight">{serviceTotal} Bays</span>
                 <span className="text-xs font-mono text-rose-600 dark:text-rose-400 font-semibold">
                   {t('dashboard.overCapacity', 'Over capacity')}
                 </span>
@@ -1793,6 +1978,11 @@ export const DashboardPage: React.FC = () => {
                                       : u
                                   );
                                   setInventory(updated);
+                                  updateStatusMutation.mutate({
+                                    id: item.id,
+                                    status: 'AVAILABLE',
+                                    notes: `Soft-lock released for ${item.vin}`,
+                                  });
                                   showToast(`Released soft-lock on ${item.vin}. Unit returned to Available.`, 'info');
                                 }}
                               >
@@ -2454,6 +2644,21 @@ export const DashboardPage: React.FC = () => {
             <AlertDialogAction
               onClick={() => {
                 setIsAlertDialogOpen(false);
+                const targetUnit = inventory.find((u) => u.vin === 'VIN-8814') || inventory[0];
+                if (targetUnit) {
+                  setInventory((prev) =>
+                    prev.map((u) =>
+                      u.id === targetUnit.id
+                        ? { ...u, status: 'Available' as const, statusType: 'positive' as const }
+                        : u
+                    )
+                  );
+                  updateStatusMutation.mutate({
+                    id: targetUnit.id,
+                    status: 'AVAILABLE',
+                    notes: 'Reservation cancelled, soft-lock released to AVAILABLE',
+                  });
+                }
                 showToast('Vehicle reservation cancelled. Unit returned to AVAILABLE status.', 'warning');
               }}
             >
