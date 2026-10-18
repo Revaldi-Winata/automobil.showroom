@@ -13,6 +13,7 @@ import { AfterSalesModule } from './modules/after-sales/after-sales.module';
 import { WorkshopModule } from './modules/workshop/workshop.module';
 import { SparePartsModule } from './modules/spare-parts/spare-parts.module';
 import { ReportingModule } from './modules/reporting/reporting.module';
+import { ReportsModule } from './modules/reports/reports.module';
 import { AIAssistantModule } from './modules/ai-assistant/ai-assistant.module';
 
 @Module({
@@ -33,6 +34,7 @@ import { AIAssistantModule } from './modules/ai-assistant/ai-assistant.module';
     WorkshopModule,
     SparePartsModule,
     ReportingModule,
+    ReportsModule,
     AIAssistantModule,
   ],
   providers: [PrismaService],
