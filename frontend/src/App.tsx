@@ -1,54 +1,80 @@
 import React from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import { CustomerLayout } from '@/components/layout/CustomerLayout';
-import { BackofficeLayout } from '@/components/layout/BackofficeLayout';
+import { ThemeProvider } from './context/ThemeContext';
+import { LanguageProvider } from './context/LanguageContext';
+import { AuthProvider, useAuth } from './context/AuthContext';
+import { LoginPage } from './pages/auth/LoginPage';
+import { RegisterPage } from './pages/auth/RegisterPage';
+import { ForgotPasswordPage } from './pages/auth/ForgotPasswordPage';
+import { VerifyOtpPage } from './pages/auth/VerifyOtpPage';
+import { ResetPasswordPage } from './pages/auth/ResetPasswordPage';
+import { DashboardPage } from './pages/DashboardPage';
+import { LibraryPage } from './pages/LibraryPage';
 
-// Public Pages
-import { LandingPage } from '@/features/vehicle/pages/LandingPage';
-import { CatalogPage } from '@/features/vehicle/pages/CatalogPage';
-import { CreditSimulatorPage } from '@/features/finance/pages/CreditSimulatorPage';
-import { TestDrivePage } from '@/features/test-drive/pages/TestDrivePage';
-import { LoginPage } from '@/features/auth/pages/LoginPage';
-
-// Backoffice Pages
-import { DashboardOverviewPage } from '@/features/reporting/pages/DashboardOverviewPage';
-import { InventoryManagementPage } from '@/features/vehicle/pages/InventoryManagementPage';
-import { CrmPipelinePage } from '@/features/crm/pages/CrmPipelinePage';
-import { SalesOrderPage } from '@/features/sales/pages/SalesOrderPage';
-import { FinancePage } from '@/features/finance/pages/FinancePage';
-import { WorkshopPage } from '@/features/workshop/pages/WorkshopPage';
-import { SparePartsPage } from '@/features/spare-parts/pages/SparePartsPage';
-import { ReportingPage } from '@/features/reporting/pages/ReportingPage';
+// Protected Route Wrapper
+const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { isAuthenticated } = useAuth();
+  if (!isAuthenticated) {
+    return <Navigate to="/login" replace />;
+  }
+  return <>{children}</>;
+};
 
 export const App: React.FC = () => {
   return (
-    <BrowserRouter>
-      <Routes>
-        {/* Public Customer Portal Routes */}
-        <Route element={<CustomerLayout />}>
-          <Route path="/" element={<LandingPage />} />
-          <Route path="/catalog" element={<CatalogPage />} />
-          <Route path="/credit-simulator" element={<CreditSimulatorPage />} />
-          <Route path="/test-drive" element={<TestDrivePage />} />
-          <Route path="/login" element={<LoginPage />} />
-        </Route>
+    <ThemeProvider>
+      <LanguageProvider>
+        <AuthProvider>
+          <BrowserRouter>
+            <Routes>
+              {/* Default redirect: Straight to dashboard (protected) */}
+              <Route path="/" element={<Navigate to="/dashboard" replace />} />
 
-        {/* Protected Backoffice Staff Portal Routes */}
-        <Route path="/backoffice" element={<BackofficeLayout />}>
-          <Route index element={<DashboardOverviewPage />} />
-          <Route path="inventory" element={<InventoryManagementPage />} />
-          <Route path="crm" element={<CrmPipelinePage />} />
-          <Route path="sales" element={<SalesOrderPage />} />
-          <Route path="finance" element={<FinancePage />} />
-          <Route path="workshop" element={<WorkshopPage />} />
-          <Route path="spare-parts" element={<SparePartsPage />} />
-          <Route path="reporting" element={<ReportingPage />} />
-        </Route>
+              {/* Authentication Flow Routes */}
+              <Route path="/login" element={<LoginPage />} />
+              <Route path="/auth/login" element={<LoginPage />} />
+              <Route path="/register" element={<RegisterPage />} />
+              <Route path="/auth/register" element={<RegisterPage />} />
+              <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+              <Route path="/auth/forgot-password" element={<ForgotPasswordPage />} />
+              <Route path="/verify-otp" element={<VerifyOtpPage />} />
+              <Route path="/auth/verify-otp" element={<VerifyOtpPage />} />
+              <Route path="/reset-password" element={<ResetPasswordPage />} />
+              <Route path="/auth/reset-password" element={<ResetPasswordPage />} />
 
-        {/* Fallback */}
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
-    </BrowserRouter>
+              {/* Authenticated Dealership Backoffice Dashboard & Library UI/UX Hub */}
+              <Route
+                path="/dashboard"
+                element={
+                  <ProtectedRoute>
+                    <DashboardPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/dashboard/library"
+                element={
+                  <ProtectedRoute>
+                    <DashboardPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/library"
+                element={
+                  <ProtectedRoute>
+                    <DashboardPage />
+                  </ProtectedRoute>
+                }
+              />
+
+              {/* Fallback */}
+              <Route path="*" element={<Navigate to="/dashboard" replace />} />
+            </Routes>
+          </BrowserRouter>
+        </AuthProvider>
+      </LanguageProvider>
+    </ThemeProvider>
   );
 };
 
