@@ -7,7 +7,20 @@ export default {
   ],
   theme: {
     extend: {
+      fontFamily: {
+        sans: ['"Plus Jakarta Sans"', '"Outfit"', '"Montserrat"', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+        mono: ['"JetBrains Mono"', 'monospace'],
+        display: ['"Plus Jakarta Sans"', '"Outfit"', 'sans-serif'],
+      },
       colors: {
+        canvas: {
+          DEFAULT: '#F1F2F4',
+          dark: '#141517',
+        },
+        surface: {
+          DEFAULT: '#F8F9FA',
+          dark: '#1A1B1E',
+        },
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",
         ring: "hsl(var(--ring))",
