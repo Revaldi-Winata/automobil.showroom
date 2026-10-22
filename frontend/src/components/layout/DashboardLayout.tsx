@@ -3,6 +3,10 @@ import {
   Layers,
   PanelLeftClose,
   PanelLeft,
+  LayoutDashboard,
+  CarFront,
+  Users,
+  Wrench,
   Component,
   Sun,
   Moon,
@@ -11,6 +15,7 @@ import {
   Settings,
   ExternalLink,
   ChevronUp,
+  LucideIcon,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
@@ -20,9 +25,20 @@ import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { Button } from '../ui/button';
 import { Badge } from '../ui/badge';
 import { Separator } from '../ui/separator';
+import { Tooltip } from '../ui/tooltip';
 
 export interface DashboardLayoutProps {
   children?: React.ReactNode;
+}
+
+interface NavItemConfig {
+  id: string;
+  labelKey: string;
+  defaultLabel: string;
+  path: string;
+  icon: LucideIcon;
+  badge?: string;
+  exact?: boolean;
 }
 
 export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
@@ -63,6 +79,119 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
     navigate('/login');
   };
 
+  // Operational navigation items
+  const operationalItems: NavItemConfig[] = [
+    {
+      id: 'dashboard',
+      labelKey: 'sidebar.dashboard',
+      defaultLabel: 'Ringkasan Dasbor',
+      path: '/dashboard',
+      icon: LayoutDashboard,
+      exact: true,
+    },
+    {
+      id: 'inventory',
+      labelKey: 'sidebar.inventory',
+      defaultLabel: 'Inventaris Unit',
+      path: '/dashboard/inventory',
+      icon: CarFront,
+    },
+    {
+      id: 'crm',
+      labelKey: 'sidebar.crm',
+      defaultLabel: 'CRM & Test Drive',
+      path: '/dashboard/crm',
+      icon: Users,
+    },
+    {
+      id: 'workshop',
+      labelKey: 'sidebar.workshop',
+      defaultLabel: 'Bengkel & Servis',
+      path: '/dashboard/workshop',
+      icon: Wrench,
+    },
+  ];
+
+  // Design system & catalog items
+  const systemItems: NavItemConfig[] = [
+    {
+      id: 'library',
+      labelKey: 'sidebar.library',
+      defaultLabel: 'Library UI/UX',
+      path: '/dashboard/library',
+      icon: Component,
+      badge: '36 UI',
+    },
+  ];
+
+  // Helper to test if a navigation link is currently active
+  const isNavActive = (item: NavItemConfig) => {
+    if (item.exact || item.path === '/dashboard') {
+      return location.pathname === '/dashboard' || location.pathname === '/dashboard/';
+    }
+    if (item.id === 'library') {
+      return (
+        location.pathname.startsWith('/dashboard/library') ||
+        location.pathname.startsWith('/library')
+      );
+    }
+    return location.pathname.startsWith(item.path);
+  };
+
+  const renderNavItem = (item: NavItemConfig) => {
+    const active = isNavActive(item);
+    const label = t(item.labelKey, item.defaultLabel);
+    const Icon = item.icon;
+
+    if (isSidebarCollapsed) {
+      return (
+        <Tooltip key={item.id} content={label} side="right">
+          <Link
+            to={item.path}
+            className={`w-10 h-10 mx-auto rounded-[14px] flex items-center justify-center transition-all cursor-pointer ${
+              active
+                ? 'bg-zinc-800 text-white shadow-tinted-sm ring-1 ring-zinc-700'
+                : 'text-zinc-400 hover:text-white hover:bg-zinc-800/60'
+            }`}
+            aria-label={label}
+          >
+            <Icon className="w-5 h-5 shrink-0" />
+          </Link>
+        </Tooltip>
+      );
+    }
+
+    return (
+      <Link
+        key={item.id}
+        to={item.path}
+        className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-[14px] transition-all cursor-pointer group ${
+          active
+            ? 'bg-zinc-800 text-white font-semibold text-xs shadow-tinted-sm border border-zinc-700/80'
+            : 'text-zinc-400 hover:text-white hover:bg-zinc-800/50 font-medium text-xs border border-transparent'
+        }`}
+        title={label}
+      >
+        <div className="flex items-center gap-3 min-w-0">
+          <Icon
+            className={`w-4 h-4 shrink-0 transition-colors ${
+              active ? 'text-white' : 'text-zinc-400 group-hover:text-white'
+            }`}
+          />
+          <span className="sidebar-text truncate">{label}</span>
+        </div>
+
+        {item.badge ? (
+          <span className="text-[10px] font-mono px-1.5 py-0.5 rounded-[6px] bg-zinc-700 text-zinc-300 border border-zinc-600/60 group-hover:bg-zinc-600">
+            {item.badge}
+          </span>
+        ) : active ? (
+          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-sm shrink-0" />
+        ) : null}
+      </Link>
+    );
+  };
+
   return (
     <div className="h-screen w-full flex overflow-hidden bg-canvas dark:bg-canvas-dark text-[#141517] dark:text-[#F8F9FA] font-sans antialiased selection:bg-zinc-800 selection:text-white">
       {/* ===================================================================== */}
@@ -78,8 +207,8 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
           <div className="flex items-center justify-between px-0.5 relative">
             {!isSidebarCollapsed ? (
               <>
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-10 h-10 rounded-[14px] bg-gradient-to-br from-zinc-700 to-zinc-900 flex items-center justify-center text-white shadow-tinted-sm shrink-0">
+                <Link to="/dashboard" className="flex items-center gap-3 min-w-0 group cursor-pointer">
+                  <div className="w-10 h-10 rounded-[14px] bg-gradient-to-br from-zinc-700 to-zinc-900 flex items-center justify-center text-white shadow-tinted-sm shrink-0 group-hover:scale-105 transition-transform">
                     <Layers className="w-5 h-5" />
                   </div>
                   <div className="sidebar-text truncate">
@@ -87,16 +216,17 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
                       AutoMobil
                     </span>
                     <span className="text-[11px] font-mono text-zinc-400 block">
-                      Core
+                      Core OS
                     </span>
                   </div>
-                </div>
+                </Link>
 
                 <button
                   type="button"
                   onClick={() => setIsSidebarCollapsed(true)}
                   className="p-1.5 rounded-[10px] bg-zinc-800 hover:bg-zinc-700 text-zinc-300 hover:text-white shrink-0 transition cursor-pointer"
                   title="Collapse sidebar"
+                  aria-label="Collapse sidebar"
                 >
                   <PanelLeftClose className="w-4 h-4" />
                 </button>
@@ -107,6 +237,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
                 onClick={() => setIsSidebarCollapsed(false)}
                 className="w-10 h-10 mx-auto rounded-[14px] bg-gradient-to-br from-zinc-700 to-zinc-900 flex items-center justify-center text-white shadow-tinted-sm transition-transform hover:scale-105 cursor-pointer relative group"
                 title="Buka sidebar"
+                aria-label="Expand sidebar"
               >
                 <Layers className="w-5 h-5 block group-hover:hidden transition-all" />
                 <PanelLeft className="w-5 h-5 hidden group-hover:block transition-all text-white" />
@@ -114,27 +245,30 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
             )}
           </div>
 
-          {/* Main Workspace Navigation */}
+          {/* Section 1: Operational Showroom Navigation */}
           <div className="space-y-1.5">
             {!isSidebarCollapsed && (
               <div className="sidebar-section-title px-1 text-[11px] font-mono uppercase tracking-wider text-zinc-500 font-semibold mb-1">
-                {t('dashboard.workspace', 'Workspace')}
+                {t('sidebar.operations', 'Operasional Showroom')}
               </div>
             )}
+            <div className="space-y-1">
+              {operationalItems.map(renderNavItem)}
+            </div>
+          </div>
 
-            {/* Library UI/UX (Single Unified Workspace Hub) */}
-            <Link
-              to="/dashboard"
-              className={
-                isSidebarCollapsed
-                  ? 'w-10 h-10 mx-auto rounded-[14px] bg-zinc-800 text-white flex items-center justify-center shadow-tinted-sm transition-transform hover:scale-105 hover:bg-zinc-700 cursor-pointer'
-                  : 'w-full flex items-center gap-3 px-3.5 py-3 rounded-[14px] bg-zinc-800 text-white font-bold text-xs shadow-tinted-md transition hover:bg-zinc-700 cursor-pointer'
-              }
-              title={t('dashboard.library', 'Library UI/UX')}
-            >
-              <Component className="w-5 h-5 shrink-0" />
-              {!isSidebarCollapsed && <span className="sidebar-text truncate">{t('dashboard.library', 'Library UI/UX')}</span>}
-            </Link>
+          {/* Section 2: Design System & Catalog Navigation */}
+          <div className="space-y-1.5 pt-2">
+            {!isSidebarCollapsed ? (
+              <div className="sidebar-section-title px-1 text-[11px] font-mono uppercase tracking-wider text-zinc-500 font-semibold mb-1">
+                {t('sidebar.system', 'Sistem & Desain')}
+              </div>
+            ) : (
+              <div className="my-2 h-[1px] bg-zinc-800 w-8 mx-auto" />
+            )}
+            <div className="space-y-1">
+              {systemItems.map(renderNavItem)}
+            </div>
           </div>
         </div>
 
@@ -186,7 +320,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
                   type="button"
                   onClick={() => {
                     setIsProfileMenuOpen(false);
-                    alert('Pengaturan Akun Dealership OS: Konfigurasi notifikasi, keamanan 2FA, dan sesi aktif.');
+                    navigate('/dashboard/settings');
                   }}
                   className="w-full flex items-center gap-2.5 px-3 py-2 rounded-[10px] text-xs font-medium text-zinc-300 hover:text-white hover:bg-zinc-800/80 transition cursor-pointer"
                 >
@@ -243,6 +377,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
                   }`
             }
             title="Buka menu profil"
+            aria-label="Buka menu profil"
           >
             {isSidebarCollapsed ? (
               <span className="font-bold text-xs tracking-wider">

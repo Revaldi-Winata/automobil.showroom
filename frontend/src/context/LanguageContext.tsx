@@ -183,6 +183,25 @@ const translations: Translations = {
   'dashboard.library': { id: 'Library UI/UX', en: 'UI/UX Library' },
   'dashboard.copyCode': { id: 'Salin Kode', en: 'Copy Code' },
   'dashboard.copied': { id: 'Kode Disalin', en: 'Code Copied' },
+
+  // Sidebar Multi-Menu Navigation (TASK-019)
+  'sidebar.workspace': { id: 'Ruang Kerja', en: 'Workspace' },
+  'sidebar.operations': { id: 'Operasional Showroom', en: 'Showroom Operations' },
+  'sidebar.system': { id: 'Sistem & Desain', en: 'System & Design' },
+  'sidebar.dashboard': { id: 'Ringkasan Dasbor', en: 'Dashboard Overview' },
+  'sidebar.inventory': { id: 'Inventaris Unit', en: 'Vehicle Inventory' },
+  'sidebar.crm': { id: 'CRM & Test Drive', en: 'CRM & Test Drive' },
+  'sidebar.workshop': { id: 'Bengkel & Servis', en: 'Workshop & Service' },
+  'sidebar.library': { id: 'Library UI/UX', en: 'UI/UX Library' },
+  'sidebar.settings': { id: 'Pengaturan Sistem', en: 'System Settings' },
+
+  // Operational Sub-modules Placeholders (TASK-019)
+  'placeholder.statusDev': { id: 'Fase Rilis Q4 2026', en: 'Release Phase Q4 2026' },
+  'placeholder.schemaReady': { id: 'Skema API Terintegrasi', en: 'API Schema Integrated' },
+  'placeholder.backToDashboard': { id: 'Kembali ke Ringkasan Dasbor', en: 'Back to Dashboard Overview' },
+  'placeholder.openLibrary': { id: 'Buka Katalog Library UI/UX', en: 'Open UI/UX Catalog' },
+  'placeholder.plannedSpecs': { id: 'Fitur & Arsitektur Terjadwal', en: 'Planned Features & Architecture' },
+  'placeholder.quickSummary': { id: 'Ringkasan Metrik Awal', en: 'Early Telemetry Summary' },
 };
 
 interface LanguageContextType {

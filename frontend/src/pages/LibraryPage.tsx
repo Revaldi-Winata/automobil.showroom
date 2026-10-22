@@ -87,6 +87,14 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription, SheetFo
 import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from '../components/ui/accordion';
 import { Tooltip } from '../components/ui/tooltip';
 import { RadioGroup, RadioGroupItem } from '../components/ui/radio-group';
+import {
+  Breadcrumb,
+  BreadcrumbList,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from '../components/ui/breadcrumb';
 
 interface ToastItem {
   id: string;
@@ -148,6 +156,29 @@ export const LibraryPage: React.FC = () => {
 
   return (
     <DashboardLayout>
+      {/* Top Breadcrumb Navigation */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-1 pb-1">
+        <Breadcrumb>
+          <BreadcrumbList>
+            <BreadcrumbItem>
+              <BreadcrumbLink href="/dashboard">Ruang Kerja</BreadcrumbLink>
+            </BreadcrumbItem>
+            <BreadcrumbSeparator />
+            <BreadcrumbItem>
+              <BreadcrumbLink href="/dashboard">Sistem & Desain</BreadcrumbLink>
+            </BreadcrumbItem>
+            <BreadcrumbSeparator />
+            <BreadcrumbItem>
+              <BreadcrumbPage>Library UI/UX Catalog</BreadcrumbPage>
+            </BreadcrumbItem>
+          </BreadcrumbList>
+        </Breadcrumb>
+        <div className="flex items-center gap-2">
+          <span className="text-[11px] font-mono font-medium text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 px-2 py-0.5 rounded-[6px]">
+            ● 36 / 36 Standardized UI Components
+          </span>
+        </div>
+      </div>
       {/* ===================================================================== */}
       {/* 1. HERO BANNER: LIBRARY UI/UX CATALOG                                 */}
       {/* ===================================================================== */}

@@ -10,6 +10,7 @@ import { VerifyOtpPage } from './pages/auth/VerifyOtpPage';
 import { ResetPasswordPage } from './pages/auth/ResetPasswordPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { LibraryPage } from './pages/LibraryPage';
+import { OperationalPlaceholderPage } from './pages/operations/OperationalPlaceholderPage';
 
 // Protected Route Wrapper
 const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -42,7 +43,7 @@ export const App: React.FC = () => {
               <Route path="/reset-password" element={<ResetPasswordPage />} />
               <Route path="/auth/reset-password" element={<ResetPasswordPage />} />
 
-              {/* Authenticated Dealership Backoffice Dashboard & Library UI/UX Hub */}
+              {/* Authenticated Dealership Backoffice Dashboard */}
               <Route
                 path="/dashboard"
                 element={
@@ -51,11 +52,54 @@ export const App: React.FC = () => {
                   </ProtectedRoute>
                 }
               />
+
+              {/* Operational Sub-modules (TASK-019 Placeholders) */}
+              <Route
+                path="/dashboard/inventory"
+                element={
+                  <ProtectedRoute>
+                    <OperationalPlaceholderPage module="inventory" />
+                  </ProtectedRoute>
+                }
+              />
+              <Route path="/inventory" element={<Navigate to="/dashboard/inventory" replace />} />
+
+              <Route
+                path="/dashboard/crm"
+                element={
+                  <ProtectedRoute>
+                    <OperationalPlaceholderPage module="crm" />
+                  </ProtectedRoute>
+                }
+              />
+              <Route path="/crm" element={<Navigate to="/dashboard/crm" replace />} />
+
+              <Route
+                path="/dashboard/workshop"
+                element={
+                  <ProtectedRoute>
+                    <OperationalPlaceholderPage module="workshop" />
+                  </ProtectedRoute>
+                }
+              />
+              <Route path="/workshop" element={<Navigate to="/dashboard/workshop" replace />} />
+
+              <Route
+                path="/dashboard/settings"
+                element={
+                  <ProtectedRoute>
+                    <OperationalPlaceholderPage module="settings" />
+                  </ProtectedRoute>
+                }
+              />
+              <Route path="/settings" element={<Navigate to="/dashboard/settings" replace />} />
+
+              {/* Library UI/UX Catalog (36 Components Showcase) */}
               <Route
                 path="/dashboard/library"
                 element={
                   <ProtectedRoute>
-                    <DashboardPage />
+                    <LibraryPage />
                   </ProtectedRoute>
                 }
               />
@@ -63,7 +107,7 @@ export const App: React.FC = () => {
                 path="/library"
                 element={
                   <ProtectedRoute>
-                    <DashboardPage />
+                    <LibraryPage />
                   </ProtectedRoute>
                 }
               />

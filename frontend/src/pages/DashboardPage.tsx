@@ -90,9 +90,9 @@ import {
 import { Tabs, TabsList, TabsTrigger } from '../components/ui/tabs';
 import { Skeleton } from '../components/ui/skeleton';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '../components/ui/select';
-import { Switch } from '../components/ui/switch';
-import { Textarea } from '../components/ui/textarea';
-import { Slider } from '../components/ui/slider';
+
+
+
 import { Progress } from '../components/ui/progress';
 import { Alert, AlertTitle, AlertDescription } from '../components/ui/alert';
 import {
@@ -104,9 +104,9 @@ import {
 } from '../components/ui/dropdown-menu';
 import { Avatar } from '../components/ui/avatar';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription, SheetFooter } from '../components/ui/sheet';
-import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from '../components/ui/accordion';
-import { Tooltip } from '../components/ui/tooltip';
-import { RadioGroup, RadioGroupItem } from '../components/ui/radio-group';
+
+
+
 import { Checkbox } from '../components/ui/checkbox';
 import { Separator } from '../components/ui/separator';
 import {
@@ -593,19 +593,19 @@ export const DashboardPage: React.FC = () => {
   const [modalPrice, setModalPrice] = useState('69,000');
 
   // Input Masks State
-  const [phoneMaskVal, setPhoneMaskVal] = useState('+62 812-3456-7890');
-  const [vinMaskVal, setVinMaskVal] = useState('VIN-8841');
+
+
 
   // Interactive Form Controls
   const [selectedBranchForm, setSelectedBranchForm] = useState('BSD Flagship Hub');
-  const [selectedFuelForm, setSelectedFuelForm] = useState('EV Battery (100% Electric)');
-  const [isReadySwitch, setIsReadySwitch] = useState(true);
-  const [isWarrantySwitch, setIsWarrantySwitch] = useState(true);
-  const [dpSlider, setDpSlider] = useState(25);
-  const [tenureSlider, setTenureSlider] = useState(36);
-  const [paymentMethod, setPaymentMethod] = useState('leasing');
-  const [quoteNotes, setQuoteNotes] = useState('Official OTR discount of €1,200 approved for booking verified this week.');
-  const [isPdiCertified, setIsPdiCertified] = useState(true);
+
+
+
+
+
+
+
+
   const [selectedUnitIds, setSelectedUnitIds] = useState<string[]>([]);
   const [inventoryCategoryTab, setInventoryCategoryTab] = useState<string>('all');
 
@@ -645,21 +645,7 @@ export const DashboardPage: React.FC = () => {
     }, 850);
   };
 
-  const handlePhoneMaskInput = (val: string) => {
-    let raw = val.replace(/\D/g, '');
-    if (raw.startsWith('62')) raw = raw.slice(2);
-    if (raw.startsWith('0')) raw = raw.slice(1);
-    raw = raw.slice(0, 11);
-
-    let formatted = '+62 ';
-    if (raw.length > 0) formatted += raw.slice(0, 3);
-    if (raw.length > 3) formatted += '-' + raw.slice(3, 7);
-    if (raw.length > 7) formatted += '-' + raw.slice(7, 11);
-
-    setPhoneMaskVal(formatted);
-  };
-
-  const handleVinMaskInput = (val: string, setter: (v: string) => void) => {
+    const handleVinMaskInput = (val: string, setter: (v: string) => void) => {
     const raw = val.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
     let digits = raw.startsWith('VIN') ? raw.slice(3) : raw;
     digits = digits.slice(0, 4);
@@ -760,161 +746,96 @@ export const DashboardPage: React.FC = () => {
     );
   });
 
-  // Financing calculation demo
-  const vehicleBasePrice = 85400; // EUR
-  const dpAmount = (vehicleBasePrice * dpSlider) / 100;
-  const loanPrincipal = vehicleBasePrice - dpAmount;
-  const monthlyRate = 0.055 / 12;
-  const monthlyInstallment = Math.round(
-    (loanPrincipal * monthlyRate) / (1 - Math.pow(1 + monthlyRate, -tenureSlider))
-  );
-
-  return (
+    return (
     <DashboardLayout>
-      {/* Visualized Component: Breadcrumb Navigation */}
+      {/* 1. TOP BREADCRUMB NAVIGATION */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-1 pb-1">
         <Breadcrumb>
           <BreadcrumbList>
             <BreadcrumbItem>
-              <BreadcrumbLink href="#">Workspace</BreadcrumbLink>
+              <BreadcrumbLink href="/dashboard">
+                {t('sidebar.workspace', 'Ruang Kerja')}
+              </BreadcrumbLink>
             </BreadcrumbItem>
             <BreadcrumbSeparator />
             <BreadcrumbItem>
-              <BreadcrumbLink href="#">Showroom Operations</BreadcrumbLink>
+              <BreadcrumbLink href="/dashboard">
+                {t('sidebar.operations', 'Operasional Showroom')}
+              </BreadcrumbLink>
             </BreadcrumbItem>
             <BreadcrumbSeparator />
             <BreadcrumbItem>
-              <BreadcrumbPage>Library UI/UX Catalog</BreadcrumbPage>
+              <BreadcrumbPage>{t('sidebar.dashboard', 'Ringkasan Dasbor')}</BreadcrumbPage>
             </BreadcrumbItem>
           </BreadcrumbList>
         </Breadcrumb>
         <div className="flex items-center gap-2">
-          <span className="text-[11px] font-mono font-medium text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 px-2 py-0.5 rounded-[6px]">
-            ● 36 / 36 Standardized UI Components
+          <BadgeIndicator status="active" pulse>
+            Live Hub Telemetry
+          </BadgeIndicator>
+          <span className="text-[11px] font-mono text-zinc-500 bg-zinc-200/60 dark:bg-zinc-800/60 px-2 py-0.5 rounded-[6px]">
+            5 Cabang Terhubung
           </span>
         </div>
       </div>
 
       {/* ===================================================================== */}
-      {/* SECTION 01: TOKENS & 8PT GRID METRICS                                 */}
-      {/* ===================================================================== */}
-      <section id="sec-palettes" className="space-y-4">
-        <div className="flex items-center justify-between px-1">
-          <div className="flex items-center gap-2.5">
-            <span className="text-[11px] font-mono uppercase tracking-wider text-zinc-500 font-semibold">
-              01 / Tokens
-            </span>
-            <h2 className="text-base sm:text-lg font-bold">Monochrome Palette & 8pt Grid Metrics</h2>
-          </div>
-          <span className="text-[11px] text-zinc-500 font-mono">Strict 8px Multipliers</span>
-        </div>
-
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
-          <Card className="p-4 rounded-[20px] flex flex-col justify-between gap-3 shadow-tinted-sm">
-            <div className="flex justify-between items-center">
-              <span className="text-xs font-bold">Background</span>
-              <span className="text-[11px] font-mono text-zinc-500">#F1F2F4</span>
-            </div>
-            <div className="h-6 rounded-[10px] bg-canvas dark:bg-canvas-dark border border-zinc-300 dark:border-zinc-700"></div>
-          </Card>
-
-          <Card className="p-4 rounded-[20px] flex flex-col justify-between gap-3 shadow-tinted-sm">
-            <div className="flex justify-between items-center">
-              <span className="text-xs font-bold">Card Surface</span>
-              <span className="text-[11px] font-mono text-zinc-500">#F8F9FA</span>
-            </div>
-            <div className="h-6 rounded-[10px] bg-surface dark:bg-surface-dark border border-zinc-300 dark:border-zinc-700"></div>
-          </Card>
-
-          <Card className="p-4 rounded-[20px] flex flex-col justify-between gap-3 shadow-tinted-sm">
-            <div className="flex justify-between items-center">
-              <span className="text-xs font-bold">Structural Border</span>
-              <span className="text-[11px] font-mono text-zinc-500">#E4E4E7</span>
-            </div>
-            <div className="h-6 rounded-[10px] bg-zinc-200 dark:bg-zinc-800"></div>
-          </Card>
-
-          <Card className="p-4 rounded-[20px] flex flex-col justify-between gap-3 shadow-tinted-sm">
-            <div className="flex justify-between items-center">
-              <span className="text-xs font-bold">Interactive CTA</span>
-              <span className="text-[11px] font-mono text-zinc-500">#141517</span>
-            </div>
-            <div className="h-6 rounded-[10px] bg-[#141517] dark:bg-white"></div>
-          </Card>
-
-          <Card className="p-4 rounded-[20px] flex flex-col justify-between gap-3 shadow-tinted-sm col-span-2 sm:col-span-1">
-            <div className="flex justify-between items-center">
-              <span className="text-xs font-bold">Semantic Accent</span>
-              <span className="text-[11px] font-mono text-zinc-500">#10B981</span>
-            </div>
-            <div className="h-6 rounded-[10px] bg-emerald-500"></div>
-          </Card>
-
-          {/* Component Showcase: BadgeIndicator Live Telemetry Badges */}
-          <Card className="p-4 rounded-[20px] col-span-2 sm:col-span-3 lg:col-span-5 flex flex-wrap items-center justify-between gap-3 shadow-tinted-sm">
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-bold">Live Status Indicators (`BadgeIndicator`):</span>
-              <span className="text-[11px] text-zinc-500">Real-time telemetry pulsing dot indicators</span>
-            </div>
-            <div className="flex flex-wrap items-center gap-2.5">
-              <BadgeIndicator status="active" pulse>Showroom Active</BadgeIndicator>
-              <BadgeIndicator status="warning">PDI Bay Inspection</BadgeIndicator>
-              <BadgeIndicator status="critical">SPK Booking Lock</BadgeIndicator>
-              <BadgeIndicator status="neutral">Factory Transit Hub</BadgeIndicator>
-            </div>
-          </Card>
-        </div>
-      </section>
-
-      {/* Visualized Component: Separator */}
-      <Separator className="my-6" />
-
-      {/* ===================================================================== */}
-      {/* SECTION 02: NAVIGATION & TOPBARS                                      */}
+      {/* 2. EXECUTIVE HERO DISPLAY & ACTION BAR                                */}
       {/* ===================================================================== */}
       <section id="sec-nav-topbars" className="space-y-4">
-        <div className="flex items-center justify-between px-1">
-          <div className="flex items-center gap-2.5">
-            <span className="text-[11px] font-mono uppercase tracking-wider text-zinc-500 font-semibold">
-              02 / Navigation
-            </span>
-            <h2 className="text-base sm:text-lg font-bold">Hero Display & Telemetry Filter Bar</h2>
-          </div>
-        </div>
-
-        <Card className="p-6 rounded-[24px] flex flex-col md:flex-row md:items-center justify-between gap-5 shadow-tinted-md">
+        <Card className="p-6 rounded-[24px] bg-gradient-to-r from-surface to-surface/90 dark:from-surface-dark dark:to-surface-dark/95 border-zinc-200 dark:border-zinc-800 flex flex-col md:flex-row md:items-center justify-between gap-5 shadow-tinted-md">
           <div>
-            <span className="text-[11px] font-mono text-zinc-500 uppercase tracking-wider block mb-1.5 font-semibold">
-              Showroom Operations
-            </span>
-            <h3 className="text-2xl sm:text-3xl font-bold tracking-tight leading-tight">
+            <div className="flex items-center gap-2 mb-1.5">
+              <span className="text-[11px] font-mono text-zinc-500 uppercase tracking-wider font-semibold">
+                Showroom Operations
+              </span>
+              <span className="px-2 py-0.5 rounded-[6px] text-[10px] font-mono uppercase tracking-wider font-bold bg-zinc-200 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300">
+                SCBD Jakarta Flagship
+              </span>
+            </div>
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight leading-tight">
               Dealership Hub ·{' '}
               <span className="text-zinc-500 dark:text-zinc-400 font-medium">
                 Multi-Branch Telemetry
               </span>
-            </h3>
+            </h1>
+            <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1 max-w-xl">
+              Konsol operasional terpadu: antrian servis PDI, tracking inventaris kendaraan, dan telemetri throughput bisnis real-time.
+            </p>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
             <Button
-              variant="secondary"
-              onClick={() => showToast('Filter preset applied: All Showroom Branches', 'info')}
-              className="px-4 py-2.5 rounded-[14px] text-xs font-semibold gap-2"
+              variant="outline"
+              size="sm"
+              onClick={() => setIsCommandOpen(true)}
+              className="rounded-[12px] text-xs font-semibold gap-1.5 cursor-pointer"
+              title="Open Spotlight Command Palette (⌘K)"
             >
-              <SlidersHorizontal className="w-4 h-4" />
-              <span>Filters</span>
+              <CommandIcon className="w-3.5 h-3.5" />
+              <span>Spotlight (⌘K)</span>
             </Button>
             <Button
-              onClick={() => setIsModalOpen(true)}
-              className="px-4 py-2.5 rounded-[14px] text-xs font-semibold gap-2 shadow-tinted-sm"
+              variant="secondary"
+              size="sm"
+              onClick={triggerSkeletonDemo}
+              className="rounded-[12px] text-xs font-semibold gap-1.5 cursor-pointer"
+              title="Simulasi sinkronisasi telemetri"
             >
-              <Plus className="w-4 h-4" />
+              <Sparkles className="w-3.5 h-3.5 text-sky-500" />
+              <span>Sync Shimmer</span>
+            </Button>
+            <Button
+              size="sm"
+              onClick={() => setIsModalOpen(true)}
+              className="rounded-[12px] text-xs font-semibold gap-1.5 shadow-tinted-sm cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" />
               <span>Register Unit</span>
             </Button>
           </div>
         </Card>
       </section>
 
-      {/* Visualized Component: Separator */}
       <Separator className="my-6" />
 
       {/* ===================================================================== */}
@@ -2176,350 +2097,6 @@ export const DashboardPage: React.FC = () => {
         </Card>
       </section>
 
-      {/* Visualized Component: Separator */}
-      <Separator className="my-6" />
-
-      {/* ===================================================================== */}
-      {/* SECTION 06: FORM CONTROLS & MASKED INPUTS                             */}
-      {/* ===================================================================== */}
-      <section id="sec-ui-primitives" className="space-y-4">
-        <div className="flex items-center justify-between px-1">
-          <div className="flex items-center gap-2.5">
-            <span className="text-[11px] font-mono uppercase tracking-wider text-zinc-500 font-semibold">
-              06 / Form Controls
-            </span>
-            <h2 className="text-base sm:text-lg font-bold">
-              Masked Inputs, Selects & Financing Sliders
-            </h2>
-          </div>
-          <span className="text-[11px] text-zinc-500 font-mono">Form Controls & Sliders</span>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
-          {/* Card 1: Horizontal Masked Forms & Select */}
-          <Card className="rounded-[24px] p-6 space-y-4 shadow-tinted-md">
-            <CardTitle className="text-xs uppercase tracking-wider text-zinc-500 font-bold">
-              Masked Input Fields
-            </CardTitle>
-            <div className="space-y-4">
-              <div className="grid grid-cols-12 items-center gap-3">
-                <Label htmlFor="form-phone" className="col-span-4 text-xs font-semibold text-zinc-500">
-                  WhatsApp
-                </Label>
-                <div className="col-span-8">
-                  <Input
-                    id="form-phone"
-                    type="tel"
-                    value={phoneMaskVal}
-                    onChange={(e) => handlePhoneMaskInput(e.target.value)}
-                    placeholder="+62 8__"
-                    className="font-mono text-xs"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-12 items-center gap-3">
-                <Label htmlFor="form-vin" className="col-span-4 text-xs font-semibold text-zinc-500">
-                  VIN Code
-                </Label>
-                <div className="col-span-8">
-                  <Input
-                    id="form-vin"
-                    type="text"
-                    value={vinMaskVal}
-                    maxLength={8}
-                    onChange={(e) => handleVinMaskInput(e.target.value, setVinMaskVal)}
-                    placeholder="VIN-####"
-                    className="font-mono text-xs"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-12 items-center gap-3 pt-1">
-                <Label className="col-span-4 text-xs font-semibold text-zinc-500">
-                  Branch
-                </Label>
-                <div className="col-span-8">
-                  <Select value={selectedBranchForm} onValueChange={setSelectedBranchForm}>
-                    <SelectTrigger className="rounded-[12px]">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="BSD Flagship Hub">BSD Flagship Hub</SelectItem>
-                      <SelectItem value="SCBD Gallery Center">SCBD Gallery Center</SelectItem>
-                      <SelectItem value="PIK 2 Waterfront Hub">PIK 2 Waterfront Hub</SelectItem>
-                      <SelectItem value="Surabaya West Hub">Surabaya West Hub</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-            </div>
-          </Card>
-
-          {/* Card 2: Interactive Financing Slider Calculator */}
-          <Card className="rounded-[24px] p-6 space-y-4 shadow-tinted-md">
-            <CardTitle className="text-xs uppercase tracking-wider text-zinc-500 font-bold">
-              Credit & Financing Calculator
-            </CardTitle>
-            <div className="space-y-3">
-              {/* DP Slider */}
-              <div className="space-y-1.5">
-                <div className="flex justify-between items-center text-xs">
-                  <span className="font-semibold text-zinc-500">Down Payment (DP):</span>
-                  <span className="font-mono font-bold px-2 py-0.5 rounded-[8px] bg-zinc-100 dark:bg-zinc-800 text-zinc-900 dark:text-white">
-                    {dpSlider}% (€{dpAmount.toLocaleString()})
-                  </span>
-                </div>
-                <Slider value={dpSlider} min={15} max={60} step={5} onValueChange={setDpSlider} />
-              </div>
-
-              {/* Tenure Slider */}
-              <div className="space-y-1.5">
-                <div className="flex justify-between items-center text-xs">
-                  <span className="font-semibold text-zinc-500">Loan Tenure:</span>
-                  <span className="font-mono font-bold px-2 py-0.5 rounded-[8px] bg-zinc-100 dark:bg-zinc-800 text-zinc-900 dark:text-white">
-                    {tenureSlider} Months ({tenureSlider / 12} Yrs)
-                  </span>
-                </div>
-                <Slider value={tenureSlider} min={12} max={60} step={12} onValueChange={setTenureSlider} />
-              </div>
-
-              {/* Monthly Installment Pill */}
-              <div className="p-3 rounded-[14px] bg-zinc-100 dark:bg-zinc-800/80 border border-zinc-200 dark:border-zinc-700 flex justify-between items-center text-xs">
-                <span className="text-zinc-500">Estimated Monthly:</span>
-                <span className="font-mono font-bold text-emerald-500">€{monthlyInstallment.toLocaleString()} / mo</span>
-              </div>
-            </div>
-          </Card>
-
-          {/* Card 3: Switch Toggles & Payment Method Radios */}
-          <Card className="rounded-[24px] p-6 space-y-4 shadow-tinted-md">
-            <CardTitle className="text-xs uppercase tracking-wider text-zinc-500 font-bold">
-              Operational Switches & Payment
-            </CardTitle>
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <div>
-                  <Label className="text-xs font-semibold block cursor-pointer">Showroom Ready (PDI)</Label>
-                  <span className="text-[11px] text-zinc-500">Unit passed 10-point inspection</span>
-                </div>
-                <Switch checked={isReadySwitch} onCheckedChange={setIsReadySwitch} />
-              </div>
-
-              <div className="flex items-center justify-between">
-                <div>
-                  <Label className="text-xs font-semibold block cursor-pointer">3-Year Factory Warranty</Label>
-                  <span className="text-[11px] text-zinc-500">100,000 KM coverage active</span>
-                </div>
-                <Switch checked={isWarrantySwitch} onCheckedChange={setIsWarrantySwitch} />
-              </div>
-
-              {/* Radio Group Payment */}
-              <div className="pt-2 border-t border-zinc-200 dark:border-zinc-800 space-y-1.5">
-                <Label className="text-xs font-semibold text-zinc-500">Payment Channel:</Label>
-                <RadioGroup value={paymentMethod} onValueChange={setPaymentMethod} className="grid grid-cols-3 gap-2">
-                  <div
-                    onClick={() => setPaymentMethod('cash')}
-                    className={`p-2 rounded-[10px] border cursor-pointer text-center text-[11px] transition ${
-                      paymentMethod === 'cash'
-                        ? 'border-zinc-950 dark:border-white bg-zinc-100 dark:bg-zinc-800 font-bold'
-                        : 'border-zinc-200 dark:border-zinc-800 hover:border-zinc-400'
-                    }`}
-                  >
-                    Cash
-                  </div>
-                  <div
-                    onClick={() => setPaymentMethod('transfer')}
-                    className={`p-2 rounded-[10px] border cursor-pointer text-center text-[11px] transition ${
-                      paymentMethod === 'transfer'
-                        ? 'border-zinc-950 dark:border-white bg-zinc-100 dark:bg-zinc-800 font-bold'
-                        : 'border-zinc-200 dark:border-zinc-800 hover:border-zinc-400'
-                    }`}
-                  >
-                    Transfer
-                  </div>
-                  <div
-                    onClick={() => setPaymentMethod('leasing')}
-                    className={`p-2 rounded-[10px] border cursor-pointer text-center text-[11px] transition ${
-                      paymentMethod === 'leasing'
-                        ? 'border-zinc-950 dark:border-white bg-zinc-100 dark:bg-zinc-800 font-bold'
-                        : 'border-zinc-200 dark:border-zinc-800 hover:border-zinc-400'
-                    }`}
-                  >
-                    Financing
-                  </div>
-                </RadioGroup>
-              </div>
-            </div>
-          </Card>
-
-          {/* Card 4: Quotation Terms & PDI Certification (Textarea & Checkbox) */}
-          <Card className="rounded-[24px] p-6 space-y-4 shadow-tinted-md flex flex-col justify-between">
-            <div>
-              <CardTitle className="text-xs uppercase tracking-wider text-zinc-500 font-bold mb-2">
-                Quotation Notes & VIP Options
-              </CardTitle>
-              <div className="space-y-3">
-                <div className="space-y-1.5">
-                  <Label htmlFor="quote-notes" className="text-xs font-semibold text-zinc-500">
-                    Official Quotation Terms (`Textarea`):
-                  </Label>
-                  <Textarea
-                    id="quote-notes"
-                    value={quoteNotes}
-                    onChange={(e) => setQuoteNotes(e.target.value)}
-                    placeholder="Specify delivery timeline, custom interior requests, or trade-in valuation..."
-                    className="min-h-[85px] text-xs resize-none"
-                  />
-                </div>
-
-                <div className="flex items-center space-x-2 pt-1">
-                  <Checkbox
-                    id="pdi-cert-checkbox"
-                    checked={isPdiCertified}
-                    onCheckedChange={(c) => {
-                      setIsPdiCertified(!!c);
-                      showToast(c ? 'VIP PDI Certification attached to quotation' : 'PDI Certificate removed', 'info');
-                    }}
-                  />
-                  <Label htmlFor="pdi-cert-checkbox" className="text-xs font-semibold cursor-pointer">
-                    Certified 10-Point PDI Inspection (`Checkbox`)
-                  </Label>
-                </div>
-              </div>
-            </div>
-
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => showToast('Quotation notes and PDI options updated', 'success')}
-              className="w-full rounded-[12px] text-xs mt-3"
-            >
-              Update Quotation Specs
-            </Button>
-          </Card>
-        </div>
-      </section>
-
-      {/* Visualized Component: Separator */}
-      <Separator className="my-6" />
-
-      {/* ===================================================================== */}
-      {/* SECTION 07: OVERLAYS, MODALS, ACCORDIONS & FEEDBACK                   */}
-      {/* ===================================================================== */}
-      <section id="sec-overlays-feedback" className="space-y-4 pb-8">
-        <div className="flex items-center justify-between px-1">
-          <div className="flex items-center gap-2.5">
-            <span className="text-[11px] font-mono uppercase tracking-wider text-zinc-500 font-semibold">
-              07 / Overlays & Feedback
-            </span>
-            <h2 className="text-base sm:text-lg font-bold">
-              Modals, Slide-Over Drawers & Collapsible Specs
-            </h2>
-          </div>
-          <span className="text-[11px] text-zinc-500 font-mono">AlertDialog · Sheet · Accordion</span>
-        </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-          {/* Card 1: Modal Triggers & Destructive Confirmation */}
-          <Card className="rounded-[24px] p-6 space-y-4 shadow-tinted-md flex flex-col justify-between">
-            <div>
-              <CardTitle className="text-xs uppercase tracking-wider text-zinc-500 font-bold mb-2">
-                Dialog & Confirmation Overlays
-              </CardTitle>
-              <p className="text-xs text-zinc-500">
-                Centered modal overlays with fixed layout header and calibrated destructive action confirmations.
-              </p>
-            </div>
-
-            <div className="space-y-3">
-              <Button
-                onClick={() => setIsModalOpen(true)}
-                className="w-full py-2.5 rounded-[12px] text-xs font-semibold shadow-tinted-sm cursor-pointer"
-              >
-                Open Register Unit Dialog
-              </Button>
-              <Button
-                variant="destructive"
-                onClick={() => setIsAlertDialogOpen(true)}
-                className="w-full py-2.5 rounded-[12px] text-xs font-semibold cursor-pointer"
-              >
-                Test Cancel Reservation Alert
-              </Button>
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  setSelectedSheetUnit(inventory[0]);
-                  setIsSheetOpen(true);
-                }}
-                className="w-full py-2.5 rounded-[12px] text-xs font-semibold cursor-pointer"
-              >
-                Open Telemetry Slide-Over Sheet
-              </Button>
-            </div>
-          </Card>
-
-          {/* Card 2: Vehicle Specs Collapsible Accordion */}
-          <Card className="rounded-[24px] p-6 space-y-4 shadow-tinted-md">
-            <CardTitle className="text-xs uppercase tracking-wider text-zinc-500 font-bold">
-              Vehicle Specs Collapsible Accordion
-            </CardTitle>
-            <Accordion type="single" defaultValue="powertrain">
-              <AccordionItem value="powertrain">
-                <AccordionTrigger>Powertrain & Battery Architecture</AccordionTrigger>
-                <AccordionContent>
-                  Dual-motor all-wheel drive producing 450 HP (335 kW) and 640 Nm instant torque. 82 kWh Liquid-Cooled Lithium NMC battery with 520 KM WLTP range.
-                </AccordionContent>
-              </AccordionItem>
-              <AccordionItem value="dimensions">
-                <AccordionTrigger>Dimensions & Cargo Capacity</AccordionTrigger>
-                <AccordionContent>
-                  Length 4,885 mm, Width 1,890 mm, Height 1,450 mm. Rear trunk capacity 540 Liters plus 65 Liters front frunk storage.
-                </AccordionContent>
-              </AccordionItem>
-              <AccordionItem value="warranty">
-                <AccordionTrigger>Factory Warranty & Coverage</AccordionTrigger>
-                <AccordionContent>
-                  Comprehensive 3-Year / 100,000 KM factory bumper-to-bumper warranty. 8-Year / 160,000 KM high-voltage battery guarantee.
-                </AccordionContent>
-              </AccordionItem>
-            </Accordion>
-          </Card>
-
-          {/* Card 3: Feedback Alerts & Standard Avatars */}
-          <Card className="rounded-[24px] p-6 space-y-4 shadow-tinted-md flex flex-col justify-between">
-            <CardTitle className="text-xs uppercase tracking-wider text-zinc-500 font-bold">
-              Status Alerts & Team Avatars
-            </CardTitle>
-
-            <div className="space-y-3">
-              <Alert variant="info">
-                <AlertTitle>Telemetry Live Sync</AlertTitle>
-                <AlertDescription>5 Showroom branches synchronizing every 30 seconds.</AlertDescription>
-              </Alert>
-
-              <Alert variant="warning">
-                <AlertTitle>Grace Period Alert</AlertTitle>
-                <AlertDescription>Unit VIN-8814 payment window expires in 4 hours.</AlertDescription>
-              </Alert>
-            </div>
-
-            <div className="flex items-center gap-3 pt-2 border-t border-zinc-200 dark:border-zinc-800">
-              <Avatar fallback="RW" size="md" />
-              <div className="min-w-0 flex-1">
-                <p className="text-xs font-bold truncate">Revaldi Winata</p>
-                <p className="text-[10px] font-mono text-zinc-400 truncate">Showroom Lead & Architect</p>
-              </div>
-              <Tooltip content="Verified Dealership Administrator">
-                <Badge variant="outline" className="text-[10px] font-mono cursor-help">
-                  ADMIN
-                </Badge>
-              </Tooltip>
-            </div>
-          </Card>
-        </div>
-      </section>
-
       {/* ===================================================================== */}
       {/* SHADCN DIALOG: REGISTER NEW VEHICLE UNIT                              */}
       {/* ===================================================================== */}
@@ -2594,6 +2171,28 @@ export const DashboardPage: React.FC = () => {
               </div>
 
               {/* Standardized FileUpload Component for SPK Transfer Slip */}
+              
+              <div className="grid grid-cols-12 items-center gap-3">
+                <Label
+                  htmlFor="modal-branch"
+                  className="col-span-4 text-xs font-semibold text-zinc-500"
+                >
+                  Showroom Branch
+                </Label>
+                <div className="col-span-8">
+                  <Select value={selectedBranchForm} onValueChange={setSelectedBranchForm}>
+                    <SelectTrigger id="modal-branch" className="rounded-[12px] text-xs">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="BSD Flagship Hub">BSD Flagship Hub</SelectItem>
+                      <SelectItem value="SCBD Gallery Center">SCBD Gallery Center</SelectItem>
+                      <SelectItem value="PIK 2 Waterfront Hub">PIK 2 Waterfront Hub</SelectItem>
+                      <SelectItem value="Surabaya West Hub">Surabaya West Hub</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
               <div className="pt-2">
                 <FileUpload
                   label="Upload SPK Booking Deposit or Transfer Slip (PDF/Image)"
