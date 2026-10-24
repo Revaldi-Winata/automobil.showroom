@@ -662,3 +662,80 @@ export const simulateCredit = async (params: {
     };
   }
 };
+
+
+// ==========================================
+// SALES BOOKING CONTRACTS & METHODS
+// ==========================================
+
+export interface BookingItem {
+  id: number;
+  bookingNumber: string;
+  customerId: number;
+  customer?: {
+    id: number;
+    fullName: string;
+    phone: string;
+    email?: string;
+  };
+  vehicleId: number;
+  vehicle?: {
+    id: number;
+    vin: string;
+    plateNumber?: string;
+    status?: string;
+    price?: number | string;
+    variant?: {
+      name: string;
+      model?: {
+        name: string;
+        brand?: {
+          name: string;
+        };
+      };
+    };
+  };
+  quotationId?: number;
+  bookingFee: number | string;
+  bookingDate: string;
+  status: 'PENDING' | 'CONFIRMED' | 'CANCELLED' | 'EXPIRED' | 'CONVERTED_TO_ORDER';
+  notes?: string;
+  expiresAt: string;
+  createdAt: string;
+}
+
+export const fetchBookings = async (): Promise<BookingItem[]> => {
+  try {
+    const response = await api.get('/sales/bookings');
+    const list = response.data?.data ?? response.data;
+    if (Array.isArray(list)) return list;
+    return [];
+  } catch (error) {
+    console.warn('fetchBookings: error fetching bookings', error);
+    return [];
+  }
+};
+
+export const createBooking = async (payload: {
+  vehicleId: number;
+  bookingFee?: number;
+  customerId?: number;
+  customerName?: string;
+  phone?: string;
+  email?: string;
+  quotationId?: number;
+  notes?: string;
+  expiresAt?: string;
+}): Promise<BookingItem> => {
+  const response = await api.post('/sales/bookings', payload);
+  return response.data?.data ?? response.data;
+};
+
+export const updateBookingStatus = async (
+  id: number,
+  status: string,
+  notes?: string
+): Promise<BookingItem> => {
+  const response = await api.patch(`/sales/bookings/${id}/status`, { status, notes });
+  return response.data?.data ?? response.data;
+};
