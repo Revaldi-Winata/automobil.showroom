@@ -17,7 +17,7 @@
     "prisma:migrate": "prisma migrate dev --schema=src/database/prisma/schema.prisma",
     "prisma:studio": "prisma studio --schema=src/database/prisma/schema.prisma",
     "seed": "ts-node -r tsconfig-paths/register src/database/prisma/seed.ts",
-    "test:invariants": "ts-node -r tsconfig-paths/register src/modules/sales/test-booking-invariants.ts && ts-node -r tsconfig-paths/register src/modules/test-drive/test-testdrive-invariants.ts"
+    "test:invariants": "ts-node -r tsconfig-paths/register src/modules/sales/test-booking-invariants.ts && ts-node -r tsconfig-paths/register src/modules/test-drive/test-testdrive-invariants.ts && ts-node -r tsconfig-paths/register src/modules/after-sales/test-aftersales-workshop-invariants.ts"
   },
   "dependencies": {
     "@nestjs/common": "^10.4.15",

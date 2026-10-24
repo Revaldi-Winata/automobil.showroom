@@ -509,8 +509,27 @@ export const updateTestDriveStatus = async (
 };
 
 // ==========================================
+// ==========================================
 // WORKSHOP & WORK ORDER CONTRACTS & METHODS
 // ==========================================
+
+export interface WorkOrderPartItem {
+  id: number;
+  workOrderId: number;
+  sparePartId: number;
+  quantity: number;
+  unitPrice: number | string;
+  subtotal: number | string;
+  sparePart?: {
+    id: number;
+    partNumber: string;
+    name: string;
+    stockQuantity?: number;
+    minStockThreshold?: number;
+    unitPrice?: number | string;
+    category?: { id: number; name: string };
+  };
+}
 
 export interface WorkOrderItem {
   id: number;
@@ -527,6 +546,7 @@ export interface WorkOrderItem {
     id: number;
     vin: string;
     plateNumber?: string;
+    odometer?: number;
     variant?: {
       name: string;
       model?: {
@@ -537,10 +557,13 @@ export interface WorkOrderItem {
   assignedMechanic?: {
     id: number;
     fullName: string;
+    role?: string;
   };
+  assignedMechanicId?: number;
   currentMileage: number;
   customerComplaint: string;
   diagnosticResult?: string;
+  actionsTaken?: string;
   laborCost?: number | string;
   partsCost?: number | string;
   totalCost?: number | string;
@@ -548,11 +571,14 @@ export interface WorkOrderItem {
   scheduledDate: string;
   completedAt?: string;
   createdAt: string;
+  partsUsed?: WorkOrderPartItem[];
 }
 
-export const fetchWorkOrders = async (): Promise<WorkOrderItem[]> => {
+export const fetchWorkOrders = async (status?: string): Promise<WorkOrderItem[]> => {
   try {
-    const response = await api.get('/workshop/work-orders');
+    const response = await api.get('/workshop/work-orders', {
+      params: status ? { status } : undefined,
+    });
     const list = response.data?.data ?? response.data;
     if (Array.isArray(list)) return list;
     return [];
@@ -562,15 +588,23 @@ export const fetchWorkOrders = async (): Promise<WorkOrderItem[]> => {
   }
 };
 
+export const fetchWorkOrderById = async (id: number): Promise<WorkOrderItem> => {
+  const response = await api.get(`/workshop/work-orders/${id}`);
+  return response.data?.data ?? response.data;
+};
+
 export const createWorkOrder = async (payload: {
   customerName?: string;
   phone?: string;
+  customerId?: number;
   vehicleId?: number;
   currentMileage?: number;
   customerComplaint: string;
   diagnosticResult?: string;
+  laborCost?: number;
   assignedMechanicId?: number;
   scheduledDate?: string;
+  status?: string;
 }): Promise<WorkOrderItem> => {
   const response = await api.post('/workshop/work-orders', payload);
   return response.data?.data ?? response.data;
@@ -584,6 +618,48 @@ export const updateWorkOrderStatus = async (
   return response.data?.data ?? response.data;
 };
 
+export const completeWorkOrder = async (
+  id: number,
+  payload?: {
+    laborCost?: number;
+    diagnosticResult?: string;
+    actionsTaken?: string;
+  }
+): Promise<WorkOrderItem> => {
+  const response = await api.patch(`/workshop/work-orders/${id}/complete`, payload || {});
+  return response.data?.data ?? response.data;
+};
+
+export const addPartToWorkOrder = async (
+  workOrderId: number,
+  payload: {
+    sparePartId: number;
+    quantity: number;
+    unitPrice?: number;
+  }
+): Promise<WorkOrderItem> => {
+  const response = await api.post(`/workshop/work-orders/${workOrderId}/parts`, payload);
+  return response.data?.data ?? response.data;
+};
+
+export const removePartFromWorkOrder = async (
+  workOrderId: number,
+  partId: number
+): Promise<WorkOrderItem> => {
+  const response = await api.delete(`/workshop/work-orders/${workOrderId}/parts/${partId}`);
+  return response.data?.data ?? response.data;
+};
+
+export const assignMechanicToWorkOrder = async (
+  workOrderId: number,
+  mechanicId: number
+): Promise<WorkOrderItem> => {
+  const response = await api.patch(`/workshop/work-orders/${workOrderId}/assign-mechanic`, {
+    mechanicId,
+  });
+  return response.data?.data ?? response.data;
+};
+
 // ==========================================
 // SPARE PARTS CONTRACTS & METHODS
 // ==========================================
@@ -592,17 +668,24 @@ export interface SparePartItem {
   id: number;
   partNumber: string;
   name: string;
-  category: string;
-  quantityInStock: number;
+  categoryId?: number;
+  category?: string | { id: number; name: string };
+  stockQuantity?: number;
+  quantityInStock?: number;
   minStockThreshold: number;
   unitPrice: number | string;
+  unitOfMeasure?: string;
   locationBin?: string;
   supplierName?: string;
 }
 
-export const fetchSpareParts = async (): Promise<SparePartItem[]> => {
+export const fetchSpareParts = async (params?: {
+  categoryId?: number;
+  lowStockOnly?: boolean;
+  search?: string;
+}): Promise<SparePartItem[]> => {
   try {
-    const response = await api.get('/spare-parts');
+    const response = await api.get('/spare-parts', { params });
     const list = response.data?.data ?? response.data;
     if (Array.isArray(list)) return list;
     return [];
@@ -612,7 +695,181 @@ export const fetchSpareParts = async (): Promise<SparePartItem[]> => {
   }
 };
 
+export const fetchLowStockParts = async (): Promise<SparePartItem[]> => {
+  try {
+    const response = await api.get('/spare-parts/low-stock');
+    const list = response.data?.data ?? response.data;
+    if (Array.isArray(list)) return list;
+    return [];
+  } catch (error) {
+    console.warn('fetchLowStockParts: error fetching low stock parts', error);
+    return [];
+  }
+};
+
+export const adjustSparePartStock = async (
+  id: number,
+  payload: {
+    type: 'RESTOCK' | 'CONSUMPTION_WORK_ORDER' | 'CORRECTION_MANUAL';
+    quantityDelta: number;
+    referenceNote?: string;
+  }
+): Promise<SparePartItem> => {
+  const response = await api.post(`/spare-parts/${id}/adjust-stock`, payload);
+  return response.data?.data ?? response.data;
+};
+
 // ==========================================
+// AFTER-SALES, HANDOVER & WARRANTY CONTRACTS & METHODS
+// ==========================================
+
+export interface HandoverItem {
+  id: number;
+  salesOrderId: number;
+  salesOrder?: {
+    id: number;
+    orderDate: string;
+    totalOrderPrice: number | string;
+    status: string;
+    customer?: {
+      id: number;
+      fullName: string;
+      phone: string;
+      email?: string;
+    };
+  };
+  vehicleId: number;
+  vehicle?: {
+    id: number;
+    vin: string;
+    engineNumber?: string;
+    plateNumber?: string;
+    color?: string;
+    status: string;
+    variant?: {
+      name: string;
+      model?: {
+        name: string;
+        brand?: { name: string };
+      };
+    };
+  };
+  scheduledDate: string;
+  actualHandoverDate?: string;
+  status: 'SCHEDULED' | 'COMPLETED' | 'RESCHEDULED';
+  checklistDocument?: string | Record<string, any>;
+  customerSignUrl?: string;
+  notes?: string;
+  createdAt: string;
+}
+
+export interface WarrantyItem {
+  id: number;
+  vehicleId: number;
+  vehicle?: {
+    id: number;
+    vin: string;
+    plateNumber?: string;
+    variant?: {
+      name: string;
+      model?: {
+        name: string;
+        brand?: { name: string };
+      };
+    };
+  };
+  warrantyCode: string;
+  durationMonths: number;
+  maxMileage: number;
+  startDate: string;
+  endDate: string;
+  status: 'ACTIVE' | 'EXPIRED' | 'VOID';
+  terms?: string;
+  createdAt: string;
+}
+
+export interface ServiceReminderItem {
+  id: number;
+  customerId: number;
+  reminderDate: string;
+  serviceMileage: number;
+  reminderNotes: string;
+  isSent: boolean;
+  createdAt: string;
+}
+
+export interface CustomerAfterSalesData {
+  warranties: WarrantyItem[];
+  handovers: HandoverItem[];
+  workOrders: WorkOrderItem[];
+  reminders: ServiceReminderItem[];
+}
+
+export const fetchHandovers = async (): Promise<HandoverItem[]> => {
+  try {
+    const response = await api.get('/after-sales/handovers');
+    const list = response.data?.data ?? response.data;
+    if (Array.isArray(list)) return list;
+    return [];
+  } catch (error) {
+    console.warn('fetchHandovers: error fetching handovers', error);
+    return [];
+  }
+};
+
+export const createHandover = async (payload: {
+  salesOrderId: number;
+  scheduledDate: string;
+  notes?: string;
+}): Promise<HandoverItem> => {
+  const response = await api.post('/after-sales/handovers', payload);
+  return response.data?.data ?? response.data;
+};
+
+export const completeHandover = async (
+  id: number,
+  payload: {
+    checklistDocument?: any;
+    customerSignUrl?: string;
+    notes?: string;
+    durationMonths?: number;
+    maxMileage?: number;
+    warrantyTerms?: string;
+  }
+): Promise<{ success: boolean; message: string; handover: HandoverItem; warranty: WarrantyItem }> => {
+  const response = await api.patch(`/after-sales/handovers/${id}/complete`, payload);
+  return response.data?.data ?? response.data;
+};
+
+export const fetchWarranties = async (): Promise<WarrantyItem[]> => {
+  try {
+    const response = await api.get('/after-sales/warranties');
+    const list = response.data?.data ?? response.data;
+    if (Array.isArray(list)) return list;
+    return [];
+  } catch (error) {
+    console.warn('fetchWarranties: error fetching warranties', error);
+    return [];
+  }
+};
+
+export const fetchCustomerAfterSales = async (
+  customerId: number
+): Promise<CustomerAfterSalesData> => {
+  try {
+    const response = await api.get(`/after-sales/customer-portal/${customerId}`);
+    return response.data?.data ?? response.data;
+  } catch (error) {
+    console.warn('fetchCustomerAfterSales: error fetching customer portal data', error);
+    return {
+      warranties: [],
+      handovers: [],
+      workOrders: [],
+      reminders: [],
+    };
+  }
+};
+
 // FINANCE SIMULATION
 // ==========================================
 
