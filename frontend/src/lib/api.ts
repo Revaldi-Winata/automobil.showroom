@@ -375,3 +375,290 @@ export const updateVehicleStatus = async (
   const response = await api.patch(`/vehicles/${id}/status`, { status, notes });
   return response.data?.data ?? response.data;
 };
+
+
+// ==========================================
+// CRM LEADS CONTRACTS & METHODS
+// ==========================================
+
+export interface LeadItem {
+  id: number;
+  customerId: number;
+  customer?: {
+    id: number;
+    fullName: string;
+    phone: string;
+    email?: string;
+  };
+  assignedSales?: {
+    id: number;
+    fullName: string;
+    email: string;
+  };
+  source: string;
+  status: 'LEAD' | 'INQUIRY' | 'CONTACTED' | 'INTERESTED' | 'NEGOTIATION' | 'BOOKING' | 'SOLD' | 'LOST';
+  budgetRange?: number | string;
+  notes?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export const fetchLeads = async (): Promise<LeadItem[]> => {
+  try {
+    const response = await api.get('/crm/leads');
+    const list = response.data?.data ?? response.data;
+    if (Array.isArray(list)) return list;
+    return [];
+  } catch (error) {
+    console.warn('fetchLeads: error fetching leads, returning empty or mock', error);
+    return [];
+  }
+};
+
+export const createLead = async (payload: {
+  customerName: string;
+  phone: string;
+  email?: string;
+  budgetRange?: number;
+  notes?: string;
+  assignedSalesId?: number;
+}): Promise<LeadItem> => {
+  const response = await api.post('/crm/leads', payload);
+  return response.data?.data ?? response.data;
+};
+
+export const updateLeadStatus = async (
+  id: number,
+  status: string
+): Promise<LeadItem> => {
+  const response = await api.patch(`/crm/leads/${id}/status`, { status });
+  return response.data?.data ?? response.data;
+};
+
+// ==========================================
+// TEST DRIVE CONTRACTS & METHODS
+// ==========================================
+
+export interface TestDriveItem {
+  id: number;
+  customerId: number;
+  customer?: {
+    id: number;
+    fullName: string;
+    phone: string;
+    email?: string;
+  };
+  vehicleId: number;
+  vehicle?: {
+    id: number;
+    vin: string;
+    plateNumber?: string;
+    variant?: {
+      name: string;
+      model?: {
+        name: string;
+        category?: string;
+      };
+    };
+  };
+  assignedSales?: {
+    id: number;
+    fullName: string;
+    phone?: string;
+  };
+  scheduledDate: string;
+  status: 'REQUESTED' | 'CONFIRMED' | 'RESCHEDULED' | 'COMPLETED' | 'CANCELLED';
+  driverLicenseNo?: string;
+  customerFeedback?: string;
+  salesNotes?: string;
+  completedAt?: string;
+  createdAt: string;
+}
+
+export const fetchTestDrives = async (): Promise<TestDriveItem[]> => {
+  try {
+    const response = await api.get('/test-drives');
+    const list = response.data?.data ?? response.data;
+    if (Array.isArray(list)) return list;
+    return [];
+  } catch (error) {
+    console.warn('fetchTestDrives: error fetching test drives', error);
+    return [];
+  }
+};
+
+export const createTestDrive = async (payload: {
+  vehicleId: number;
+  scheduledDate: string;
+  customerName?: string;
+  phone?: string;
+  email?: string;
+  driverLicenseNo?: string;
+  salesNotes?: string;
+}): Promise<TestDriveItem> => {
+  const response = await api.post('/test-drives', payload);
+  return response.data?.data ?? response.data;
+};
+
+export const updateTestDriveStatus = async (
+  id: number,
+  status: string
+): Promise<TestDriveItem> => {
+  const response = await api.patch(`/test-drives/${id}/status`, { status });
+  return response.data?.data ?? response.data;
+};
+
+// ==========================================
+// WORKSHOP & WORK ORDER CONTRACTS & METHODS
+// ==========================================
+
+export interface WorkOrderItem {
+  id: number;
+  orderNumber: string;
+  customerId: number;
+  customer?: {
+    id: number;
+    fullName: string;
+    phone: string;
+    email?: string;
+  };
+  vehicleId: number;
+  vehicle?: {
+    id: number;
+    vin: string;
+    plateNumber?: string;
+    variant?: {
+      name: string;
+      model?: {
+        name: string;
+      };
+    };
+  };
+  assignedMechanic?: {
+    id: number;
+    fullName: string;
+  };
+  currentMileage: number;
+  customerComplaint: string;
+  diagnosticResult?: string;
+  laborCost?: number | string;
+  partsCost?: number | string;
+  totalCost?: number | string;
+  status: 'REQUESTED' | 'IN_PROGRESS' | 'WAITING_PARTS' | 'COMPLETED' | 'CANCELLED';
+  scheduledDate: string;
+  completedAt?: string;
+  createdAt: string;
+}
+
+export const fetchWorkOrders = async (): Promise<WorkOrderItem[]> => {
+  try {
+    const response = await api.get('/workshop/work-orders');
+    const list = response.data?.data ?? response.data;
+    if (Array.isArray(list)) return list;
+    return [];
+  } catch (error) {
+    console.warn('fetchWorkOrders: error fetching work orders', error);
+    return [];
+  }
+};
+
+export const createWorkOrder = async (payload: {
+  customerName?: string;
+  phone?: string;
+  vehicleId?: number;
+  currentMileage?: number;
+  customerComplaint: string;
+  diagnosticResult?: string;
+  assignedMechanicId?: number;
+  scheduledDate?: string;
+}): Promise<WorkOrderItem> => {
+  const response = await api.post('/workshop/work-orders', payload);
+  return response.data?.data ?? response.data;
+};
+
+export const updateWorkOrderStatus = async (
+  id: number,
+  status: string
+): Promise<WorkOrderItem> => {
+  const response = await api.patch(`/workshop/work-orders/${id}/status`, { status });
+  return response.data?.data ?? response.data;
+};
+
+// ==========================================
+// SPARE PARTS CONTRACTS & METHODS
+// ==========================================
+
+export interface SparePartItem {
+  id: number;
+  partNumber: string;
+  name: string;
+  category: string;
+  quantityInStock: number;
+  minStockThreshold: number;
+  unitPrice: number | string;
+  locationBin?: string;
+  supplierName?: string;
+}
+
+export const fetchSpareParts = async (): Promise<SparePartItem[]> => {
+  try {
+    const response = await api.get('/spare-parts');
+    const list = response.data?.data ?? response.data;
+    if (Array.isArray(list)) return list;
+    return [];
+  } catch (error) {
+    console.warn('fetchSpareParts: error fetching spare parts', error);
+    return [];
+  }
+};
+
+// ==========================================
+// FINANCE SIMULATION
+// ==========================================
+
+export interface CreditSimulationResult {
+  vehiclePrice: number;
+  dpPercentage: number;
+  downPayment: number;
+  loanAmount: number;
+  tenorMonths: number;
+  annualInterestRate: number;
+  monthlyInstallment: number;
+  totalPayment: number;
+  totalInterest: number;
+  formattedMonthlyInstallment: string;
+}
+
+export const simulateCredit = async (params: {
+  vehiclePrice: number;
+  dpPercentage: number;
+  tenorMonths: number;
+  interestRate?: number;
+}): Promise<CreditSimulationResult> => {
+  try {
+    const response = await api.get('/finance/simulation', { params });
+    return response.data?.data ?? response.data;
+  } catch (error) {
+    // Client-side fallback computation
+    const vehiclePrice = params.vehiclePrice;
+    const dp = (vehiclePrice * params.dpPercentage) / 100;
+    const loan = vehiclePrice - dp;
+    const rate = (params.interestRate || 4.5) / 100;
+    const totalInterest = loan * rate * (params.tenorMonths / 12);
+    const totalLoan = loan + totalInterest;
+    const monthly = Math.round(totalLoan / params.tenorMonths);
+
+    return {
+      vehiclePrice,
+      dpPercentage: params.dpPercentage,
+      downPayment: dp,
+      loanAmount: loan,
+      tenorMonths: params.tenorMonths,
+      annualInterestRate: (params.interestRate || 4.5),
+      monthlyInstallment: monthly,
+      totalPayment: totalLoan + dp,
+      totalInterest,
+      formattedMonthlyInstallment: `Rp ${monthly.toLocaleString('id-ID')}`,
+    };
+  }
+};

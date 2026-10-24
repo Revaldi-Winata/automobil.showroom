@@ -44,6 +44,7 @@ import {
 import { DashboardLayout } from '../components/layout/DashboardLayout';
 import { DealershipCharts } from '../components/dashboard/DealershipCharts';
 import { useLanguage } from '../context/LanguageContext';
+import { useAuth } from '../context/AuthContext';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   fetchDashboardSummary,
@@ -569,9 +570,22 @@ export const DashboardPage: React.FC = () => {
   const leasesTotal = summary.pendingLeases?.total ?? 48;
   const serviceTotal = summary.serviceBacklog?.total ?? 12;
 
+  const { user } = useAuth();
   // Dealership Bento Dual-Role UX & Multi-Role Perspective State
-  const [bentoRoleTab, setBentoRoleTab] = useState<'staff' | 'customer'>('staff');
+  const [bentoRoleTab, setBentoRoleTab] = useState<'staff' | 'customer'>(() => {
+    return user?.role === 'CUSTOMER' ? 'customer' : 'staff';
+  });
   const [staffRoleFilter, setStaffRoleFilter] = useState<'ALL' | 'SALES_MANAGER' | 'INVENTORY_STAFF' | 'FINANCE_STAFF' | 'WORKSHOP_STAFF'>('ALL');
+
+  // Customer Credit Simulator State
+  const [calcVehiclePrice, setCalcVehiclePrice] = useState<number>(85400);
+  const [calcDpPercent, setCalcDpPercent] = useState<number>(20);
+  const [calcTenor, setCalcTenor] = useState<number>(36);
+
+  const calcDpAmount = Math.round((calcVehiclePrice * calcDpPercent) / 100);
+  const calcLoanAmount = calcVehiclePrice - calcDpAmount;
+  const calcInterest = calcLoanAmount * 0.045 * (calcTenor / 12);
+  const calcMonthly = Math.round((calcLoanAmount + calcInterest) / calcTenor);
 
   // View mode switcher: 'table' | 'grid' (ToggleGroup Component)
   const [viewMode, setViewMode] = useState<'table' | 'grid'>('table');
@@ -1468,9 +1482,183 @@ export const DashboardPage: React.FC = () => {
       <Separator className="my-6" />
 
       {/* ===================================================================== */}
-      {/* SECTION 04: TELEMETRY ANALYTICS & INTERACTIVE DIAGRAMS                */}
+      {/* SECTION 04: DUAL-ROLE TELEMETRY ANALYTICS / VIP CUSTOMER EXPERIENCE   */}
       {/* ===================================================================== */}
-      <section id="sec-charts-kpi" className="space-y-4">
+      {bentoRoleTab === 'customer' ? (
+        <section id="sec-customer-experience" className="space-y-6">
+          <div className="flex items-center justify-between px-1">
+            <div className="flex items-center gap-2.5">
+              <span className="text-[11px] font-mono uppercase tracking-wider text-zinc-500 font-semibold">
+                04 / VIP Customer Experience
+              </span>
+              <h2 className="text-base sm:text-lg font-bold">
+                Order Delivery Lifecycle & Financial Concierge
+              </h2>
+            </div>
+            <div className="flex items-center gap-2">
+              <Badge variant="positive" className="text-xs px-2.5 py-0.5">
+                Gold VIP Member
+              </Badge>
+              <span className="text-[11px] font-mono text-zinc-500">
+                SCBD Flagship Hub
+              </span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            {/* 1. Live Order Lifecycle Timeline */}
+            <Card className="lg:col-span-7 p-6 rounded-[24px] shadow-tinted-md flex flex-col justify-between">
+              <div className="flex items-center justify-between mb-4">
+                <div>
+                  <h3 className="font-bold text-sm">Tracking Siklus Pesanan & Pengiriman Unit</h3>
+                  <p className="text-[11px] text-zinc-500">Apex GT Electric Sedan (VIN-9920) · SPK-2026-0814</p>
+                </div>
+                <Badge variant="warning" className="text-xs font-mono">
+                  Tahap 3 dari 6
+                </Badge>
+              </div>
+
+              <div className="space-y-4">
+                {ORDER_LIFECYCLE_STEPS.map((step, idx) => (
+                  <div key={step.id} className="flex items-start gap-3">
+                    <div className="flex flex-col items-center">
+                      <div className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${
+                        step.status === 'completed'
+                          ? 'bg-emerald-500 text-white'
+                          : step.status === 'current'
+                          ? 'bg-amber-500 text-white ring-4 ring-amber-500/20'
+                          : 'bg-zinc-200 dark:bg-zinc-800 text-zinc-400'
+                      }`}>
+                        {step.status === 'completed' ? <Check className="w-3.5 h-3.5" /> : idx + 1}
+                      </div>
+                      {idx < ORDER_LIFECYCLE_STEPS.length - 1 && (
+                        <div className={`w-0.5 h-10 ${
+                          step.status === 'completed' ? 'bg-emerald-500' : 'bg-zinc-200 dark:bg-zinc-800'
+                        }`} />
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1 pt-0.5">
+                      <div className="flex items-center justify-between">
+                        <p className="font-bold text-xs text-zinc-900 dark:text-zinc-100">{step.title}</p>
+                        <span className={`text-[10px] font-mono uppercase px-1.5 py-0.2 rounded font-bold ${
+                          step.status === 'completed' ? 'text-emerald-500 bg-emerald-500/10' : step.status === 'current' ? 'text-amber-500 bg-amber-500/10' : 'text-zinc-400'
+                        }`}>
+                          {step.status}
+                        </span>
+                      </div>
+                      <p className="text-xs text-zinc-500 mt-0.5">{step.description}</p>
+                      <p className="text-[10px] font-mono text-zinc-400 mt-1">{step.timestamp}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </Card>
+
+            {/* 2. Interactive Financing Simulator Widget */}
+            <Card className="lg:col-span-5 p-6 rounded-[24px] shadow-tinted-md flex flex-col justify-between space-y-4">
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <h3 className="font-bold text-sm">Simulasi Kredit & Cicilan Finansial</h3>
+                  <Badge variant="outline" className="text-[10px] font-mono">Bunga 4.5% p.a</Badge>
+                </div>
+                <p className="text-[11px] text-zinc-500">Kalkulator angsuran interaktif rekanan leasing Mandiri & BCA</p>
+              </div>
+
+              <div className="space-y-4 text-xs">
+                <div>
+                  <div className="flex justify-between font-semibold mb-1">
+                    <span>Pilihan Unit Kendaraan</span>
+                    <span className="font-mono">€{calcVehiclePrice.toLocaleString()}</span>
+                  </div>
+                  <Select
+                    value={String(calcVehiclePrice)}
+                    onValueChange={(val) => setCalcVehiclePrice(Number(val))}
+                  >
+                    <SelectTrigger className="h-9 text-xs rounded-[10px]">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="85400">Apex GT Electric Sedan (€85,400)</SelectItem>
+                      <SelectItem value="94200">Solaris Gran Tourer Hybrid (€94,200)</SelectItem>
+                      <SelectItem value="115000">Vanguard Luxury SUV Hybrid (€115,000)</SelectItem>
+                      <SelectItem value="41500">Kodiak Commercial Van (€41,500)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div>
+                  <div className="flex justify-between font-semibold mb-1">
+                    <span>Uang Muka (DP: {calcDpPercent}%)</span>
+                    <span className="font-mono text-emerald-600 dark:text-emerald-400">
+                      €{calcDpAmount.toLocaleString()} (Rp {(calcDpAmount * 17000).toLocaleString('id-ID')})
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min="10"
+                    max="50"
+                    step="5"
+                    value={calcDpPercent}
+                    onChange={(e) => setCalcDpPercent(Number(e.target.value))}
+                    className="w-full accent-zinc-900 dark:accent-white cursor-pointer"
+                  />
+                  <div className="flex justify-between text-[10px] font-mono text-zinc-400">
+                    <span>10% Min</span>
+                    <span>20% Ideal</span>
+                    <span>50% Max</span>
+                  </div>
+                </div>
+
+                <div>
+                  <div className="flex justify-between font-semibold mb-1">
+                    <span>Tenor Angsuran</span>
+                    <span className="font-mono">{calcTenor} Bulan ({calcTenor / 12} Tahun)</span>
+                  </div>
+                  <div className="grid grid-cols-4 gap-1.5">
+                    {[12, 24, 36, 48].map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => setCalcTenor(m)}
+                        className={`py-1.5 rounded-[8px] text-xs font-semibold transition ${
+                          calcTenor === m
+                            ? 'bg-zinc-900 text-white dark:bg-white dark:text-zinc-900 shadow-sm'
+                            : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300'
+                        }`}
+                      >
+                        {m} Bln
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="p-3.5 rounded-[16px] bg-zinc-100 dark:bg-zinc-800/80 border border-zinc-200 dark:border-zinc-700/80 space-y-2">
+                  <div className="flex justify-between items-baseline">
+                    <span className="text-zinc-500 font-semibold">Estimasi Cicilan:</span>
+                    <span className="text-xl font-bold font-mono text-zinc-900 dark:text-white">
+                      €{calcMonthly.toLocaleString()} <span className="text-xs font-normal text-zinc-400">/bln</span>
+                    </span>
+                  </div>
+                  <div className="flex justify-between text-[11px] font-mono text-zinc-500">
+                    <span>Setara Rupiah:</span>
+                    <span className="font-semibold text-zinc-800 dark:text-zinc-200">
+                      Rp {(calcMonthly * 17000).toLocaleString('id-ID')} /bln
+                    </span>
+                  </div>
+                </div>
+
+                <Button
+                  onClick={() => showToast('Pengajuan simulasi kredit telah diteruskan ke tim Treasury Finance!', 'success')}
+                  className="w-full rounded-[12px] text-xs font-semibold"
+                >
+                  Ajukan Pembiayaan Leasing
+                </Button>
+              </div>
+            </Card>
+          </div>
+        </section>
+      ) : (
+        <section id="sec-charts-kpi" className="space-y-4">
         <div className="flex items-center justify-between px-1">
           <div className="flex items-center gap-2.5">
             <span className="text-[11px] font-mono uppercase tracking-wider text-zinc-500 font-semibold">
@@ -1590,6 +1778,7 @@ export const DashboardPage: React.FC = () => {
           </Card>
         </div>
       </section>
+      )}
 
       {/* Visualized Component: Separator */}
       <Separator className="my-6" />

@@ -10,7 +10,10 @@ import { VerifyOtpPage } from './pages/auth/VerifyOtpPage';
 import { ResetPasswordPage } from './pages/auth/ResetPasswordPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { LibraryPage } from './pages/LibraryPage';
-import { OperationalPlaceholderPage } from './pages/operations/OperationalPlaceholderPage';
+import { InventoryPage } from './pages/operations/InventoryPage';
+import { CrmPage } from './pages/operations/CrmPage';
+import { WorkshopPage } from './pages/operations/WorkshopPage';
+import { SettingsPage } from './pages/operations/SettingsPage';
 
 // Protected Route Wrapper
 const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -53,12 +56,12 @@ export const App: React.FC = () => {
                 }
               />
 
-              {/* Operational Sub-modules (TASK-019 Placeholders) */}
+              {/* Operational Sub-modules */}
               <Route
                 path="/dashboard/inventory"
                 element={
                   <ProtectedRoute>
-                    <OperationalPlaceholderPage module="inventory" />
+                    <InventoryPage />
                   </ProtectedRoute>
                 }
               />
@@ -68,7 +71,7 @@ export const App: React.FC = () => {
                 path="/dashboard/crm"
                 element={
                   <ProtectedRoute>
-                    <OperationalPlaceholderPage module="crm" />
+                    <CrmPage />
                   </ProtectedRoute>
                 }
               />
@@ -78,7 +81,7 @@ export const App: React.FC = () => {
                 path="/dashboard/workshop"
                 element={
                   <ProtectedRoute>
-                    <OperationalPlaceholderPage module="workshop" />
+                    <WorkshopPage />
                   </ProtectedRoute>
                 }
               />
@@ -88,7 +91,7 @@ export const App: React.FC = () => {
                 path="/dashboard/settings"
                 element={
                   <ProtectedRoute>
-                    <OperationalPlaceholderPage module="settings" />
+                    <SettingsPage />
                   </ProtectedRoute>
                 }
               />

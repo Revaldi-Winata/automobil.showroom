@@ -79,38 +79,85 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
     navigate('/login');
   };
 
-  // Operational navigation items
-  const operationalItems: NavItemConfig[] = [
-    {
-      id: 'dashboard',
-      labelKey: 'sidebar.dashboard',
-      defaultLabel: 'Ringkasan Dasbor',
-      path: '/dashboard',
-      icon: LayoutDashboard,
-      exact: true,
-    },
-    {
-      id: 'inventory',
-      labelKey: 'sidebar.inventory',
-      defaultLabel: 'Inventaris Unit',
-      path: '/dashboard/inventory',
-      icon: CarFront,
-    },
-    {
-      id: 'crm',
-      labelKey: 'sidebar.crm',
-      defaultLabel: 'CRM & Test Drive',
-      path: '/dashboard/crm',
-      icon: Users,
-    },
-    {
-      id: 'workshop',
-      labelKey: 'sidebar.workshop',
-      defaultLabel: 'Bengkel & Servis',
-      path: '/dashboard/workshop',
-      icon: Wrench,
-    },
-  ];
+  // Operational navigation items (dynamic based on role: Customer vs Staff)
+  const isCustomer = user?.role === 'CUSTOMER';
+  const operationalItems: NavItemConfig[] = isCustomer
+    ? [
+        {
+          id: 'dashboard',
+          labelKey: 'sidebar.customerPortal',
+          defaultLabel: 'Portal Pelanggan VIP',
+          path: '/dashboard',
+          icon: LayoutDashboard,
+          exact: true,
+        },
+        {
+          id: 'inventory',
+          labelKey: 'sidebar.catalog',
+          defaultLabel: 'Katalog & Booking Mobil',
+          path: '/dashboard/inventory',
+          icon: CarFront,
+        },
+        {
+          id: 'crm',
+          labelKey: 'sidebar.myTestDrives',
+          defaultLabel: 'Janji Uji Kendara',
+          path: '/dashboard/crm',
+          icon: Users,
+        },
+        {
+          id: 'workshop',
+          labelKey: 'sidebar.myServices',
+          defaultLabel: 'Servis Bengkel & Garansi',
+          path: '/dashboard/workshop',
+          icon: Wrench,
+        },
+        {
+          id: 'settings',
+          labelKey: 'sidebar.myAccount',
+          defaultLabel: 'Pengaturan Akun VIP',
+          path: '/dashboard/settings',
+          icon: Settings,
+        },
+      ]
+    : [
+        {
+          id: 'dashboard',
+          labelKey: 'sidebar.dashboard',
+          defaultLabel: 'Ringkasan Dasbor',
+          path: '/dashboard',
+          icon: LayoutDashboard,
+          exact: true,
+        },
+        {
+          id: 'inventory',
+          labelKey: 'sidebar.inventory',
+          defaultLabel: 'Inventaris Unit',
+          path: '/dashboard/inventory',
+          icon: CarFront,
+        },
+        {
+          id: 'crm',
+          labelKey: 'sidebar.crm',
+          defaultLabel: 'CRM & Test Drive',
+          path: '/dashboard/crm',
+          icon: Users,
+        },
+        {
+          id: 'workshop',
+          labelKey: 'sidebar.workshop',
+          defaultLabel: 'Bengkel & Servis',
+          path: '/dashboard/workshop',
+          icon: Wrench,
+        },
+        {
+          id: 'settings',
+          labelKey: 'sidebar.settings',
+          defaultLabel: 'Pengaturan Sistem',
+          path: '/dashboard/settings',
+          icon: Settings,
+        },
+      ];
 
   // Design system & catalog items
   const systemItems: NavItemConfig[] = [
@@ -249,7 +296,9 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
           <div className="space-y-1.5">
             {!isSidebarCollapsed && (
               <div className="sidebar-section-title px-1 text-[11px] font-mono uppercase tracking-wider text-zinc-500 font-semibold mb-1">
-                {t('sidebar.operations', 'Operasional Showroom')}
+                {isCustomer
+                  ? t('sidebar.customerMenu', 'Menu Pelanggan VIP')
+                  : t('sidebar.operations', 'Operasional Showroom')}
               </div>
             )}
             <div className="space-y-1">
@@ -258,18 +307,20 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
           </div>
 
           {/* Section 2: Design System & Catalog Navigation */}
-          <div className="space-y-1.5 pt-2">
-            {!isSidebarCollapsed ? (
-              <div className="sidebar-section-title px-1 text-[11px] font-mono uppercase tracking-wider text-zinc-500 font-semibold mb-1">
-                {t('sidebar.system', 'Sistem & Desain')}
+          {!isCustomer && (
+            <div className="space-y-1.5 pt-2">
+              {!isSidebarCollapsed ? (
+                <div className="sidebar-section-title px-1 text-[11px] font-mono uppercase tracking-wider text-zinc-500 font-semibold mb-1">
+                  {t('sidebar.system', 'Sistem & Desain')}
+                </div>
+              ) : (
+                <div className="my-2 h-[1px] bg-zinc-800 w-8 mx-auto" />
+              )}
+              <div className="space-y-1">
+                {systemItems.map(renderNavItem)}
               </div>
-            ) : (
-              <div className="my-2 h-[1px] bg-zinc-800 w-8 mx-auto" />
-            )}
-            <div className="space-y-1">
-              {systemItems.map(renderNavItem)}
             </div>
-          </div>
+          )}
         </div>
 
         {/* Profile Card & Interactive Submenu */}
@@ -333,14 +384,14 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
                   type="button"
                   onClick={() => {
                     setIsProfileMenuOpen(false);
-                    alert('Halaman depan showroom publik akan diintegrasikan pada fase rilis portal pelanggan mendatang.');
+                    navigate('/dashboard/inventory');
                   }}
                   className="w-full flex items-center gap-2.5 px-3 py-2 rounded-[10px] text-xs font-medium text-zinc-300 hover:text-white hover:bg-zinc-800/80 transition cursor-pointer"
                 >
                   <ExternalLink className="w-4 h-4 text-zinc-400" />
-                  <span className="flex-1 text-left">{t('dashboard.showroomFront', 'Halaman Depan Showroom')}</span>
-                  <Badge variant="outline" className="text-[9px] px-1.5 py-0 text-zinc-400 border-zinc-700">
-                    {t('dashboard.soon', 'Segera')}
+                  <span className="flex-1 text-left">{t('dashboard.showroomFront', 'Katalog Armada')}</span>
+                  <Badge variant="outline" className="text-[9px] px-1.5 py-0 text-emerald-400 border-zinc-700">
+                    Live
                   </Badge>
                 </button>
 
@@ -416,7 +467,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
       {/* 2. INDEPENDENT MAIN CANVAS                                            */}
       {/* ===================================================================== */}
       <div className="flex-1 h-screen overflow-y-auto min-w-0 flex flex-col">
-        {/* STICKY TOPBAR: MINIMAL 8PT GRID HEIGHT (h-14 = 56px) WITH ICON-ONLY THEME TOGGLE & LANGUAGE TOGGLE */}
+        {/* STICKY TOPBAR */}
         <header className="sticky top-0 z-30 h-14 bg-surface/85 dark:bg-surface-dark/85 backdrop-blur-md px-6 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-end shrink-0 gap-2.5">
           <LanguageToggle />
           <Button
@@ -435,7 +486,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
           </Button>
         </header>
 
-        {/* PAGE CONTENT CONTAINER: EXACT 8PT METRIC SPACING-6 (24px) */}
+        {/* PAGE CONTENT CONTAINER */}
         <main id="top-canvas" className="flex-1 p-6 space-y-6 min-w-0">
           {children}
         </main>
