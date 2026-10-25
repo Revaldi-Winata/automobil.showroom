@@ -8,11 +8,11 @@
     "dev:frontend": "cd frontend && npm run dev",
     "build:backend": "cd backend && npm run build",
     "build:frontend": "cd frontend && npm run build",
-    "test:backend": "cd backend && npm run test:invariants",
     "build": "npm run build:backend && npm run build:frontend",
-    "seed": "cd backend && npm run seed",
     "prisma:studio": "cd backend && npm run prisma:studio",
-    "prisma:push": "cd backend && npm run prisma:push"
+    "prisma:push": "cd backend && npm run prisma:push",
+    "prisma:generate": "cd backend && npm run prisma:generate",
+    "prisma:migrate": "cd backend && npm run prisma:migrate"
   },
   "keywords": [
     "automobil",
@@ -20,7 +20,8 @@
     "nestjs",
     "react",
     "prisma",
-    "mysql"
+    "mysql",
+    "shadcn"
   ],
   "author": "Revaldi Winata & Team",
   "license": "ISC"
