@@ -64,8 +64,9 @@ AutoMobil adalah **Integrated Dealer Management System (IMS)** berbasis web yang
   - [x] Desain skema basis data relasional 30 model dan 20 enum Prisma (`docs/DATABASE_SCHEMA.md` & `backend/src/database/prisma/schema.prisma`).
   - [x] Desain C4 diagrams, sequence flow, dan state machines (`docs/SYSTEM_DESIGN.md` & `docs/ARCHITECTURE.md`).
   - [x] Kontrak Desain UI/UX Monokromatik 100% Hitam Putih (`DESIGN.md`).
-  - [x] Layout kerangka Backoffice monokrom terintegrasi (`frontend/src/components/layout/BackofficeLayout.tsx`).
-- [ ] **Fase 3: Core Platform Development (Minggu 5–6)** `[IN PROGRESS]`
+  - [x] Setup fondasi proyek bersih: NestJS + Prisma ORM + React 19 Vite + shadcn/ui.
+  - [x] Sinkronisasi basis data MySQL XAMPP (autodealer_db:3306) sukses.
+- [ ] **Fase 3: Core Platform Development (Minggu 5-6)** [READY FOR SPRINT]
 - [ ] **Fase 4: CRM and Sales Development (Minggu 7–9)** `[PENDING]`
 - [ ] **Fase 5: Transaction and Financial Development (Minggu 10–11)** `[PENDING]`
 - [ ] **Fase 6: After-Sales & Workshop Development (Minggu 12–13)** `[PENDING]`
