@@ -12,7 +12,8 @@
     "prisma:studio": "cd backend && npm run prisma:studio",
     "prisma:push": "cd backend && npm run prisma:push",
     "prisma:generate": "cd backend && npm run prisma:generate",
-    "prisma:migrate": "cd backend && npm run prisma:migrate"
+    "prisma:migrate": "cd backend && npm run prisma:migrate",
+    "prisma:seed": "cd backend && npm run seed"
   },
   "keywords": [
     "automobil",
