@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { vehicleApi } from '../../services/api';
 import { useLanguage } from '../../context/LanguageContext';
 import { useAuth } from '../../context/AuthContext';
+import { useToast } from '../../context/ToastContext';
 import { Button } from '../../components/ui/button';
 import { Separator } from '../../components/ui/separator';
 import {
@@ -14,15 +15,21 @@ import {
   CheckCircle2,
   FileText,
   Zap,
+  MessageSquare,
 } from 'lucide-react';
+import { InquiryDialog } from '../../components/public/InquiryDialog';
+import { TestDriveDialog } from '../../components/public/TestDriveDialog';
 
 export const VehicleDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const { t } = useLanguage();
   const { isAuthenticated } = useAuth();
+  const { toast } = useToast();
   const navigate = useNavigate();
 
   const [activePhoto, setActivePhoto] = useState<string | null>(null);
+  const [isInquiryOpen, setIsInquiryOpen] = useState(false);
+  const [isTestDriveOpen, setIsTestDriveOpen] = useState(false);
 
   const { data: vehicleData, isLoading, error } = useQuery({
     queryKey: ['vehicle-detail', id],
@@ -148,7 +155,7 @@ export const VehicleDetailPage: React.FC = () => {
               </span>
             </div>
 
-            {/* Quick Action CTAs */}
+            {/* Quick Action CTAs (Touch target >= 44x44px conforming to Fitts's Law) */}
             <div className="space-y-3">
               <Button
                 size="lg"
@@ -156,30 +163,39 @@ export const VehicleDetailPage: React.FC = () => {
                   if (!isAuthenticated) {
                     navigate('/login');
                   } else {
-                    alert('Modul Booking & Pembayaran (Sprint 4) akan menghubungkan checkout unit ini.');
+                    toast.info(
+                      t('catalog.bookingComingSoonDesc'),
+                      t('catalog.bookingComingSoonTitle')
+                    );
                   }
                 }}
-                className="w-full h-12 rounded-[14px] text-sm font-semibold tracking-wide shadow-md"
+                className="w-full min-h-[48px] rounded-[14px] text-sm font-semibold tracking-wide shadow-md"
               >
                 <Zap className="h-4 w-4 mr-2" />
                 {t('catalog.bookNow')}
               </Button>
 
-              <Button
-                variant="outline"
-                size="lg"
-                onClick={() => {
-                  if (!isAuthenticated) {
-                    navigate('/login');
-                  } else {
-                    alert('Modul Test Drive (Sprint 4) akan membuka dialog reservasi sesi.');
-                  }
-                }}
-                className="w-full h-12 rounded-[14px] text-sm font-semibold"
-              >
-                <Calendar className="h-4 w-4 mr-2" />
-                {t('catalog.testDrive')}
-              </Button>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <Button
+                  variant="outline"
+                  size="lg"
+                  onClick={() => setIsTestDriveOpen(true)}
+                  className="w-full min-h-[48px] rounded-[14px] text-xs font-semibold px-3"
+                >
+                  <Calendar className="h-4 w-4 mr-2 shrink-0" />
+                  <span className="truncate">{t('catalog.testDrive')}</span>
+                </Button>
+
+                <Button
+                  variant="secondary"
+                  size="lg"
+                  onClick={() => setIsInquiryOpen(true)}
+                  className="w-full min-h-[48px] rounded-[14px] text-xs font-semibold px-3 border border-border/60"
+                >
+                  <MessageSquare className="h-4 w-4 mr-2 shrink-0" />
+                  <span className="truncate">{t('catalog.askInquiry')}</span>
+                </Button>
+              </div>
             </div>
 
             {/* Dealer Warranty Badges */}
@@ -287,6 +303,19 @@ export const VehicleDetailPage: React.FC = () => {
           </>
         )}
       </div>
+
+      {/* Interactive Public Dialogs */}
+      <InquiryDialog
+        open={isInquiryOpen}
+        onOpenChange={setIsInquiryOpen}
+        vehicle={car}
+      />
+
+      <TestDriveDialog
+        open={isTestDriveOpen}
+        onOpenChange={setIsTestDriveOpen}
+        vehicle={car}
+      />
     </div>
   );
 };

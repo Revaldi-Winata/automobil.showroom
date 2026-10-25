@@ -132,3 +132,43 @@ export const userApi = {
     return res.data;
   },
 };
+
+// ================= CRM API =================
+export interface CreateInquiryPayload {
+  fullName: string;
+  phone: string;
+  email?: string;
+  inquiryNotes: string;
+  vehicleId?: number;
+  source?: string;
+  budgetRange?: number;
+  customerId?: number;
+  notes?: string;
+}
+
+export const crmApi = {
+  createInquiry: async (payload: CreateInquiryPayload) => {
+    const res = await api.post('/crm/inquiries', payload);
+    return res.data;
+  },
+};
+
+// ================= TEST DRIVE API =================
+export interface CreateTestDrivePayload {
+  vehicleId: number;
+  customerId?: number;
+  scheduledDate: string; // ISO 8601 string
+  driverLicenseNo: string;
+  assignedSalesId?: number;
+}
+
+export const testDriveApi = {
+  createTestDrive: async (payload: CreateTestDrivePayload) => {
+    const res = await api.post('/test-drives', payload);
+    return res.data;
+  },
+  getTestDrives: async (params?: any) => {
+    const res = await api.get('/test-drives', { params });
+    return res.data;
+  },
+};
