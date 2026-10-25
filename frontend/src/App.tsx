@@ -24,6 +24,7 @@ import { RegisterPage } from './pages/auth/RegisterPage';
 import { DashboardOverviewPage } from './pages/dashboard/DashboardOverviewPage';
 import { InventoryManagementPage } from './pages/dashboard/InventoryManagementPage';
 import { UsersManagementPage } from './pages/dashboard/UsersManagementPage';
+import { CrmPipelinePage } from './pages/dashboard/CrmPipelinePage';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -85,6 +86,7 @@ export const App: React.FC = () => {
                     }
                   >
                     <Route path="/dashboard" element={<DashboardOverviewPage />} />
+                    <Route path="/dashboard/crm" element={<CrmPipelinePage />} />
                     <Route path="/dashboard/inventory" element={<InventoryManagementPage />} />
                     <Route path="/dashboard/users" element={<UsersManagementPage />} />
                   </Route>

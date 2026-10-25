@@ -1,5 +1,7 @@
 import axios from 'axios';
 import { AuthResponse, RegisterResponse, User } from '../types/auth';
+import type { LeadQueryParams, CreateLeadPayload, UpdatePipelineStatusPayload, AssignLeadPayload, CreateFollowUpPayload } from '../types/crm';
+export * from '../types/crm';
 import { VehicleListItem, VehicleDetail, VehicleFilterParams, Brand, VehicleModel, VehicleVariant, VehicleStatus } from '../types/vehicle';
 
 export const api = axios.create({
@@ -149,6 +151,73 @@ export interface CreateInquiryPayload {
 export const crmApi = {
   createInquiry: async (payload: CreateInquiryPayload) => {
     const res = await api.post('/crm/inquiries', payload);
+    return res.data;
+  },
+  getPipelineSummary: async () => {
+    const res = await api.get('/crm/pipeline-summary');
+    return res.data;
+  },
+  getLeads: async (params?: LeadQueryParams) => {
+    const res = await api.get('/crm/leads', { params });
+    return res.data;
+  },
+  getLeadById: async (id: number) => {
+    const res = await api.get(`/crm/leads/${id}`);
+    return res.data;
+  },
+  createLead: async (payload: CreateLeadPayload) => {
+    const res = await api.post('/crm/leads', payload);
+    return res.data;
+  },
+  updatePipelineStatus: async (id: number, payload: UpdatePipelineStatusPayload) => {
+    const res = await api.patch(`/crm/leads/${id}/pipeline-status`, payload);
+    return res.data;
+  },
+  assignLead: async (id: number, payload: AssignLeadPayload) => {
+    const res = await api.patch(`/crm/leads/${id}/assign`, payload);
+    return res.data;
+  },
+  createFollowUp: async (id: number, payload: CreateFollowUpPayload) => {
+    const res = await api.post(`/crm/leads/${id}/follow-ups`, payload);
+    return res.data;
+  },
+};
+
+// ================= SALES API (QUOTATIONS & BOOKINGS) =================
+export interface CreateQuotationPayload {
+  leadId: number;
+  vehicleId: number;
+  vehiclePrice?: number;
+  discountAmount?: number;
+  estimatedTradeIn?: number;
+  validUntil?: string;
+  notes?: string;
+}
+
+export const salesApi = {
+  createQuotation: async (payload: CreateQuotationPayload) => {
+    const res = await api.post('/sales/quotations', payload);
+    return res.data;
+  },
+  getQuotations: async (params?: any) => {
+    const res = await api.get('/sales/quotations', { params });
+    return res.data;
+  },
+  approveQuotation: async (id: number, approved: boolean, notes?: string) => {
+    const res = await api.patch(`/sales/quotations/${id}/approve`, { approved, notes });
+    return res.data;
+  },
+  createBooking: async (payload: {
+    customerId: number;
+    vehicleId: number;
+    bookingFee: number;
+    notes?: string;
+  }) => {
+    const res = await api.post('/sales/bookings', payload);
+    return res.data;
+  },
+  getBookings: async (params?: any) => {
+    const res = await api.get('/sales/bookings', { params });
     return res.data;
   },
 };
