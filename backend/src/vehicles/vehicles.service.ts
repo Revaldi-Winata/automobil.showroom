@@ -320,40 +320,53 @@ export class VehiclesService {
   }
 
   /**
-   * Memperbarui status unit fisik dengan transaksi atomik dan pencatatan audit status (TC-INV-01).
+   * Memperbarui status unit fisik dengan transaksi atomik dan pencatatan audit status (TC-INV-01 & TC-INV-02).
+   * Seluruh pembacaan dan mutasi state dieksekusi di dalam isolation boundary prisma.$transaction
+   * guna menjamin ACID compliance dan mencegah race condition pada perubahan status bersamaan.
    *
    * @param id ID kendaraan
    * @param dto Status baru dan catatan
    * @param staffId ID staf pengubah status
    */
   async updateStatus(id: number, dto: UpdateVehicleStatusDto, staffId: number) {
-    const vehicle = await this.prisma.vehicle.findUnique({ where: { id } });
-    if (!vehicle) {
-      throw new NotFoundException({
-        statusCode: 404,
-        message: `Kendaraan dengan ID #${id} tidak ditemukan.`,
-        error: 'VehicleNotFound',
-      });
-    }
-
-    if (vehicle.status === dto.status) {
-      return {
-        success: true,
-        statusCode: 200,
-        message: `Status unit kendaraan sudah bernilai '${dto.status}'.`,
-        data: vehicle,
-      };
-    }
-
     return await this.prisma.$transaction(async (tx) => {
+      // 1. Eksekusi query di dalam transaksi untuk memperoleh status terkini tanpa risiko race condition
+      const vehicle = await tx.vehicle.findUnique({ where: { id } });
+      if (!vehicle) {
+        throw new NotFoundException({
+          statusCode: 404,
+          message: `Kendaraan dengan ID #${id} tidak ditemukan.`,
+          error: 'VehicleNotFound',
+        });
+      }
+
+      // 2. Validasi invariant terminal state: unit SOLD tidak dapat dimutasi kembali secara sepihak
+      if (vehicle.status === VehicleStatus.SOLD) {
+        throw new BadRequestException({
+          statusCode: 400,
+          message: 'Unit kendaraan telah berstatus SOLD (terjual) dan tidak dapat dimutasi kembali.',
+          error: 'TerminalVehicleStatusError',
+        });
+      }
+
+      if (vehicle.status === dto.status) {
+        return {
+          success: true,
+          statusCode: 200,
+          message: `Status unit kendaraan sudah bernilai '${dto.status}'.`,
+          data: vehicle,
+        };
+      }
+
       const oldStatus = vehicle.status;
 
+      // 3. Mutasi status unit fisik kendaraan
       const updated = await tx.vehicle.update({
         where: { id },
         data: { status: dto.status },
       });
 
-      // Catat mutasi status ke riwayat VehicleStatusHistory
+      // 4. Catat mutasi status ke riwayat audit VehicleStatusHistory
       await tx.vehicleStatusHistory.create({
         data: {
           vehicleId: id,
@@ -364,7 +377,7 @@ export class VehiclesService {
         },
       });
 
-      // Audit Log
+      // 5. Catat ke Audit Log trail sistem
       await tx.auditLog.create({
         data: {
           userId: staffId,
