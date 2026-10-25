@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { vehicleApi } from '../../services/api';
 import { useLanguage } from '../../context/LanguageContext';
@@ -24,9 +25,26 @@ import {
   DialogFooter,
 } from '../../components/ui/dialog';
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '../../components/ui/select';
+import { Tabs, TabsList, TabsTrigger } from '../../components/ui/tabs';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '../../components/ui/dropdown-menu';
+import {
   Plus,
   Search,
   Car,
+  MoreVertical,
+  RotateCcw,
+  ExternalLink,
 } from 'lucide-react';
 
 export const InventoryManagementPage: React.FC = () => {
@@ -186,8 +204,8 @@ export const InventoryManagementPage: React.FC = () => {
       </div>
 
       {/* Filter and Search Bar */}
-      <div className="p-4 rounded-[20px] bg-card border border-border flex flex-col sm:flex-row gap-3 items-center justify-between">
-        <div className="relative w-full sm:w-80">
+      <div className="p-4 rounded-[20px] bg-card border border-border flex flex-col md:flex-row gap-3 items-center justify-between shadow-sm">
+        <div className="relative w-full md:w-80">
           <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
           <Input
             placeholder="Cari berdasarkan VIN, model, plat nomor..."
@@ -197,19 +215,21 @@ export const InventoryManagementPage: React.FC = () => {
           />
         </div>
 
-        {/* Status Filter Buttons */}
-        <div className="flex items-center gap-1.5 w-full sm:w-auto overflow-x-auto pb-1 sm:pb-0">
-          {['ALL', 'AVAILABLE', 'RESERVED', 'SOLD', 'INACTIVE'].map((st) => (
-            <Button
-              key={st}
-              variant={statusFilter === st ? 'default' : 'outline'}
-              size="sm"
-              onClick={() => setStatusFilter(st)}
-              className="rounded-[8px] h-7 text-[10px] font-mono px-2.5"
-            >
-              {st}
-            </Button>
-          ))}
+        {/* Status Filter Tabs */}
+        <div className="w-full md:w-auto overflow-x-auto pb-1 md:pb-0">
+          <Tabs value={statusFilter} onValueChange={setStatusFilter} className="w-full">
+            <TabsList className="h-9 p-1 bg-muted/60 rounded-[12px] border border-border/50">
+              {['ALL', 'AVAILABLE', 'RESERVED', 'SOLD', 'INACTIVE'].map((st) => (
+                <TabsTrigger
+                  key={st}
+                  value={st}
+                  className="text-[10px] sm:text-[11px] font-mono px-3 py-1 rounded-[8px] data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-sm"
+                >
+                  {st}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </Tabs>
         </div>
       </div>
 
@@ -290,14 +310,30 @@ export const InventoryManagementPage: React.FC = () => {
                   </TableCell>
                   {(role === 'ADMIN' || role === 'INVENTORY_STAFF') && (
                     <TableCell className="text-right">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => openStatusModal(v)}
-                        className="rounded-[8px] text-[11px] h-7 px-2.5"
-                      >
-                        Ubah Status
-                      </Button>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="rounded-[8px] h-8 w-8 p-0"
+                          >
+                            <MoreVertical className="h-4 w-4" />
+                            <span className="sr-only">Aksi</span>
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="w-44">
+                          <DropdownMenuItem onClick={() => openStatusModal(v)}>
+                            <RotateCcw className="h-3.5 w-3.5 mr-2 text-muted-foreground" />
+                            <span>Ubah Status</span>
+                          </DropdownMenuItem>
+                          <DropdownMenuItem asChild>
+                            <Link to={`/vehicles/${v.id}`}>
+                              <ExternalLink className="h-3.5 w-3.5 mr-2 text-muted-foreground" />
+                              <span>Lihat Detail</span>
+                            </Link>
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
                     </TableCell>
                   )}
                 </TableRow>
@@ -320,18 +356,21 @@ export const InventoryManagementPage: React.FC = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 py-2">
             <div className="space-y-1 sm:col-span-2">
               <Label htmlFor="variantSelect">Pilihan Varian Spesifikasi *</Label>
-              <select
-                id="variantSelect"
-                value={formData.variantId}
-                onChange={(e) => setFormData({ ...formData, variantId: Number(e.target.value) })}
-                className="w-full h-9 rounded-[12px] border border-input bg-card px-3 text-xs"
+              <Select
+                value={String(formData.variantId)}
+                onValueChange={(val) => setFormData({ ...formData, variantId: Number(val) })}
               >
-                {variants.map((v: any) => (
-                  <option key={v.id} value={v.id}>
-                    {v.model?.brand?.name} {v.model?.name} - {v.name} ({v.year})
-                  </option>
-                ))}
-              </select>
+                <SelectTrigger id="variantSelect" className="w-full h-9 rounded-[12px] text-xs">
+                  <SelectValue placeholder="Pilih spesifikasi varian model..." />
+                </SelectTrigger>
+                <SelectContent className="max-h-64">
+                  {variants.map((v: any) => (
+                    <SelectItem key={v.id} value={String(v.id)} className="text-xs">
+                      {v.model?.brand?.name} {v.model?.name} — {v.name} ({v.year})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
 
             <div className="space-y-1">
@@ -446,16 +485,20 @@ export const InventoryManagementPage: React.FC = () => {
           <div className="space-y-3 py-2">
             <div className="space-y-1">
               <Label>Status Baru *</Label>
-              <select
+              <Select
                 value={newStatus}
-                onChange={(e) => setNewStatus(e.target.value as VehicleStatus)}
-                className="w-full h-9 rounded-[12px] border border-input bg-card px-3 text-xs"
+                onValueChange={(val) => setNewStatus(val as VehicleStatus)}
               >
-                <option value="AVAILABLE">AVAILABLE (Showroom Ready)</option>
-                <option value="RESERVED">RESERVED (Terkunci Booking)</option>
-                <option value="SOLD">SOLD (Terjual & Serah Terima)</option>
-                <option value="INACTIVE">INACTIVE (Perawatan / Nonaktif)</option>
-              </select>
+                <SelectTrigger className="w-full h-9 rounded-[12px] text-xs">
+                  <SelectValue placeholder="Pilih status baru..." />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="AVAILABLE" className="text-xs">AVAILABLE (Showroom Ready)</SelectItem>
+                  <SelectItem value="RESERVED" className="text-xs">RESERVED (Terkunci Booking)</SelectItem>
+                  <SelectItem value="SOLD" className="text-xs">SOLD (Terjual & Serah Terima)</SelectItem>
+                  <SelectItem value="INACTIVE" className="text-xs">INACTIVE (Perawatan / Nonaktif)</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
 
             <div className="space-y-1">

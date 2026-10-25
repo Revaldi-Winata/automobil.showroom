@@ -17,6 +17,7 @@ import {
   LogOut,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
   ShieldCheck,
   ExternalLink,
 } from 'lucide-react';
@@ -78,12 +79,18 @@ export const DashboardLayout: React.FC = () => {
     return role ? item.allowedRoles.includes(role) : false;
   });
 
+  const getPageTitle = () => {
+    if (location.pathname === '/dashboard/inventory') return t('nav.inventory');
+    if (location.pathname === '/dashboard/users') return t('nav.users');
+    return t('nav.dashboard');
+  };
+
   return (
     <div className="min-h-screen bg-background text-foreground flex transition-colors selection:bg-zinc-800 selection:text-[#FAFAFA]">
       {/* Sidebar Cockpit Navigation */}
       <aside
-        className={`sticky top-0 h-screen border-r bg-card/60 backdrop-blur-md flex flex-col justify-between transition-all duration-300 z-30 ${
-          collapsed ? 'w-20' : 'w-64'
+        className={`sticky top-0 h-screen border-r bg-card/60 backdrop-blur-md flex flex-col justify-between transition-all duration-300 z-30 shrink-0 ${
+          collapsed ? 'w-20' : 'w-20 md:w-64'
         }`}
       >
         <div>
@@ -94,7 +101,7 @@ export const DashboardLayout: React.FC = () => {
                 <div className="h-9 w-9 rounded-[12px] bg-primary flex items-center justify-center text-primary-foreground font-bold shadow">
                   <Car className="h-5 w-5" />
                 </div>
-                <div>
+                <div className="hidden md:block">
                   <h2 className="text-sm font-extrabold tracking-tight">AutoMobil IMS</h2>
                   <p className="text-[10px] text-muted-foreground font-mono">Dealership OS v1.0</p>
                 </div>
@@ -117,26 +124,6 @@ export const DashboardLayout: React.FC = () => {
             </Button>
           </div>
 
-          {/* User Profile Snippet in Sidebar */}
-          {!collapsed && user && (
-            <div className="p-4 border-b bg-muted/20">
-              <div className="flex items-center gap-3">
-                <Avatar className="h-9 w-9 rounded-[12px]">
-                  <AvatarFallback className="text-xs font-bold">
-                    {user.fullName.slice(0, 2).toUpperCase()}
-                  </AvatarFallback>
-                </Avatar>
-                <div className="overflow-hidden">
-                  <p className="text-xs font-bold truncate">{user.fullName}</p>
-                  <p className="text-[10px] text-muted-foreground font-mono truncate">{user.email}</p>
-                  <Badge variant="outline" className="mt-1 text-[9px] font-mono px-1.5 py-0">
-                    {user.role}
-                  </Badge>
-                </div>
-              </div>
-            </div>
-          )}
-
           {/* Navigation Items List */}
           <nav className="p-3 space-y-1.5">
             {visibleNavItems.map((item) => {
@@ -146,15 +133,15 @@ export const DashboardLayout: React.FC = () => {
                 <Link
                   key={item.href}
                   to={item.href}
-                  className={`flex items-center gap-3 px-3 py-2.5 rounded-[12px] text-xs font-semibold transition-all ${
+                  className={`flex items-center gap-3 py-2.5 rounded-[12px] text-xs font-semibold transition-all ${
                     isActive
-                      ? 'bg-primary text-primary-foreground shadow-sm'
+                      ? 'bg-zinc-800 text-zinc-100 dark:bg-zinc-800 dark:text-zinc-100 border border-zinc-700/60 shadow-sm'
                       : 'text-muted-foreground hover:text-foreground hover:bg-muted/70'
-                  } ${collapsed ? 'justify-center px-0' : ''}`}
-                  title={collapsed ? item.title : undefined}
+                  } ${collapsed ? 'justify-center px-0' : 'justify-center md:justify-start px-2 md:px-3'}`}
+                  title={item.title}
                 >
                   <Icon className="h-4 w-4 shrink-0" />
-                  {!collapsed && <span className="truncate">{item.title}</span>}
+                  {!collapsed && <span className="truncate hidden md:inline">{item.title}</span>}
                 </Link>
               );
             })}
@@ -164,23 +151,23 @@ export const DashboardLayout: React.FC = () => {
         {/* Sidebar Footer Controls */}
         <div className="p-3 border-t space-y-2">
           {!collapsed && (
-            <div className="px-2 py-1 flex items-center justify-between text-[10px] text-muted-foreground font-mono">
-              <span className="flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-full bg-emerald-500 inline-block"></span>
-                API Connected
+            <div className="px-3 py-1.5 items-center justify-between text-[11px] text-muted-foreground font-mono hidden md:flex bg-muted/30 rounded-[10px] border border-border/40">
+              <span className="flex items-center gap-2">
+                <span className="h-2 w-2 rounded-full bg-emerald-500 inline-block animate-pulse"></span>
+                Sistem Operasional
               </span>
-              <span>Port 5000</span>
+              <span className="text-[10px] text-emerald-500 font-bold">ONLINE</span>
             </div>
           )}
           <Button
             variant="ghost"
             onClick={logout}
             className={`w-full text-xs font-semibold text-destructive hover:bg-destructive/10 rounded-[12px] flex items-center gap-2 ${
-              collapsed ? 'justify-center px-0' : 'justify-start'
+              collapsed ? 'justify-center px-0' : 'justify-center md:justify-start px-2 md:px-3'
             }`}
           >
             <LogOut className="h-4 w-4 shrink-0" />
-            {!collapsed && <span>{t('common.logout')}</span>}
+            {!collapsed && <span className="hidden md:inline">{t('common.logout')}</span>}
           </Button>
         </div>
       </aside>
@@ -190,8 +177,8 @@ export const DashboardLayout: React.FC = () => {
         {/* Topbar Header */}
         <header className="sticky top-0 z-20 h-16 border-b bg-background/85 backdrop-blur-md px-6 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <h1 className="text-base font-bold tracking-tight capitalize">
-              {location.pathname.replace('/dashboard', '').replace('/', '') || 'Overview'}
+            <h1 className="text-base font-extrabold tracking-tight">
+              {getPageTitle()}
             </h1>
             {role && (
               <Badge variant="secondary" className="font-mono text-[10px] px-2 py-0.5">
@@ -224,29 +211,51 @@ export const DashboardLayout: React.FC = () => {
             {user && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" className="h-8 px-2 rounded-[10px] flex items-center gap-2">
-                    <Avatar className="h-6 w-6 rounded-[8px]">
-                      <AvatarFallback className="text-[10px]">
+                  <Button
+                    variant="ghost"
+                    className="h-9 px-2.5 rounded-[12px] flex items-center gap-2 border border-border/40 hover:bg-muted/60 transition-colors"
+                  >
+                    <Avatar className="h-7 w-7 rounded-[10px]">
+                      <AvatarFallback className="text-[10px] font-bold bg-primary/10 text-primary">
                         {user.fullName.slice(0, 2).toUpperCase()}
                       </AvatarFallback>
                     </Avatar>
-                    <span className="text-xs font-semibold hidden md:inline truncate max-w-[120px]">
+                    <span className="text-xs font-semibold hidden md:inline truncate max-w-[130px]">
                       {user.fullName}
                     </span>
+                    <ChevronDown className="h-3.5 w-3.5 text-muted-foreground hidden md:inline" />
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-56">
-                  <DropdownMenuLabel>
-                    <p className="font-bold text-xs truncate">{user.fullName}</p>
-                    <p className="text-[10px] text-muted-foreground font-mono">{user.email}</p>
+                <DropdownMenuContent align="end" className="w-64 rounded-[16px] p-2">
+                  <DropdownMenuLabel className="p-2">
+                    <div className="flex items-center gap-3">
+                      <Avatar className="h-9 w-9 rounded-[10px]">
+                        <AvatarFallback className="text-xs font-bold bg-primary/15 text-primary">
+                          {user.fullName.slice(0, 2).toUpperCase()}
+                        </AvatarFallback>
+                      </Avatar>
+                      <div className="overflow-hidden">
+                        <p className="font-bold text-xs truncate">{user.fullName}</p>
+                        <p className="text-[10px] text-muted-foreground font-mono truncate">{user.email}</p>
+                        <Badge variant="outline" className="mt-1 font-mono text-[9px] px-1.5 py-0">
+                          {user.role}
+                        </Badge>
+                      </div>
+                    </div>
                   </DropdownMenuLabel>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={() => navigate('/vehicles')}>
-                    <ExternalLink className="h-4 w-4 mr-2" />
+                  <DropdownMenuSeparator className="my-1.5" />
+                  <DropdownMenuItem
+                    onClick={() => navigate('/vehicles')}
+                    className="rounded-[10px] text-xs cursor-pointer py-2"
+                  >
+                    <ExternalLink className="h-4 w-4 mr-2 text-muted-foreground" />
                     <span>{t('nav.viewPublicSite')}</span>
                   </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={logout} className="text-destructive focus:text-destructive">
+                  <DropdownMenuSeparator className="my-1.5" />
+                  <DropdownMenuItem
+                    onClick={logout}
+                    className="rounded-[10px] text-xs cursor-pointer py-2 text-destructive focus:text-destructive focus:bg-destructive/10"
+                  >
                     <LogOut className="h-4 w-4 mr-2" />
                     <span>{t('common.logout')}</span>
                   </DropdownMenuItem>

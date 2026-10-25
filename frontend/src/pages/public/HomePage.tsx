@@ -6,6 +6,7 @@ import { vehicleApi } from '../../services/api';
 import { Button } from '../../components/ui/button';
 import { Badge } from '../../components/ui/badge';
 import { Card, CardContent } from '../../components/ui/card';
+import { Separator } from '../../components/ui/separator';
 import {
   Car,
   ShieldCheck,
@@ -137,20 +138,22 @@ export const HomePage: React.FC = () => {
                     <p className="text-xs text-muted-foreground truncate">{car.variant}</p>
                   </div>
 
-                  <div className="grid grid-cols-3 gap-2 py-2 border-y text-[11px] font-mono text-muted-foreground">
-                    <div className="flex items-center gap-1">
-                      <Fuel className="h-3.5 w-3.5" />
+                  <Separator className="my-2" />
+                  <div className="grid grid-cols-3 gap-2 py-1 text-[11px] font-mono text-muted-foreground">
+                    <div className="flex items-center gap-1.5">
+                      <Fuel className="h-3.5 w-3.5 shrink-0" />
                       <span className="truncate">{car.fuelType}</span>
                     </div>
-                    <div className="flex items-center gap-1">
-                      <Car className="h-3.5 w-3.5" />
+                    <div className="flex items-center gap-1.5">
+                      <Car className="h-3.5 w-3.5 shrink-0" />
                       <span className="truncate">{car.transmission}</span>
                     </div>
-                    <div className="flex items-center gap-1">
-                      <Gauge className="h-3.5 w-3.5" />
+                    <div className="flex items-center gap-1.5">
+                      <Gauge className="h-3.5 w-3.5 shrink-0" />
                       <span className="truncate">{car.odometer} km</span>
                     </div>
                   </div>
+                  <Separator className="my-2" />
 
                   <div className="flex items-center justify-between pt-1">
                     <div>

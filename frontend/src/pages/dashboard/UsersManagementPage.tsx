@@ -23,6 +23,14 @@ import {
   DialogTitle,
   DialogFooter,
 } from '../../components/ui/dialog';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '../../components/ui/select';
+import { Tabs, TabsList, TabsTrigger } from '../../components/ui/tabs';
 import { Plus, Search, ShieldCheck, UserX, UserCheck } from 'lucide-react';
 
 export const UsersManagementPage: React.FC = () => {
@@ -125,8 +133,8 @@ export const UsersManagementPage: React.FC = () => {
       </div>
 
       {/* Filter and Search Bar */}
-      <div className="p-4 rounded-[20px] bg-card border border-border flex flex-col sm:flex-row gap-3 items-center justify-between">
-        <div className="relative w-full sm:w-80">
+      <div className="p-4 rounded-[20px] bg-card border border-border flex flex-col md:flex-row gap-3 items-center justify-between shadow-sm">
+        <div className="relative w-full md:w-80">
           <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
           <Input
             placeholder="Cari berdasarkan nama, email, telepon..."
@@ -136,18 +144,21 @@ export const UsersManagementPage: React.FC = () => {
           />
         </div>
 
-        <div className="flex items-center gap-1.5 w-full sm:w-auto overflow-x-auto pb-1 sm:pb-0">
-          {['ALL', 'ADMIN', 'MANAGEMENT', 'SALES_MANAGER', 'SALES', 'INVENTORY_STAFF', 'FINANCE_STAFF', 'WORKSHOP_STAFF', 'CUSTOMER'].map((r) => (
-            <Button
-              key={r}
-              variant={roleFilter === r ? 'default' : 'outline'}
-              size="sm"
-              onClick={() => setRoleFilter(r)}
-              className="rounded-[8px] h-7 text-[10px] font-mono px-2"
-            >
-              {r}
-            </Button>
-          ))}
+        {/* Role Filter Tabs */}
+        <div className="w-full md:w-auto overflow-x-auto pb-1 md:pb-0">
+          <Tabs value={roleFilter} onValueChange={setRoleFilter} className="w-full">
+            <TabsList className="h-9 p-1 bg-muted/60 rounded-[12px] border border-border/50">
+              {['ALL', 'ADMIN', 'MANAGEMENT', 'SALES_MANAGER', 'SALES', 'INVENTORY_STAFF', 'FINANCE_STAFF', 'WORKSHOP_STAFF', 'CUSTOMER'].map((r) => (
+                <TabsTrigger
+                  key={r}
+                  value={r}
+                  className="text-[10px] font-mono px-2.5 py-1 rounded-[8px] data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-sm"
+                >
+                  {r}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </Tabs>
         </div>
       </div>
 
@@ -298,19 +309,23 @@ export const UsersManagementPage: React.FC = () => {
 
             <div className="space-y-1">
               <Label>Peran Operasional (Role) *</Label>
-              <select
+              <Select
                 value={formData.role}
-                onChange={(e) => setFormData({ ...formData, role: e.target.value as UserRole })}
-                className="w-full h-9 rounded-[12px] border border-input bg-card px-3 text-xs"
+                onValueChange={(val) => setFormData({ ...formData, role: val as UserRole })}
               >
-                <option value="SALES">SALES (Sales Executive)</option>
-                <option value="SALES_MANAGER">SALES_MANAGER (Manajer Penjualan)</option>
-                <option value="INVENTORY_STAFF">INVENTORY_STAFF (Petugas Gudang Showroom)</option>
-                <option value="FINANCE_STAFF">FINANCE_STAFF (Kasir & Finansial)</option>
-                <option value="WORKSHOP_STAFF">WORKSHOP_STAFF (Mekanik & Bengkel)</option>
-                <option value="MANAGEMENT">MANAGEMENT (Direksi & Eksekutif)</option>
-                <option value="ADMIN">ADMIN (System Administrator)</option>
-              </select>
+                <SelectTrigger className="w-full h-9 rounded-[12px] text-xs">
+                  <SelectValue placeholder="Pilih peran..." />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="SALES" className="text-xs">SALES (Sales Executive)</SelectItem>
+                  <SelectItem value="SALES_MANAGER" className="text-xs">SALES_MANAGER (Manajer Penjualan)</SelectItem>
+                  <SelectItem value="INVENTORY_STAFF" className="text-xs">INVENTORY_STAFF (Petugas Gudang Showroom)</SelectItem>
+                  <SelectItem value="FINANCE_STAFF" className="text-xs">FINANCE_STAFF (Kasir & Finansial)</SelectItem>
+                  <SelectItem value="WORKSHOP_STAFF" className="text-xs">WORKSHOP_STAFF (Mekanik & Bengkel)</SelectItem>
+                  <SelectItem value="MANAGEMENT" className="text-xs">MANAGEMENT (Direksi & Eksekutif)</SelectItem>
+                  <SelectItem value="ADMIN" className="text-xs">ADMIN (System Administrator)</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
           </div>
 

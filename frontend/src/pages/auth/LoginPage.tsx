@@ -5,6 +5,7 @@ import { useLanguage } from '../../context/LanguageContext';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Label } from '../../components/ui/label';
+import { Separator } from '../../components/ui/separator';
 import { UserRole } from '../../types/auth';
 import { AlertCircle, ArrowRight, Sparkles } from 'lucide-react';
 
@@ -104,7 +105,8 @@ export const LoginPage: React.FC = () => {
       </form>
 
       {/* Quick Role Switcher for Testing Demo */}
-      <div className="pt-4 border-t space-y-3">
+      <Separator className="my-2" />
+      <div className="space-y-3">
         <div className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
           <Sparkles className="h-3.5 w-3.5 text-emerald-500" />
           <span>{t('auth.quickDemoLogin')}</span>

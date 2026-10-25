@@ -21,6 +21,7 @@ tags:
 - takeScreenshot: "04-register-page"
 - openLink: "http://localhost:5173/login"
 - tapOn: "ADMIN"
+- assertVisible: "Dealership OS Workspace"
 - takeScreenshot: "05-dashboard-overview"
 - openLink: "http://localhost:5173/dashboard/inventory"
 - assertVisible: "Manajemen Inventaris Kendaraan"

@@ -7,6 +7,14 @@ import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Badge } from '../../components/ui/badge';
 import { Card, CardContent } from '../../components/ui/card';
+import { Separator } from '../../components/ui/separator';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '../../components/ui/select';
 import {
   Car,
   Search,
@@ -14,7 +22,7 @@ import {
   Gauge,
   RotateCcw,
 } from 'lucide-react';
-import { TransmissionType, FuelType } from '../../types/vehicle';
+import { TransmissionType, FuelType, VehicleStatus } from '../../types/vehicle';
 
 export const CatalogPage: React.FC = () => {
   const { t } = useLanguage();
@@ -60,6 +68,21 @@ export const CatalogPage: React.FC = () => {
     setMaxPrice('');
   };
 
+  const getStatusBadgeClass = (status: VehicleStatus) => {
+    switch (status) {
+      case 'AVAILABLE':
+        return 'bg-emerald-600/90 text-[#FAFAFA] border-emerald-400/40 shadow-sm';
+      case 'RESERVED':
+        return 'bg-amber-600/90 text-[#FAFAFA] border-amber-400/40 shadow-sm';
+      case 'SOLD':
+        return 'bg-zinc-600/90 text-[#FAFAFA] border-zinc-500/40 shadow-sm';
+      case 'INACTIVE':
+        return 'bg-rose-600/90 text-[#FAFAFA] border-rose-400/40 shadow-sm';
+      default:
+        return 'bg-muted text-muted-foreground border-border';
+    }
+  };
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
       {/* Catalog Header */}
@@ -76,7 +99,7 @@ export const CatalogPage: React.FC = () => {
       </div>
 
       {/* Filter and Search Bar */}
-      <div className="p-6 rounded-[24px] bg-card/60 border border-border shadow-sm space-y-5">
+      <div className="p-6 rounded-[24px] bg-card border border-border shadow-sm space-y-5">
         {/* Search Input Row */}
         <div className="flex flex-col sm:flex-row gap-3">
           <div className="relative flex-1">
@@ -102,88 +125,89 @@ export const CatalogPage: React.FC = () => {
           )}
         </div>
 
-        {/* Filter Pills: Brands */}
-        <div className="space-y-2">
-          <span className="text-[11px] font-mono text-muted-foreground uppercase font-bold">
-            {t('catalog.brand')}:
-          </span>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              variant={selectedBrand === undefined ? 'default' : 'outline'}
-              size="sm"
-              onClick={() => setSelectedBrand(undefined)}
-              className="rounded-[8px] text-xs h-7 px-3"
+        {/* Filter Selects & Inputs Grid */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 pt-3 border-t">
+          {/* Brand Select */}
+          <div className="space-y-1.5">
+            <label className="text-[11px] font-mono text-muted-foreground uppercase font-bold">
+              {t('catalog.brand')}
+            </label>
+            <Select
+              value={selectedBrand !== undefined ? String(selectedBrand) : 'ALL'}
+              onValueChange={(val) => setSelectedBrand(val === 'ALL' ? undefined : Number(val))}
             >
-              {t('common.all')}
-            </Button>
-            {brands.map((b) => (
-              <Button
-                key={b.id}
-                variant={selectedBrand === b.id ? 'default' : 'outline'}
-                size="sm"
-                onClick={() => setSelectedBrand(selectedBrand === b.id ? undefined : b.id)}
-                className="rounded-[8px] text-xs h-7 px-3"
-              >
-                {b.name}
-              </Button>
-            ))}
-          </div>
-        </div>
-
-        {/* Secondary Filter Chips: Transmission & Fuel */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 pt-2 border-t">
-          {/* Transmission */}
-          <div className="space-y-1.5">
-            <span className="text-[11px] font-mono text-muted-foreground uppercase font-bold">
-              {t('catalog.transmission')}:
-            </span>
-            <div className="flex flex-wrap gap-1.5">
-              {(['MANUAL', 'AUTOMATIC', 'CVT', 'DUAL_CLUTCH'] as TransmissionType[]).map((tr) => (
-                <Button
-                  key={tr}
-                  variant={selectedTransmission === tr ? 'default' : 'outline'}
-                  size="sm"
-                  onClick={() => setSelectedTransmission(selectedTransmission === tr ? undefined : tr)}
-                  className="rounded-[8px] text-[10px] font-mono h-6 px-2"
-                >
-                  {tr}
-                </Button>
-              ))}
-            </div>
+              <SelectTrigger className="h-9 rounded-[12px] text-xs">
+                <SelectValue placeholder={t('common.all')} />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL" className="text-xs">{t('common.all')}</SelectItem>
+                {brands.map((b) => (
+                  <SelectItem key={b.id} value={String(b.id)} className="text-xs">
+                    {b.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
 
-          {/* Fuel Type */}
+          {/* Transmission Select */}
           <div className="space-y-1.5">
-            <span className="text-[11px] font-mono text-muted-foreground uppercase font-bold">
-              {t('catalog.fuelType')}:
-            </span>
-            <div className="flex flex-wrap gap-1.5">
-              {(['PETROL', 'DIESEL', 'HYBRID', 'ELECTRIC'] as FuelType[]).map((f) => (
-                <Button
-                  key={f}
-                  variant={selectedFuel === f ? 'default' : 'outline'}
-                  size="sm"
-                  onClick={() => setSelectedFuel(selectedFuel === f ? undefined : f)}
-                  className="rounded-[8px] text-[10px] font-mono h-6 px-2"
-                >
-                  {f}
-                </Button>
-              ))}
-            </div>
+            <label className="text-[11px] font-mono text-muted-foreground uppercase font-bold">
+              {t('catalog.transmission')}
+            </label>
+            <Select
+              value={selectedTransmission || 'ALL'}
+              onValueChange={(val) => setSelectedTransmission(val === 'ALL' ? undefined : (val as TransmissionType))}
+            >
+              <SelectTrigger className="h-9 rounded-[12px] text-xs">
+                <SelectValue placeholder={t('common.all')} />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL" className="text-xs">{t('common.all')}</SelectItem>
+                {(['MANUAL', 'AUTOMATIC', 'CVT', 'DUAL_CLUTCH'] as TransmissionType[]).map((tr) => (
+                  <SelectItem key={tr} value={tr} className="text-xs">
+                    {tr}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          {/* Fuel Type Select */}
+          <div className="space-y-1.5">
+            <label className="text-[11px] font-mono text-muted-foreground uppercase font-bold">
+              {t('catalog.fuelType')}
+            </label>
+            <Select
+              value={selectedFuel || 'ALL'}
+              onValueChange={(val) => setSelectedFuel(val === 'ALL' ? undefined : (val as FuelType))}
+            >
+              <SelectTrigger className="h-9 rounded-[12px] text-xs">
+                <SelectValue placeholder={t('common.all')} />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL" className="text-xs">{t('common.all')}</SelectItem>
+                {(['PETROL', 'DIESEL', 'HYBRID', 'ELECTRIC'] as FuelType[]).map((f) => (
+                  <SelectItem key={f} value={f} className="text-xs">
+                    {f}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
 
           {/* Price Range */}
           <div className="space-y-1.5">
-            <span className="text-[11px] font-mono text-muted-foreground uppercase font-bold">
-              {t('catalog.priceRange')}:
-            </span>
+            <label className="text-[11px] font-mono text-muted-foreground uppercase font-bold">
+              {t('catalog.priceRange')}
+            </label>
             <div className="flex items-center gap-2">
               <Input
                 type="number"
                 placeholder="Min"
                 value={minPrice}
                 onChange={(e) => setMinPrice(e.target.value)}
-                className="rounded-[8px] h-7 text-xs font-mono"
+                className="rounded-[12px] h-9 text-xs font-mono"
               />
               <span className="text-xs text-muted-foreground">-</span>
               <Input
@@ -191,7 +215,7 @@ export const CatalogPage: React.FC = () => {
                 placeholder="Maks"
                 value={maxPrice}
                 onChange={(e) => setMaxPrice(e.target.value)}
-                className="rounded-[8px] h-7 text-xs font-mono"
+                className="rounded-[12px] h-9 text-xs font-mono"
               />
             </div>
           </div>
@@ -241,7 +265,11 @@ export const CatalogPage: React.FC = () => {
                   </div>
                 )}
                 <div className="absolute top-3 left-3">
-                  <span className="inline-flex items-center px-2 py-0.5 rounded-[6px] text-[10px] font-bold font-mono tracking-wider bg-emerald-500/90 text-[#FAFAFA] backdrop-blur-sm">
+                  <span
+                    className={`inline-flex items-center px-2.5 py-1 rounded-[8px] text-[10px] font-bold font-mono tracking-wider backdrop-blur-md border ${getStatusBadgeClass(
+                      car.status
+                    )}`}
+                  >
                     {car.status}
                   </span>
                 </div>
@@ -263,20 +291,22 @@ export const CatalogPage: React.FC = () => {
                   <p className="text-xs text-muted-foreground truncate">{car.variant}</p>
                 </div>
 
-                <div className="grid grid-cols-3 gap-2 py-2.5 border-y text-[11px] font-mono text-muted-foreground">
+                <Separator className="my-2" />
+                <div className="grid grid-cols-3 gap-2 py-1 text-[11px] font-mono text-muted-foreground">
                   <div className="flex items-center gap-1.5">
-                    <Fuel className="h-3.5 w-3.5" />
+                    <Fuel className="h-3.5 w-3.5 shrink-0" />
                     <span className="truncate">{car.fuelType}</span>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <Car className="h-3.5 w-3.5" />
+                    <Car className="h-3.5 w-3.5 shrink-0" />
                     <span className="truncate">{car.transmission}</span>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <Gauge className="h-3.5 w-3.5" />
+                    <Gauge className="h-3.5 w-3.5 shrink-0" />
                     <span className="truncate">{car.odometer} km</span>
                   </div>
                 </div>
+                <Separator className="my-2" />
 
                 <div className="flex items-center justify-between pt-1">
                   <div>

@@ -5,6 +5,7 @@ import { vehicleApi } from '../../services/api';
 import { useLanguage } from '../../context/LanguageContext';
 import { useAuth } from '../../context/AuthContext';
 import { Button } from '../../components/ui/button';
+import { Separator } from '../../components/ui/separator';
 import {
   Car,
   ArrowLeft,
@@ -182,7 +183,8 @@ export const VehicleDetailPage: React.FC = () => {
             </div>
 
             {/* Dealer Warranty Badges */}
-            <div className="pt-2 border-t space-y-2 text-xs text-muted-foreground">
+            <Separator className="my-1" />
+            <div className="space-y-2 text-xs text-muted-foreground pt-1">
               <div className="flex items-center gap-2">
                 <ShieldCheck className="h-4 w-4 text-emerald-500 shrink-0" />
                 <span>{t('catalog.inspectionCertified')}</span>
@@ -276,10 +278,13 @@ export const VehicleDetailPage: React.FC = () => {
         </div>
 
         {car.description && (
-          <div className="pt-6 border-t space-y-2">
-            <span className="text-[11px] font-mono text-muted-foreground uppercase">{t('catalog.showroomNotes')}</span>
-            <p className="text-xs text-muted-foreground leading-relaxed">{car.description}</p>
-          </div>
+          <>
+            <Separator className="my-6" />
+            <div className="space-y-2">
+              <span className="text-[11px] font-mono text-muted-foreground uppercase">{t('catalog.showroomNotes')}</span>
+              <p className="text-xs text-muted-foreground leading-relaxed">{car.description}</p>
+            </div>
+          </>
         )}
       </div>
     </div>
