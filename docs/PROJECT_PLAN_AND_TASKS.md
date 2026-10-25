@@ -30,6 +30,9 @@ gantt
 
 ## 2. Team Work Breakdown Structure (WBS) & Responsibilities
 
+> **Implementation Disclosure & Governance (See `AGENTS.md`):**  
+> The human individual names below (*Revaldi Winata, Faiz Rizqi Hanafi, Rendy Wijaya*) originate from the formal academic proposal document (*Kelompok 1 - AutoMobil.pdf*). In real implementation, all engineering, architecture, frontend/backend coding, database schema, security, and quality assurance are **100% autonomously executed by the AI Agent Squad** (*Tino, PM, Budi, Farhan, Deden, Surya, Tama, Putra*). The sections below serve as a domain deliverable mapping.
+
 ### 2.1 Revaldi Winata (Backend Lead, Backoffice Fullstack & Architect)
 * **Architecture & Database:** Setup NestJS monorepo, Prisma ORM schema, migrations, MySQL seed scripts.
 * **Security & IAM:** JWT authentication, RBAC Guards (`@Roles()`), password hashing, user provisioning endpoints.

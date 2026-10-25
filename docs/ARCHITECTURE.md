@@ -14,6 +14,10 @@ AutoMobil is an enterprise-grade, web-based Integrated Dealer Management System 
 4. **Single Source of Truth & ACID Compliance:** Relational data integrity enforced through foreign keys, database constraints, and atomic multi-table transactions for critical business events (e.g., booking confirmation, inventory locking, work order completion).
 5. **Contract-First API Design:** Auto-generated OpenAPI (Swagger) documentation serving as the single truth contract for QA engineers and frontend consumers.
 6. **Assistive AI Boundary:** LLM integration (Google Gemini) restricted to read-only contextual discovery, inquiry recommendation, and customer assistance without direct transactional mutation access.
+7. **Agile Software Development:** Governed by iterative bi-weekly sprint cycles, thin vertical slices, and strict Definition of Done (`AGENTS.md`, `docs/AGILE_METHODOLOGY.md`).
+8. **Bilingual Presentation & 100% English Persistence:** Frontend UI localized into 2 languages (Indonesian default & English) via `LanguageContext`. Database schema, models, columns, and enums strictly 100% English.
+9. **Hybrid Code Commenting Standard:** Explanatory business logic in Bahasa Indonesia; technical and automotive domain terminology in English.
+10. **Luxury Monochrome Design System:** Pure black (`#000000`) and pure white (`#FFFFFF`) strictly avoided; mathematically scaled 8pt grid, rounded metrics, and WCAG AAA color psychology status badges (`DESIGN.md`).
 
 ---
 
@@ -22,8 +26,8 @@ AutoMobil is an enterprise-grade, web-based Integrated Dealer Management System 
 ```mermaid
 flowchart TB
     subgraph Client Tier ["Client Tier (Frontend - React 19 + Vite)"]
-        UI_Customer["Customer Portal & Public Pages\n[Owner: Faiz Rizqi Hanafi]\n- Public Catalog & Car Detail\n- Test Drive Request & Inquiry Forms\n- Financing Calculator Widget\n- AI Vehicle Assistant Chat Drawer"]
-        UI_Backoffice["Staff & Management Backoffice (Role-Guarded)\n[Owner: Revaldi Winata]\n- Role-based Dashboards (Sales, Workshop, Finance, etc.)\n- CRM Kanban & Lead Pipeline\n- Work Order & Spare Part Consumption\n- Executive Analytics & Recharts"]
+        UI_Customer["Customer Portal & Public Pages\n[Lead: Farhan (Frontend)]\n- Public Catalog & Car Detail\n- Test Drive Request & Inquiry Forms\n- Financing Calculator Widget\n- AI Vehicle Assistant Chat Drawer"]
+        UI_Backoffice["Staff & Management Backoffice (Role-Guarded)\n[Lead: Budi & Tino (Backend & Architect)]\n- Role-based Dashboards (Sales, Workshop, Finance, etc.)\n- CRM Kanban & Lead Pipeline\n- Work Order & Spare Part Consumption\n- Executive Analytics & Recharts"]
         ReactApp["React 19 + TypeScript\n(Tailwind CSS + shadcn/ui + TanStack Query)"]
         UI_Customer --> ReactApp
         UI_Backoffice --> ReactApp

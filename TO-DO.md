@@ -14,7 +14,16 @@ AutoMobil adalah **Integrated Dealer Management System (IMS)** berbasis web yang
 
 ---
 
-## 2. Matriks Kepemilikan & Tanggung Jawab Tim (WBS - Proposal Bab 1.7 & 7.1)
+## 2. Matriks Kepemilikan & Tanggung Jawab Tim (WBS - Proposal vs Realitas Eksekusi)
+
+> **Catatan Tata Kelola & Integritas Kerja (Lihat `AGENTS.md`):**  
+> Pembagian personel nama manusia di proposal akademik (*Faiz, Revaldi, Rendy*) adalah **formalitas administratif akademik semata**.  
+> **Pengerjaan teknis, desain arsitektur, implementasi sistem, basis data, keamanan, dan QA berada di tangan Tim Agen AI sepenuhnya:**  
+> • **Tino** (Technical Lead / Architect) · **PM** (Project Manager / Agile Backlog)  
+> • **Budi** (Principal Backend) · **Farhan** (Principal Frontend)  
+> • **Deden** (Principal Database) · **Surya** (Principal Security)  
+> • **Tama** (Principal QA / Testing) · **Putra** (Principal Platform / DevOps)  
+> *Tabel berikut mencatat pemetaan formalitas proposal terhadap deliverable yang dieksekusi oleh Agen AI:*
 
 | Personel | Peran Utama | Area Kepemilikan & Batasan Pekerjaan |
 | :--- | :--- | :--- |
