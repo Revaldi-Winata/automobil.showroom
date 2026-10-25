@@ -183,7 +183,7 @@ export const crmApi = {
   },
 };
 
-// ================= SALES API (QUOTATIONS & BOOKINGS) =================
+// ================= SALES API (QUOTATIONS, BOOKINGS & SALES ORDERS) =================
 export interface CreateQuotationPayload {
   leadId: number;
   vehicleId: number;
@@ -192,6 +192,22 @@ export interface CreateQuotationPayload {
   estimatedTradeIn?: number;
   validUntil?: string;
   notes?: string;
+}
+
+export interface CreateBookingPayload {
+  vehicleId: number;
+  customerId: number;
+  quotationId?: number;
+  bookingFee: number;
+  expiresAt?: string;
+  notes?: string;
+}
+
+export interface CreateSalesOrderPayload {
+  bookingId: number;
+  additionalCosts?: number;
+  salesId?: number;
+  orderNotes?: string;
 }
 
 export const salesApi = {
@@ -203,21 +219,36 @@ export const salesApi = {
     const res = await api.get('/sales/quotations', { params });
     return res.data;
   },
-  approveQuotation: async (id: number, approved: boolean, notes?: string) => {
-    const res = await api.patch(`/sales/quotations/${id}/approve`, { approved, notes });
+  getQuotationById: async (id: number) => {
+    const res = await api.get(`/sales/quotations/${id}`);
     return res.data;
   },
-  createBooking: async (payload: {
-    customerId: number;
-    vehicleId: number;
-    bookingFee: number;
-    notes?: string;
-  }) => {
+  approveQuotation: async (id: number, approvalNotes?: string) => {
+    const res = await api.patch(`/sales/quotations/${id}/approve`, { approvalNotes });
+    return res.data;
+  },
+  createBooking: async (payload: CreateBookingPayload) => {
     const res = await api.post('/sales/bookings', payload);
     return res.data;
   },
   getBookings: async (params?: any) => {
     const res = await api.get('/sales/bookings', { params });
+    return res.data;
+  },
+  getBookingById: async (id: number) => {
+    const res = await api.get(`/sales/bookings/${id}`);
+    return res.data;
+  },
+  createSalesOrder: async (payload: CreateSalesOrderPayload) => {
+    const res = await api.post('/sales/orders', payload);
+    return res.data;
+  },
+  getSalesOrders: async (params?: any) => {
+    const res = await api.get('/sales/orders', { params });
+    return res.data;
+  },
+  getSalesOrderById: async (id: number) => {
+    const res = await api.get(`/sales/orders/${id}`);
     return res.data;
   },
 };
@@ -231,6 +262,18 @@ export interface CreateTestDrivePayload {
   assignedSalesId?: number;
 }
 
+export interface UpdateTestDriveStatusPayload {
+  status: 'CONFIRMED' | 'RESCHEDULED' | 'CANCELLED';
+  rescheduledDate?: string;
+  salesNotes?: string;
+}
+
+export interface CompleteTestDrivePayload {
+  customerFeedback: string;
+  salesNotes?: string;
+  proceedToQuotation?: boolean;
+}
+
 export const testDriveApi = {
   createTestDrive: async (payload: CreateTestDrivePayload) => {
     const res = await api.post('/test-drives', payload);
@@ -238,6 +281,18 @@ export const testDriveApi = {
   },
   getTestDrives: async (params?: any) => {
     const res = await api.get('/test-drives', { params });
+    return res.data;
+  },
+  getTestDriveById: async (id: number) => {
+    const res = await api.get(`/test-drives/${id}`);
+    return res.data;
+  },
+  updateTestDriveStatus: async (id: number, payload: UpdateTestDriveStatusPayload) => {
+    const res = await api.patch(`/test-drives/${id}/status`, payload);
+    return res.data;
+  },
+  completeTestDrive: async (id: number, payload: CompleteTestDrivePayload) => {
+    const res = await api.post(`/test-drives/${id}/complete`, payload);
     return res.data;
   },
 };
