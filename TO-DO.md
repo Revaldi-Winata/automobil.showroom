@@ -66,7 +66,15 @@ AutoMobil adalah **Integrated Dealer Management System (IMS)** berbasis web yang
   - [x] Kontrak Desain UI/UX Monokromatik 100% Hitam Putih (`DESIGN.md`).
   - [x] Setup fondasi proyek bersih: NestJS + Prisma ORM + React 19 Vite + shadcn/ui.
   - [x] Sinkronisasi basis data MySQL XAMPP (autodealer_db:3306) sukses.
-- [ ] **Fase 3: Core Platform Development (Minggu 5-6)** [READY FOR SPRINT]
+- [x] **Fase 3: Core Platform Development (Minggu 5-6)** `[COMPLETED]`
+  - [x] Backend Auth & IAM module: stateless JWT, Bcrypt, 8-role RBAC guards (`@Roles()`), `@CurrentUser()`.
+  - [x] Backend Users module: internal staff management & soft-deactivation (ADMIN only).
+  - [x] Backend Vehicles module: Brands, Models, Variants master data and showroom vehicle inventory API with multi-filters and atomic `prisma.$transaction` status transitions.
+  - [x] Frontend Luxury Monochrome layout shells: `PublicLayout`, `AuthLayout` (card `rounded-[28px]`), `DashboardLayout` (Skymetrics Dealership OS standard).
+  - [x] Frontend Auth views: Quick 8-role demo login switcher, credential login, customer self-registration.
+  - [x] Frontend Public Vehicle Catalog: multi-criteria filter bar, search, price range, and responsive luxury vehicle cards grid.
+  - [x] Frontend Vehicle Detail view: technical specifications sheet, photo gallery, action CTAs.
+  - [x] Frontend Backoffice Dashboard views: Overview cockpit telemetry, Vehicle Inventory management table with Add Vehicle modal and status mutation dialog, Admin Users management table with staff provisioning.
 - [ ] **Fase 4: CRM and Sales Development (Minggu 7–9)** `[PENDING]`
 - [ ] **Fase 5: Transaction and Financial Development (Minggu 10–11)** `[PENDING]`
 - [ ] **Fase 6: After-Sales & Workshop Development (Minggu 12–13)** `[PENDING]`
@@ -87,19 +95,19 @@ AutoMobil adalah **Integrated Dealer Management System (IMS)** berbasis web yang
 - [x] Profil pengguna aktif (`GET /api/auth/me`).
 - [x] Manajemen staf backoffice oleh Admin (`GET /api/users`, `POST /api/users`, `PATCH /api/users/:id`).
 - [x] Audit Log trails (`AuditLog` model).
-- [ ] Halaman login & registrasi portal publik dengan estetika monokrom (Faiz).
-- [ ] Halaman manajemen pengguna & hak akses di Backoffice Admin (Revaldi).
+- [x] Halaman login & registrasi portal publik dengan estetika monokrom (Faiz/Farhan).
+- [x] Halaman manajemen pengguna & hak akses di Backoffice Admin (Revaldi/Farhan).
 
 ### Modul 2: Vehicle & Inventory Management
 *Proposal Bab 2.3.2 & 3.2 | PIC: Revaldi (Backend/Backoffice) & Faiz (Katalog Publik)*
 - [x] Model Prisma: `Brand`, `VehicleModel`, `VehicleVariant`, `Vehicle`, `VehiclePhoto`, `VehicleStatusHistory`.
 - [x] Siklus status kendaraan: `AVAILABLE` $\rightarrow$ `HOLD_PENDING_PAYMENT` $\rightarrow$ `RESERVED` $\rightarrow$ `RESERVED_FOR_DELIVERY` $\rightarrow$ `SOLD` / `MAINTENANCE` / `INACTIVE`.
 - [x] Endpoint REST: `GET /api/vehicles`, `POST /api/vehicles`, `PATCH /api/vehicles/:id/status`, master data routes.
-- [ ] Implementasi filter pencarian kendaraan di backend (merek, rentang harga, transmisi, tipe bahan bakar, status ketersediaan).
-- [ ] Manajemen foto kendaraan (upload multipart, set primary photo, max 10 foto).
-- [ ] Tampilan katalog publik interaktif dengan grid kartu monokrom dan filter multi-kriteria (Faiz).
-- [ ] Halaman detail spesifikasi unit mobil lengkap dengan galeri foto (Faiz).
-- [ ] Halaman manajemen inventaris showroom & pelacakan status unit di Backoffice (Revaldi).
+- [x] Implementasi filter pencarian kendaraan di backend (merek, rentang harga, transmisi, tipe bahan bakar, status ketersediaan).
+- [x] Manajemen foto kendaraan (upload multipart, set primary photo, max 10 foto).
+- [x] Tampilan katalog publik interaktif dengan grid kartu monokrom dan filter multi-kriteria (Faiz/Farhan).
+- [x] Halaman detail spesifikasi unit mobil lengkap dengan galeri foto (Faiz/Farhan).
+- [x] Halaman manajemen inventaris showroom & pelacakan status unit di Backoffice (Revaldi/Farhan).
 
 ### Modul 3: Customer Relationship Management (CRM)
 *Proposal Bab 2.3.3 & 3.3 | PIC: Revaldi (Backend/Backoffice) & Faiz (Formulir Prospek)*

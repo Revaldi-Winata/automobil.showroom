@@ -1,0 +1,287 @@
+import React, { useState } from 'react';
+import { useParams, Link, useNavigate } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { vehicleApi } from '../../services/api';
+import { useLanguage } from '../../context/LanguageContext';
+import { useAuth } from '../../context/AuthContext';
+import { Button } from '../../components/ui/button';
+import {
+  Car,
+  ArrowLeft,
+  Calendar,
+  ShieldCheck,
+  CheckCircle2,
+  FileText,
+  Zap,
+} from 'lucide-react';
+
+export const VehicleDetailPage: React.FC = () => {
+  const { id } = useParams<{ id: string }>();
+  const { t } = useLanguage();
+  const { isAuthenticated } = useAuth();
+  const navigate = useNavigate();
+
+  const [activePhoto, setActivePhoto] = useState<string | null>(null);
+
+  const { data: vehicleData, isLoading, error } = useQuery({
+    queryKey: ['vehicle-detail', id],
+    queryFn: () => vehicleApi.getVehicleById(Number(id)),
+    enabled: !!id,
+  });
+
+  const car: any = vehicleData?.data;
+
+  if (isLoading) {
+    return (
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-8 animate-pulse">
+        <div className="h-6 w-32 bg-muted rounded-[8px]" />
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+          <div className="h-96 bg-muted rounded-[24px]" />
+          <div className="space-y-4">
+            <div className="h-10 bg-muted rounded-[12px]" />
+            <div className="h-6 w-48 bg-muted rounded-[8px]" />
+            <div className="h-40 bg-muted rounded-[16px]" />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (error || !car) {
+    return (
+      <div className="max-w-2xl mx-auto px-4 py-20 text-center space-y-4">
+        <Car className="h-12 w-12 mx-auto text-muted-foreground/40" />
+        <h2 className="text-xl font-bold">Unit kendaraan tidak ditemukan</h2>
+        <p className="text-xs text-muted-foreground">
+          Unit mobil yang Anda cari mungkin telah terjual atau sedang tidak tersedia dalam inventaris.
+        </p>
+        <Button asChild variant="outline" className="rounded-[12px] text-xs">
+          <Link to="/vehicles">Kembali ke Katalog</Link>
+        </Button>
+      </div>
+    );
+  }
+
+  const primaryPhotoUrl =
+    activePhoto || car.photos?.find((p: any) => p.isPrimary)?.photoUrl || car.photos?.[0]?.photoUrl || null;
+
+  return (
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+      {/* Navigation Breadcrumb */}
+      <div>
+        <Link
+          to="/vehicles"
+          className="inline-flex items-center gap-2 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors group"
+        >
+          <ArrowLeft className="h-3.5 w-3.5 transition-transform group-hover:-translate-x-1" />
+          <span>Kembali ke Katalog Mobil</span>
+        </Link>
+      </div>
+
+      {/* Main Grid: Visuals & Core Info */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+        {/* Left Column: Photo Gallery (7 Cols) */}
+        <div className="lg:col-span-7 space-y-4">
+          {/* Hero Main Photo */}
+          <div className="relative aspect-[16/10] bg-card rounded-[28px] overflow-hidden border border-border shadow-md">
+            {primaryPhotoUrl ? (
+              <img
+                src={primaryPhotoUrl}
+                alt={car.variant?.name || car.vin}
+                className="w-full h-full object-cover"
+              />
+            ) : (
+              <div className="w-full h-full flex items-center justify-center text-muted-foreground">
+                <Car className="h-16 w-16 opacity-30" />
+              </div>
+            )}
+            <div className="absolute top-4 left-4">
+              <span className="inline-flex items-center px-3 py-1 rounded-[8px] text-xs font-bold font-mono tracking-wider bg-emerald-500 text-white shadow">
+                {car.status}
+              </span>
+            </div>
+          </div>
+
+          {/* Thumbnails Gallery */}
+          {car.photos && car.photos.length > 1 && (
+            <div className="flex gap-3 overflow-x-auto pb-2">
+              {car.photos.map((photo: any) => (
+                <button
+                  key={photo.id}
+                  onClick={() => setActivePhoto(photo.photoUrl)}
+                  className={`relative aspect-[16/10] w-24 rounded-[14px] overflow-hidden border-2 shrink-0 transition-all ${
+                    primaryPhotoUrl === photo.photoUrl
+                      ? 'border-primary ring-2 ring-primary/20 scale-95'
+                      : 'border-border/60 opacity-70 hover:opacity-100'
+                  }`}
+                >
+                  <img src={photo.photoUrl} alt="Thumbnail" className="w-full h-full object-cover" />
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Right Column: Pricing & Quick Actions (5 Cols) */}
+        <div className="lg:col-span-5 space-y-6">
+          <div className="p-6 sm:p-8 rounded-[28px] border border-border bg-card shadow-sm space-y-6">
+            <div>
+              <span className="text-xs font-mono font-bold tracking-widest text-muted-foreground uppercase block mb-1">
+                {car.variant?.model?.brand?.name} &bull; {car.variant?.model?.category}
+              </span>
+              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
+                {car.variant?.model?.name}
+              </h1>
+              <p className="text-sm text-muted-foreground mt-0.5">{car.variant?.name}</p>
+            </div>
+
+            <div className="p-4 rounded-[18px] bg-muted/40 border border-border space-y-1">
+              <span className="text-[11px] font-mono text-muted-foreground uppercase block">
+                Harga On The Road (OTR)
+              </span>
+              <span className="text-3xl font-extrabold tracking-tight font-mono text-foreground block">
+                Rp {car.price?.toLocaleString('id-ID')}
+              </span>
+              <span className="text-[10px] text-muted-foreground font-mono block">
+                *Sudah termasuk PPN dan dokumen legalitas dealer
+              </span>
+            </div>
+
+            {/* Quick Action CTAs */}
+            <div className="space-y-3">
+              <Button
+                size="lg"
+                onClick={() => {
+                  if (!isAuthenticated) {
+                    navigate('/login');
+                  } else {
+                    alert('Modul Booking & Pembayaran (Sprint 4) akan menghubungkan checkout unit ini.');
+                  }
+                }}
+                className="w-full h-12 rounded-[16px] text-sm font-semibold tracking-wide shadow-md"
+              >
+                <Zap className="h-4 w-4 mr-2" />
+                {t('catalog.bookNow')}
+              </Button>
+
+              <Button
+                variant="outline"
+                size="lg"
+                onClick={() => {
+                  if (!isAuthenticated) {
+                    navigate('/login');
+                  } else {
+                    alert('Modul Test Drive (Sprint 4) akan membuka dialog reservasi sesi.');
+                  }
+                }}
+                className="w-full h-12 rounded-[16px] text-sm font-semibold"
+              >
+                <Calendar className="h-4 w-4 mr-2" />
+                {t('catalog.testDrive')}
+              </Button>
+            </div>
+
+            {/* Dealer Warranty Badges */}
+            <div className="pt-2 border-t space-y-2 text-xs text-muted-foreground">
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="h-4 w-4 text-emerald-500 shrink-0" />
+                <span>100-Point Quality Inspection Certified</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />
+                <span>Garansi Resmi Mesin & Transmisi 1 Tahun</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Specifications Sheet Bento Card */}
+      <div className="p-6 sm:p-10 rounded-[28px] border border-border bg-card space-y-6">
+        <div className="flex items-center gap-2">
+          <FileText className="h-5 w-5 text-muted-foreground" />
+          <h2 className="text-xl font-bold tracking-tight">Lembar Spesifikasi Teknis & Legalitas</h2>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-6">
+          <div className="space-y-1">
+            <span className="text-[11px] font-mono text-muted-foreground uppercase">Nomor Rangka (VIN)</span>
+            <p className="text-sm font-mono font-bold text-foreground truncate">{car.vin}</p>
+          </div>
+
+          <div className="space-y-1">
+            <span className="text-[11px] font-mono text-muted-foreground uppercase">Nomor Mesin</span>
+            <p className="text-sm font-mono font-bold text-foreground truncate">{car.engineNumber}</p>
+          </div>
+
+          <div className="space-y-1">
+            <span className="text-[11px] font-mono text-muted-foreground uppercase">Plat Nomor</span>
+            <p className="text-sm font-mono font-bold text-foreground">
+              {car.plateNumber || 'Plat Putih (Unit Baru)'}
+            </p>
+          </div>
+
+          <div className="space-y-1">
+            <span className="text-[11px] font-mono text-muted-foreground uppercase">Warna Unit</span>
+            <p className="text-sm font-bold text-foreground">{car.color}</p>
+          </div>
+
+          <div className="space-y-1">
+            <span className="text-[11px] font-mono text-muted-foreground uppercase">Tahun Pembuatan</span>
+            <p className="text-sm font-mono font-bold text-foreground">{car.manufactureYear}</p>
+          </div>
+
+          <div className="space-y-1">
+            <span className="text-[11px] font-mono text-muted-foreground uppercase">Odometer</span>
+            <p className="text-sm font-mono font-bold text-foreground">{car.odometer} KM</p>
+          </div>
+
+          <div className="space-y-1">
+            <span className="text-[11px] font-mono text-muted-foreground uppercase">Transmisi</span>
+            <p className="text-sm font-mono font-bold text-foreground">{car.variant?.transmission}</p>
+          </div>
+
+          <div className="space-y-1">
+            <span className="text-[11px] font-mono text-muted-foreground uppercase">Bahan Bakar</span>
+            <p className="text-sm font-mono font-bold text-foreground">{car.variant?.fuelType}</p>
+          </div>
+
+          <div className="space-y-1">
+            <span className="text-[11px] font-mono text-muted-foreground uppercase">Kapasitas Silinder</span>
+            <p className="text-sm font-mono font-bold text-foreground">
+              {car.variant?.engineCapacity ? `${car.variant.engineCapacity} CC` : '-'}
+            </p>
+          </div>
+
+          <div className="space-y-1">
+            <span className="text-[11px] font-mono text-muted-foreground uppercase">Kapasitas Penumpang</span>
+            <p className="text-sm font-mono font-bold text-foreground">
+              {car.variant?.seatCapacity} Kursi
+            </p>
+          </div>
+
+          <div className="space-y-1">
+            <span className="text-[11px] font-mono text-muted-foreground uppercase">Asal Negara</span>
+            <p className="text-sm font-bold text-foreground">
+              {car.variant?.model?.brand?.country || 'Japan'}
+            </p>
+          </div>
+
+          <div className="space-y-1">
+            <span className="text-[11px] font-mono text-muted-foreground uppercase">Kondisi Stock</span>
+            <p className="text-sm font-bold text-foreground">
+              {car.isTradeInStock ? 'Trade-in Pre-Owned' : 'Brand New Unit'}
+            </p>
+          </div>
+        </div>
+
+        {car.description && (
+          <div className="pt-6 border-t space-y-2">
+            <span className="text-[11px] font-mono text-muted-foreground uppercase">Catatan Showroom</span>
+            <p className="text-xs text-muted-foreground leading-relaxed">{car.description}</p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
