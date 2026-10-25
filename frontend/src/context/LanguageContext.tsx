@@ -6,7 +6,7 @@ interface LanguageContextType {
   language: Language;
   setLanguage: (lang: Language) => void;
   toggleLanguage: () => void;
-  t: (key: string) => string;
+  t: (key: string, params?: Record<string, string | number>) => string;
 }
 
 const translations: Record<Language, Record<string, string>> = {
@@ -29,6 +29,7 @@ const translations: Record<Language, Record<string, string>> = {
     'common.actions': 'Aksi',
     'common.save': 'Simpan',
     'common.cancel': 'Batal',
+    'common.close': 'Tutup',
     'common.loading': 'Memuat data...',
     'common.success': 'Berhasil',
     'common.error': 'Terjadi kesalahan',
@@ -72,6 +73,7 @@ const translations: Record<Language, Record<string, string>> = {
     'catalog.specDetails': 'Lihat Spesifikasi Lengkap',
     'catalog.bookNow': 'Pesan Unit (Booking)',
     'catalog.testDrive': 'Jadwalkan Test Drive',
+    'catalog.askInquiry': 'Kirim Pertanyaan / Inquiry',
     'catalog.officialBadge': 'Katalog Resmi Showroom',
     'catalog.searchPlaceholder': 'Cari berdasarkan model, varian, atau warna...',
     'catalog.showingUnits': 'Menampilkan unit showroom',
@@ -96,6 +98,8 @@ const translations: Record<Language, Record<string, string>> = {
     'catalog.newUnitPlate': 'Plat Putih (Unit Baru)',
     'catalog.tradeInStock': 'Trade-in Pre-Owned',
     'catalog.brandNewStock': 'Brand New Unit',
+    'catalog.bookingComingSoonTitle': 'Modul Pemesanan Unit',
+    'catalog.bookingComingSoonDesc': 'Modul Booking & Pembayaran (Sprint 4) akan segera menghubungkan checkout unit ini.',
     'inventory.title': 'Manajemen Inventaris Kendaraan',
     'inventory.subtitle': 'Pelacakan stok fisik unit showroom dan mutasi status operasional',
     'inventory.addVehicle': 'Tambah Unit Baru',
@@ -115,6 +119,62 @@ const translations: Record<Language, Record<string, string>> = {
     'users.isActive': 'Status Akun',
     'users.active': 'Aktif',
     'users.inactive': 'Dinonaktifkan',
+    // Inquiry Dialog Translations
+    'inquiry.title': 'Kirim Pertanyaan / Inquiry',
+    'inquiry.subtitle': 'Hubungi tim sales kami untuk konsultasi ketersediaan, promo, atau pembiayaan unit ini.',
+    'inquiry.vehicleInfo': 'Unit yang Ditanyakan',
+    'inquiry.fullName': 'Nama Lengkap',
+    'inquiry.fullNamePlaceholder': 'Masukkan nama lengkap Anda',
+    'inquiry.phone': 'Nomor WhatsApp / Telepon',
+    'inquiry.phonePlaceholder': 'Contoh: 081234567890',
+    'inquiry.email': 'Alamat Email (Opsional)',
+    'inquiry.emailPlaceholder': 'nama@email.com',
+    'inquiry.budgetRange': 'Estimasi Anggaran (IDR, Opsional)',
+    'inquiry.budgetPlaceholder': 'Contoh: 500000000',
+    'inquiry.message': 'Pesan atau Pertanyaan',
+    'inquiry.messagePlaceholder': 'Tuliskan pertanyaan Anda mengenai ketersediaan unit, opsi warna, atau simulasi kredit...',
+    'inquiry.submit': 'Kirim Inquiry Sekarang',
+    'inquiry.submitting': 'Mengirimkan Formulir...',
+    'inquiry.successTitle': 'Inquiry Berhasil Dikirim',
+    'inquiry.successDesc': 'Terima kasih! Konsultan sales kami akan segera menghubungi Anda melalui nomor WhatsApp yang tertera.',
+    'inquiry.error': 'Gagal mengirim inquiry. Periksa kembali kelengkapan formulir Anda.',
+    'inquiry.statusAvailable': 'Unit Tersedia di Showroom',
+    'inquiry.statusNotAvailable': 'Unit Sedang Dipesan / Tidak Tersedia',
+    'inquiry.close': 'Tutup Dialog',
+    // Test Drive Dialog Translations
+    'testDrive.dialogTitle': 'Jadwalkan Sesi Test Drive',
+    'testDrive.dialogSubtitle': 'Rasakan performa dan kenyamanan berkendara langsung di showroom AutoMobil.',
+    'testDrive.vehicleFleet': 'Armada Test Drive',
+    'testDrive.scheduledDate': 'Pilih Tanggal Sesi',
+    'testDrive.scheduledTime': 'Pilih Jam Sesi',
+    'testDrive.driverLicenseNo': 'Nomor SIM A (Wajib Valid)',
+    'testDrive.driverLicensePlaceholder': 'Contoh: SIMA-3171012345670001',
+    'testDrive.driverLicenseHelp': 'Wajib membawa fisik SIM A asli yang masih berlaku saat hadir di showroom (Invariant TC-DRV-01).',
+    'testDrive.bufferWarning': 'Aturan Invariant: Armada unit memerlukan jeda buffer minimal 2 jam antar-sesi pengujian kendara (TC-DRV-01).',
+    'testDrive.fullName': 'Nama Pengemudi',
+    'testDrive.fullNamePlaceholder': 'Nama lengkap sesuai SIM A',
+    'testDrive.phone': 'Nomor Telepon / WhatsApp',
+    'testDrive.phonePlaceholder': '081234567890',
+    'testDrive.email': 'Alamat Email',
+    'testDrive.emailPlaceholder': 'nama@email.com',
+    'testDrive.notes': 'Catatan / Preferensi Rute (Opsional)',
+    'testDrive.notesPlaceholder': 'Contoh: Ingin mencoba rute jalan tol, akselerasi, atau kenyamanan kabin...',
+    'testDrive.submit': 'Konfirmasi Reservasi Test Drive',
+    'testDrive.submitting': 'Memproses Reservasi...',
+    'testDrive.successTitle': 'Jadwal Test Drive Terkonfirmasi',
+    'testDrive.successDesc': 'Sesi Anda telah berhasil dijadwalkan! Harap hadir di showroom 15 menit sebelum waktu sesi dengan membawa SIM A fisik.',
+    'testDrive.conflictError': 'Jadwal bentrok: Armada unit memiliki sesi lain dalam rentang buffer 2 jam (Invariant TC-DRV-01). Silakan pilih waktu lain.',
+    'testDrive.unitUnavailable': 'Unit kendaraan saat ini berstatus {status} dan tidak dapat digunakan untuk sesi test drive (Invariant TC-DRV-01).',
+    'testDrive.unitUnavailableDesc': 'Armada test drive hanya dapat diajukan pada unit fisik yang berada dalam status AVAILABLE di showroom.',
+    'testDrive.genericError': 'Gagal memproses reservasi test drive. Silakan periksa kembali data Anda.',
+    'testDrive.loginRequiredTitle': 'Otorisasi Diperlukan',
+    'testDrive.loginRequiredDesc': 'Pemesanan jadwal sesi test drive resmi memerlukan akun pelanggan terdaftar untuk verifikasi kepatuhan pengemudi.',
+    'testDrive.signInAction': 'Masuk ke Akun Pelanggan',
+    'testDrive.demoCustomerLogin': 'Masuk Cepat Sebagai Pelanggan Demo',
+    'testDrive.demoLoginTitle': 'Autentikasi Aktif',
+    'testDrive.demoLoginSuccess': 'Berhasil masuk dengan akun pelanggan demo.',
+    'testDrive.demoLoginError': 'Gagal masuk akun demo.',
+    'testDrive.close': 'Tutup',
   },
   en: {
     'common.systemTitle': 'AutoMobil – Integrated Dealer Management System',
@@ -135,6 +195,7 @@ const translations: Record<Language, Record<string, string>> = {
     'common.actions': 'Actions',
     'common.save': 'Save',
     'common.cancel': 'Cancel',
+    'common.close': 'Close',
     'common.loading': 'Loading data...',
     'common.success': 'Success',
     'common.error': 'An error occurred',
@@ -178,6 +239,7 @@ const translations: Record<Language, Record<string, string>> = {
     'catalog.specDetails': 'View Specifications',
     'catalog.bookNow': 'Book Vehicle',
     'catalog.testDrive': 'Schedule Test Drive',
+    'catalog.askInquiry': 'Send Inquiry',
     'catalog.officialBadge': 'Official Showroom Catalog',
     'catalog.searchPlaceholder': 'Search by model, variant, or color...',
     'catalog.showingUnits': 'Displaying showroom units',
@@ -202,6 +264,8 @@ const translations: Record<Language, Record<string, string>> = {
     'catalog.newUnitPlate': 'White Plate (Brand New Unit)',
     'catalog.tradeInStock': 'Trade-in Pre-Owned',
     'catalog.brandNewStock': 'Brand New Unit',
+    'catalog.bookingComingSoonTitle': 'Unit Booking Module',
+    'catalog.bookingComingSoonDesc': 'Booking & Payment module (Sprint 4) will integrate seamless checkout for this unit.',
     'inventory.title': 'Vehicle Inventory Management',
     'inventory.subtitle': 'Physical showroom stock tracking and operational status mutation',
     'inventory.addVehicle': 'Add New Vehicle',
@@ -221,6 +285,62 @@ const translations: Record<Language, Record<string, string>> = {
     'users.isActive': 'Account Status',
     'users.active': 'Active',
     'users.inactive': 'Deactivated',
+    // Inquiry Dialog Translations
+    'inquiry.title': 'Vehicle Inquiry',
+    'inquiry.subtitle': 'Contact our sales concierge for unit availability, promotions, or customized financing.',
+    'inquiry.vehicleInfo': 'Inquired Vehicle Unit',
+    'inquiry.fullName': 'Full Name',
+    'inquiry.fullNamePlaceholder': 'Enter your full name',
+    'inquiry.phone': 'Phone / WhatsApp Number',
+    'inquiry.phonePlaceholder': 'e.g. 081234567890',
+    'inquiry.email': 'Email Address (Optional)',
+    'inquiry.emailPlaceholder': 'name@email.com',
+    'inquiry.budgetRange': 'Estimated Budget (IDR, Optional)',
+    'inquiry.budgetPlaceholder': 'e.g. 500000000',
+    'inquiry.message': 'Message or Inquiry',
+    'inquiry.messagePlaceholder': 'Write your questions regarding unit availability, color preferences, or payment plans...',
+    'inquiry.submit': 'Submit Inquiry Now',
+    'inquiry.submitting': 'Submitting Inquiry...',
+    'inquiry.successTitle': 'Inquiry Submitted',
+    'inquiry.successDesc': 'Thank you! Our sales concierge will contact you shortly via the provided WhatsApp number.',
+    'inquiry.error': 'Failed to submit inquiry. Please review your input details.',
+    'inquiry.statusAvailable': 'Available in Showroom',
+    'inquiry.statusNotAvailable': 'Currently Reserved / Unavailable',
+    'inquiry.close': 'Close Dialog',
+    // Test Drive Dialog Translations
+    'testDrive.dialogTitle': 'Schedule Test Drive Session',
+    'testDrive.dialogSubtitle': 'Experience vehicle performance and luxury driving dynamics at AutoMobil showroom.',
+    'testDrive.vehicleFleet': 'Test Drive Fleet Unit',
+    'testDrive.scheduledDate': 'Session Date',
+    'testDrive.scheduledTime': 'Session Time',
+    'testDrive.driverLicenseNo': 'Driver License No (SIM A Required)',
+    'testDrive.driverLicensePlaceholder': 'e.g. SIMA-3171012345670001',
+    'testDrive.driverLicenseHelp': 'A valid physical driver license (SIM A) is required upon arrival at the showroom (TC-DRV-01).',
+    'testDrive.bufferWarning': 'Invariant Rule: Fleet scheduling strictly requires a minimum 2-hour buffer between test drive sessions (TC-DRV-01).',
+    'testDrive.fullName': 'Driver Full Name',
+    'testDrive.fullNamePlaceholder': 'Full name matching driver license',
+    'testDrive.phone': 'Phone / WhatsApp Number',
+    'testDrive.phonePlaceholder': '081234567890',
+    'testDrive.email': 'Email Address',
+    'testDrive.emailPlaceholder': 'name@email.com',
+    'testDrive.notes': 'Route Preferences & Notes (Optional)',
+    'testDrive.notesPlaceholder': 'e.g. Interested in highway acceleration, handling, or cabin refinement...',
+    'testDrive.submit': 'Confirm Test Drive Booking',
+    'testDrive.submitting': 'Reserving Slot...',
+    'testDrive.successTitle': 'Booking Confirmed',
+    'testDrive.successDesc': 'Your test drive session is confirmed! Please arrive at our showroom 15 minutes prior with your physical driver license.',
+    'testDrive.conflictError': 'Schedule conflict: Fleet unit has another session within the 2-hour buffer window (Invariant TC-DRV-01). Please choose a different time.',
+    'testDrive.unitUnavailable': 'Vehicle unit is currently {status} and unavailable for test drive sessions (Invariant TC-DRV-01).',
+    'testDrive.unitUnavailableDesc': 'Test drive fleet booking is strictly available for showroom units with AVAILABLE status.',
+    'testDrive.genericError': 'Failed to process test drive reservation. Please review your input details.',
+    'testDrive.loginRequiredTitle': 'Authentication Required',
+    'testDrive.loginRequiredDesc': 'Official test drive session booking requires a registered customer account for driver compliance and safety.',
+    'testDrive.signInAction': 'Sign In to Customer Account',
+    'testDrive.demoCustomerLogin': 'Quick Sign In as Demo Customer',
+    'testDrive.demoLoginTitle': 'Session Active',
+    'testDrive.demoLoginSuccess': 'Successfully signed in as demo customer.',
+    'testDrive.demoLoginError': 'Failed to sign in with demo account.',
+    'testDrive.close': 'Close',
   },
 };
 
@@ -241,8 +361,14 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     setLanguage(language === 'id' ? 'en' : 'id');
   };
 
-  const t = (key: string): string => {
-    return translations[language][key] || key;
+  const t = (key: string, params?: Record<string, string | number>): string => {
+    let text = translations[language][key] || key;
+    if (params) {
+      Object.entries(params).forEach(([paramKey, paramVal]) => {
+        text = text.replace(new RegExp(`\\{${paramKey}\\}`, 'g'), String(paramVal));
+      });
+    }
+    return text;
   };
 
   return (

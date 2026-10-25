@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from './context/ThemeContext';
 import { LanguageProvider } from './context/LanguageContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { ToastProvider } from './context/ToastContext';
 
 // Layouts
 import { PublicLayout } from './layouts/PublicLayout';
@@ -59,38 +60,40 @@ export const App: React.FC = () => {
       <ThemeProvider>
         <LanguageProvider>
           <AuthProvider>
-            <BrowserRouter>
-              <Routes>
-                {/* 1. Public Facing Routes */}
-                <Route element={<PublicLayout />}>
-                  <Route path="/" element={<HomePage />} />
-                  <Route path="/vehicles" element={<CatalogPage />} />
-                  <Route path="/vehicles/:id" element={<VehicleDetailPage />} />
-                </Route>
+            <ToastProvider>
+              <BrowserRouter>
+                <Routes>
+                  {/* 1. Public Facing Routes */}
+                  <Route element={<PublicLayout />}>
+                    <Route path="/" element={<HomePage />} />
+                    <Route path="/vehicles" element={<CatalogPage />} />
+                    <Route path="/vehicles/:id" element={<VehicleDetailPage />} />
+                  </Route>
 
-                {/* 2. Authentication Routes */}
-                <Route element={<AuthLayout />}>
-                  <Route path="/login" element={<LoginPage />} />
-                  <Route path="/register" element={<RegisterPage />} />
-                </Route>
+                  {/* 2. Authentication Routes */}
+                  <Route element={<AuthLayout />}>
+                    <Route path="/login" element={<LoginPage />} />
+                    <Route path="/register" element={<RegisterPage />} />
+                  </Route>
 
-                {/* 3. Dealership Backoffice Dashboard (Protected) */}
-                <Route
-                  element={
-                    <ProtectedRoute>
-                      <DashboardLayout />
-                    </ProtectedRoute>
-                  }
-                >
-                  <Route path="/dashboard" element={<DashboardOverviewPage />} />
-                  <Route path="/dashboard/inventory" element={<InventoryManagementPage />} />
-                  <Route path="/dashboard/users" element={<UsersManagementPage />} />
-                </Route>
+                  {/* 3. Dealership Backoffice Dashboard (Protected) */}
+                  <Route
+                    element={
+                      <ProtectedRoute>
+                        <DashboardLayout />
+                      </ProtectedRoute>
+                    }
+                  >
+                    <Route path="/dashboard" element={<DashboardOverviewPage />} />
+                    <Route path="/dashboard/inventory" element={<InventoryManagementPage />} />
+                    <Route path="/dashboard/users" element={<UsersManagementPage />} />
+                  </Route>
 
-                {/* Fallback Redirect */}
-                <Route path="*" element={<Navigate to="/" replace />} />
-              </Routes>
-            </BrowserRouter>
+                  {/* Fallback Redirect */}
+                  <Route path="*" element={<Navigate to="/" replace />} />
+                </Routes>
+              </BrowserRouter>
+            </ToastProvider>
           </AuthProvider>
         </LanguageProvider>
       </ThemeProvider>
