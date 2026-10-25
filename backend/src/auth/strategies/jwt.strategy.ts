@@ -20,10 +20,16 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     private configService: ConfigService,
     private prisma: PrismaService,
   ) {
+    const secret = configService.get<string>('JWT_SECRET') || 'automobil_super_secret_jwt_key_2026';
+    const nodeEnv = configService.get<string>('NODE_ENV');
+    if (nodeEnv === 'production' && secret === 'automobil_super_secret_jwt_key_2026') {
+      throw new Error('SECURITY CRITICAL: JWT_SECRET wajib diatur dengan secret yang kuat pada environment production.');
+    }
+
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
       ignoreExpiration: false,
-      secretOrKey: configService.get<string>('JWT_SECRET') || 'automobil_super_secret_jwt_key_2026',
+      secretOrKey: secret,
     });
   }
 

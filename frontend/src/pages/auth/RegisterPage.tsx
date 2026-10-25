@@ -38,7 +38,7 @@ export const RegisterPage: React.FC = () => {
       await register(formData);
       navigate('/dashboard');
     } catch (err: any) {
-      const msg = err.response?.data?.message || 'Registrasi gagal. Periksa kembali kelengkapan formulir.';
+      const msg = err.response?.data?.message || t('auth.registerFailed');
       setError(msg);
     } finally {
       setLoading(false);
@@ -141,7 +141,7 @@ export const RegisterPage: React.FC = () => {
         </div>
 
         <div className="space-y-1">
-          <Label htmlFor="password">{t('auth.password')} * (Min. 8 karakter)</Label>
+          <Label htmlFor="password">{t('auth.password')} * {t('auth.minPassword')}</Label>
           <Input
             id="password"
             name="password"

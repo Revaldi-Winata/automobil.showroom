@@ -77,7 +77,7 @@ export class MasterDataService {
   }
 
   // ================= VARIANT =================
-  async getVariants(modelId?: number) {
+  async getVariants(modelId?: number, isStaff = false) {
     const where = modelId ? { modelId } : {};
     const variants = await this.prisma.vehicleVariant.findMany({
       where,
@@ -88,7 +88,13 @@ export class MasterDataService {
         },
       },
     });
-    return { success: true, statusCode: 200, data: variants };
+
+    const safeVariants = variants.map((v) => {
+      const { basePrice, ...publicVariant } = v;
+      return isStaff ? { ...v, basePrice: Number(basePrice) } : publicVariant;
+    });
+
+    return { success: true, statusCode: 200, data: safeVariants };
   }
 
   async createVariant(dto: CreateVariantDto) {

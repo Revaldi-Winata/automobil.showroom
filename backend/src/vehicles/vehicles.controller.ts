@@ -11,6 +11,7 @@ import {
   Req,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
+import { JwtService } from '@nestjs/jwt';
 import { VehiclesService } from './vehicles.service';
 import { CreateVehicleDto } from './dto/create-vehicle.dto';
 import { UpdateVehicleStatusDto } from './dto/update-vehicle-status.dto';
@@ -28,17 +29,39 @@ import { Request } from 'express';
 @ApiTags('Vehicle & Inventory Management')
 @Controller('vehicles')
 export class VehiclesController {
-  constructor(private readonly vehiclesService: VehiclesService) {}
+  constructor(
+    private readonly vehiclesService: VehiclesService,
+    private readonly jwtService: JwtService,
+  ) {}
+
+  /**
+   * Helper otentikasi opsional untuk membedakan staf backoffice vs publik/customer.
+   * Melakukan verifikasi kriptografis token JWT dan memastikan peran bukan CUSTOMER.
+   */
+  private extractStaffStatus(req: Request): boolean {
+    const authHeader = req.headers.authorization;
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+      return false;
+    }
+
+    const token = authHeader.substring(7).trim();
+    if (!token || token === 'null' || token === 'undefined') {
+      return false;
+    }
+
+    try {
+      const payload: any = this.jwtService.verify(token);
+      return Boolean(payload && payload.role && payload.role !== UserRole.CUSTOMER);
+    } catch {
+      return false;
+    }
+  }
 
   @Get()
   @ApiOperation({ summary: 'Mendapatkan daftar kendaraan katalog & inventaris dengan filter' })
   @ApiResponse({ status: 200, description: 'Daftar kendaraan berhasil didapatkan.' })
   async findAll(@Query() query: VehicleQueryDto, @Req() req: Request) {
-    // Periksa apakah request memiliki token staf (opsional untuk membedakan view staf vs publik)
-    const isStaff = Boolean(
-      req.headers.authorization &&
-      !req.headers.authorization.includes('null'),
-    );
+    const isStaff = this.extractStaffStatus(req);
     return this.vehiclesService.findAll(query, isStaff);
   }
 
@@ -46,8 +69,9 @@ export class VehiclesController {
   @ApiOperation({ summary: 'Mendapatkan detail unit spesifikasi kendaraan fisik dan riwayat status' })
   @ApiResponse({ status: 200, description: 'Detail kendaraan ditemukan.' })
   @ApiResponse({ status: 404, description: 'Kendaraan tidak ditemukan.' })
-  async findOne(@Param('id', ParseIntPipe) id: number) {
-    return this.vehiclesService.findOne(id);
+  async findOne(@Param('id', ParseIntPipe) id: number, @Req() req: Request) {
+    const isStaff = this.extractStaffStatus(req);
+    return this.vehiclesService.findOne(id, isStaff);
   }
 
   @Post()

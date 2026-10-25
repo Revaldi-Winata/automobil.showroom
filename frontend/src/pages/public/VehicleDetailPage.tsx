@@ -51,12 +51,12 @@ export const VehicleDetailPage: React.FC = () => {
     return (
       <div className="max-w-2xl mx-auto px-4 py-20 text-center space-y-4">
         <Car className="h-12 w-12 mx-auto text-muted-foreground/40" />
-        <h2 className="text-xl font-bold">Unit kendaraan tidak ditemukan</h2>
+        <h2 className="text-xl font-bold">{t('catalog.notFound')}</h2>
         <p className="text-xs text-muted-foreground">
-          Unit mobil yang Anda cari mungkin telah terjual atau sedang tidak tersedia dalam inventaris.
+          {t('catalog.notFoundDesc')}
         </p>
         <Button asChild variant="outline" className="rounded-[12px] text-xs">
-          <Link to="/vehicles">Kembali ke Katalog</Link>
+          <Link to="/vehicles">{t('catalog.backToCatalog')}</Link>
         </Button>
       </div>
     );
@@ -74,7 +74,7 @@ export const VehicleDetailPage: React.FC = () => {
           className="inline-flex items-center gap-2 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors group"
         >
           <ArrowLeft className="h-3.5 w-3.5 transition-transform group-hover:-translate-x-1" />
-          <span>Kembali ke Katalog Mobil</span>
+          <span>{t('catalog.backToCatalog')}</span>
         </Link>
       </div>
 
@@ -96,7 +96,7 @@ export const VehicleDetailPage: React.FC = () => {
               </div>
             )}
             <div className="absolute top-4 left-4">
-              <span className="inline-flex items-center px-3 py-1 rounded-[8px] text-xs font-bold font-mono tracking-wider bg-emerald-500 text-white shadow">
+              <span className="inline-flex items-center px-3 py-1 rounded-[8px] text-xs font-bold font-mono tracking-wider bg-emerald-500 text-[#FAFAFA] shadow">
                 {car.status}
               </span>
             </div>
@@ -137,13 +137,13 @@ export const VehicleDetailPage: React.FC = () => {
 
             <div className="p-4 rounded-[18px] bg-muted/40 border border-border space-y-1">
               <span className="text-[11px] font-mono text-muted-foreground uppercase block">
-                Harga On The Road (OTR)
+                {t('catalog.otrPriceFull')}
               </span>
               <span className="text-3xl font-extrabold tracking-tight font-mono text-foreground block">
                 Rp {car.price?.toLocaleString('id-ID')}
               </span>
               <span className="text-[10px] text-muted-foreground font-mono block">
-                *Sudah termasuk PPN dan dokumen legalitas dealer
+                {t('catalog.taxNote')}
               </span>
             </div>
 
@@ -158,7 +158,7 @@ export const VehicleDetailPage: React.FC = () => {
                     alert('Modul Booking & Pembayaran (Sprint 4) akan menghubungkan checkout unit ini.');
                   }
                 }}
-                className="w-full h-12 rounded-[16px] text-sm font-semibold tracking-wide shadow-md"
+                className="w-full h-12 rounded-[14px] text-sm font-semibold tracking-wide shadow-md"
               >
                 <Zap className="h-4 w-4 mr-2" />
                 {t('catalog.bookNow')}
@@ -174,7 +174,7 @@ export const VehicleDetailPage: React.FC = () => {
                     alert('Modul Test Drive (Sprint 4) akan membuka dialog reservasi sesi.');
                   }
                 }}
-                className="w-full h-12 rounded-[16px] text-sm font-semibold"
+                className="w-full h-12 rounded-[14px] text-sm font-semibold"
               >
                 <Calendar className="h-4 w-4 mr-2" />
                 {t('catalog.testDrive')}
@@ -185,11 +185,11 @@ export const VehicleDetailPage: React.FC = () => {
             <div className="pt-2 border-t space-y-2 text-xs text-muted-foreground">
               <div className="flex items-center gap-2">
                 <ShieldCheck className="h-4 w-4 text-emerald-500 shrink-0" />
-                <span>100-Point Quality Inspection Certified</span>
+                <span>{t('catalog.inspectionCertified')}</span>
               </div>
               <div className="flex items-center gap-2">
                 <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />
-                <span>Garansi Resmi Mesin & Transmisi 1 Tahun</span>
+                <span>{t('catalog.officialWarranty')}</span>
               </div>
             </div>
           </div>
@@ -200,84 +200,84 @@ export const VehicleDetailPage: React.FC = () => {
       <div className="p-6 sm:p-10 rounded-[28px] border border-border bg-card space-y-6">
         <div className="flex items-center gap-2">
           <FileText className="h-5 w-5 text-muted-foreground" />
-          <h2 className="text-xl font-bold tracking-tight">Lembar Spesifikasi Teknis & Legalitas</h2>
+          <h2 className="text-xl font-bold tracking-tight">{t('catalog.specSheet')}</h2>
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-6">
           <div className="space-y-1">
-            <span className="text-[11px] font-mono text-muted-foreground uppercase">Nomor Rangka (VIN)</span>
+            <span className="text-[11px] font-mono text-muted-foreground uppercase">{t('inventory.vin')}</span>
             <p className="text-sm font-mono font-bold text-foreground truncate">{car.vin}</p>
           </div>
 
           <div className="space-y-1">
-            <span className="text-[11px] font-mono text-muted-foreground uppercase">Nomor Mesin</span>
+            <span className="text-[11px] font-mono text-muted-foreground uppercase">{t('inventory.engineNumber')}</span>
             <p className="text-sm font-mono font-bold text-foreground truncate">{car.engineNumber}</p>
           </div>
 
           <div className="space-y-1">
-            <span className="text-[11px] font-mono text-muted-foreground uppercase">Plat Nomor</span>
+            <span className="text-[11px] font-mono text-muted-foreground uppercase">{t('inventory.plateNumber')}</span>
             <p className="text-sm font-mono font-bold text-foreground">
-              {car.plateNumber || 'Plat Putih (Unit Baru)'}
+              {car.plateNumber || t('catalog.newUnitPlate')}
             </p>
           </div>
 
           <div className="space-y-1">
-            <span className="text-[11px] font-mono text-muted-foreground uppercase">Warna Unit</span>
+            <span className="text-[11px] font-mono text-muted-foreground uppercase">{t('inventory.color')}</span>
             <p className="text-sm font-bold text-foreground">{car.color}</p>
           </div>
 
           <div className="space-y-1">
-            <span className="text-[11px] font-mono text-muted-foreground uppercase">Tahun Pembuatan</span>
+            <span className="text-[11px] font-mono text-muted-foreground uppercase">{t('inventory.year')}</span>
             <p className="text-sm font-mono font-bold text-foreground">{car.manufactureYear}</p>
           </div>
 
           <div className="space-y-1">
-            <span className="text-[11px] font-mono text-muted-foreground uppercase">Odometer</span>
+            <span className="text-[11px] font-mono text-muted-foreground uppercase">{t('inventory.odometer')}</span>
             <p className="text-sm font-mono font-bold text-foreground">{car.odometer} KM</p>
           </div>
 
           <div className="space-y-1">
-            <span className="text-[11px] font-mono text-muted-foreground uppercase">Transmisi</span>
+            <span className="text-[11px] font-mono text-muted-foreground uppercase">{t('catalog.transmission')}</span>
             <p className="text-sm font-mono font-bold text-foreground">{car.variant?.transmission}</p>
           </div>
 
           <div className="space-y-1">
-            <span className="text-[11px] font-mono text-muted-foreground uppercase">Bahan Bakar</span>
+            <span className="text-[11px] font-mono text-muted-foreground uppercase">{t('catalog.fuelType')}</span>
             <p className="text-sm font-mono font-bold text-foreground">{car.variant?.fuelType}</p>
           </div>
 
           <div className="space-y-1">
-            <span className="text-[11px] font-mono text-muted-foreground uppercase">Kapasitas Silinder</span>
+            <span className="text-[11px] font-mono text-muted-foreground uppercase">{t('catalog.engineCapacity')}</span>
             <p className="text-sm font-mono font-bold text-foreground">
               {car.variant?.engineCapacity ? `${car.variant.engineCapacity} CC` : '-'}
             </p>
           </div>
 
           <div className="space-y-1">
-            <span className="text-[11px] font-mono text-muted-foreground uppercase">Kapasitas Penumpang</span>
+            <span className="text-[11px] font-mono text-muted-foreground uppercase">{t('catalog.seatCapacity')}</span>
             <p className="text-sm font-mono font-bold text-foreground">
-              {car.variant?.seatCapacity} Kursi
+              {car.variant?.seatCapacity} {t('catalog.seats')}
             </p>
           </div>
 
           <div className="space-y-1">
-            <span className="text-[11px] font-mono text-muted-foreground uppercase">Asal Negara</span>
+            <span className="text-[11px] font-mono text-muted-foreground uppercase">{t('catalog.country')}</span>
             <p className="text-sm font-bold text-foreground">
               {car.variant?.model?.brand?.country || 'Japan'}
             </p>
           </div>
 
           <div className="space-y-1">
-            <span className="text-[11px] font-mono text-muted-foreground uppercase">Kondisi Stock</span>
+            <span className="text-[11px] font-mono text-muted-foreground uppercase">{t('catalog.stockCondition')}</span>
             <p className="text-sm font-bold text-foreground">
-              {car.isTradeInStock ? 'Trade-in Pre-Owned' : 'Brand New Unit'}
+              {car.isTradeInStock ? t('catalog.tradeInStock') : t('catalog.brandNewStock')}
             </p>
           </div>
         </div>
 
         {car.description && (
           <div className="pt-6 border-t space-y-2">
-            <span className="text-[11px] font-mono text-muted-foreground uppercase">Catatan Showroom</span>
+            <span className="text-[11px] font-mono text-muted-foreground uppercase">{t('catalog.showroomNotes')}</span>
             <p className="text-xs text-muted-foreground leading-relaxed">{car.description}</p>
           </div>
         )}

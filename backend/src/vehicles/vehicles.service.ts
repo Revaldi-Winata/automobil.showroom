@@ -32,11 +32,12 @@ export class VehiclesService {
 
     const where: Prisma.VehicleWhereInput = {};
 
-    // 1. Kebijakan status: Publik secara default hanya melihat unit AVAILABLE
-    if (query.status) {
-      where.status = query.status;
-    } else if (!isStaff) {
+    // 1. Kebijakan status: Publik & Pelanggan secara ketat HANYA DAPAT melihat unit AVAILABLE.
+    // Hanya staf backoffice yang diizinkan memfilter status lain (RESERVED, SOLD, INACTIVE).
+    if (!isStaff) {
       where.status = VehicleStatus.AVAILABLE;
+    } else if (query.status) {
+      where.status = query.status;
     }
 
     // 2. Filter relasi hierarkis brand, model, dan varian
@@ -163,11 +164,14 @@ export class VehiclesService {
   }
 
   /**
-   * Mengambil detail lengkap spesifikasi unit kendaraan, galeri foto, dan riwayat status.
+   * Mengambil detail lengkap spesifikasi unit kendaraan fisik.
+   * Riwayat status (statusHistories) dan internal base cost (basePrice)
+   * secara ketat diproteksi dan hanya disajikan bagi staf internal backoffice.
    *
    * @param id ID kendaraan fisik
+   * @param isStaff Apakah pemanggil adalah staf internal dealer terautentikasi
    */
-  async findOne(id: number) {
+  async findOne(id: number, isStaff = false) {
     const vehicle = await this.prisma.vehicle.findUnique({
       where: { id },
       include: {
@@ -181,14 +185,18 @@ export class VehiclesService {
         photos: {
           orderBy: { isPrimary: 'desc' },
         },
-        statusHistories: {
-          orderBy: { createdAt: 'desc' },
-          include: {
-            changedBy: {
-              select: { id: true, fullName: true, role: true },
-            },
-          },
-        },
+        ...(isStaff
+          ? {
+              statusHistories: {
+                orderBy: { createdAt: 'desc' },
+                include: {
+                  changedBy: {
+                    select: { id: true, fullName: true, role: true },
+                  },
+                },
+              },
+            }
+          : {}),
       },
     });
 
@@ -200,16 +208,19 @@ export class VehiclesService {
       });
     }
 
+    // Sanitasi internal pricing: basePrice pabrikan disembunyikan dari publik/customer
+    const { basePrice, ...publicVariant } = vehicle.variant;
+    const safeVariant = isStaff
+      ? { ...publicVariant, basePrice: Number(basePrice) }
+      : publicVariant;
+
     return {
       success: true,
       statusCode: 200,
       data: {
         ...vehicle,
         price: Number(vehicle.price),
-        variant: {
-          ...vehicle.variant,
-          basePrice: Number(vehicle.variant.basePrice),
-        },
+        variant: safeVariant,
       },
     };
   }

@@ -132,7 +132,7 @@ export const UsersManagementPage: React.FC = () => {
             placeholder="Cari berdasarkan nama, email, telepon..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="pl-9 h-9 rounded-[10px] text-xs"
+            className="pl-9 h-9 rounded-[12px] text-xs"
           />
         </div>
 
@@ -257,7 +257,7 @@ export const UsersManagementPage: React.FC = () => {
                 placeholder="Rian Pratama"
                 value={formData.fullName}
                 onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
-                className="rounded-[10px] h-8 text-xs"
+                className="rounded-[12px] h-8 text-xs"
                 required
               />
             </div>
@@ -269,7 +269,7 @@ export const UsersManagementPage: React.FC = () => {
                 placeholder="rian.sales@automobil.com"
                 value={formData.email}
                 onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                className="rounded-[10px] h-8 text-xs font-mono"
+                className="rounded-[12px] h-8 text-xs font-mono"
                 required
               />
             </div>
@@ -281,7 +281,7 @@ export const UsersManagementPage: React.FC = () => {
                 placeholder="Password123!"
                 value={formData.password}
                 onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                className="rounded-[10px] h-8 text-xs font-mono"
+                className="rounded-[12px] h-8 text-xs font-mono"
                 required
               />
             </div>
@@ -292,7 +292,7 @@ export const UsersManagementPage: React.FC = () => {
                 placeholder="+628123456789"
                 value={formData.phone}
                 onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                className="rounded-[10px] h-8 text-xs font-mono"
+                className="rounded-[12px] h-8 text-xs font-mono"
               />
             </div>
 
@@ -301,7 +301,7 @@ export const UsersManagementPage: React.FC = () => {
               <select
                 value={formData.role}
                 onChange={(e) => setFormData({ ...formData, role: e.target.value as UserRole })}
-                className="w-full h-9 rounded-[10px] border border-input bg-card px-3 text-xs"
+                className="w-full h-9 rounded-[12px] border border-input bg-card px-3 text-xs"
               >
                 <option value="SALES">SALES (Sales Executive)</option>
                 <option value="SALES_MANAGER">SALES_MANAGER (Manajer Penjualan)</option>
@@ -315,14 +315,14 @@ export const UsersManagementPage: React.FC = () => {
           </div>
 
           <DialogFooter>
-            <Button variant="outline" size="sm" onClick={() => setCreateModalOpen(false)} className="rounded-[10px]">
+            <Button variant="outline" size="sm" onClick={() => setCreateModalOpen(false)} className="rounded-[12px]">
               Batal
             </Button>
             <Button
               size="sm"
               onClick={() => createMutation.mutate()}
               disabled={createMutation.isPending || !formData.fullName || !formData.email || !formData.password}
-              className="rounded-[10px]"
+              className="rounded-[12px]"
             >
               {createMutation.isPending ? 'Menyimpan...' : 'Buat Akun'}
             </Button>

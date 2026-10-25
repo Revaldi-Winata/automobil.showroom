@@ -66,7 +66,7 @@ export const DashboardLayout: React.FC = () => {
       allowedRoles: ['ADMIN'],
     },
     {
-      title: 'Eksplorasi Katalog Publik',
+      title: t('nav.explorePublicCatalog'),
       href: '/vehicles',
       icon: Compass,
     },
@@ -79,7 +79,7 @@ export const DashboardLayout: React.FC = () => {
   });
 
   return (
-    <div className="min-h-screen bg-background text-foreground flex transition-colors selection:bg-zinc-800 selection:text-white">
+    <div className="min-h-screen bg-background text-foreground flex transition-colors selection:bg-zinc-800 selection:text-[#FAFAFA]">
       {/* Sidebar Cockpit Navigation */}
       <aside
         className={`sticky top-0 h-screen border-r bg-card/60 backdrop-blur-md flex flex-col justify-between transition-all duration-300 z-30 ${
@@ -243,7 +243,7 @@ export const DashboardLayout: React.FC = () => {
                   <DropdownMenuSeparator />
                   <DropdownMenuItem onClick={() => navigate('/vehicles')}>
                     <ExternalLink className="h-4 w-4 mr-2" />
-                    <span>Lihat Web Publik</span>
+                    <span>{t('nav.viewPublicSite')}</span>
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem onClick={logout} className="text-destructive focus:text-destructive">

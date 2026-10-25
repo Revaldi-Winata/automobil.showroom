@@ -6,11 +6,11 @@ import { Button } from '../components/ui/button';
 import { Car, Globe, Sun, Moon, ArrowLeft } from 'lucide-react';
 
 export const AuthLayout: React.FC = () => {
-  const { language, toggleLanguage } = useLanguage();
+  const { t, language, toggleLanguage } = useLanguage();
   const { theme, toggleTheme } = useTheme();
 
   return (
-    <div className="min-h-screen bg-background text-foreground flex flex-col justify-between p-4 sm:p-8 transition-colors selection:bg-zinc-800 selection:text-white">
+    <div className="min-h-screen bg-background text-foreground flex flex-col justify-between p-4 sm:p-8 transition-colors selection:bg-zinc-800 selection:text-[#FAFAFA]">
       {/* Top Header Utilities */}
       <div className="max-w-6xl mx-auto w-full flex items-center justify-between py-2">
         <Link
@@ -20,7 +20,7 @@ export const AuthLayout: React.FC = () => {
           <div className="h-8 w-8 rounded-[10px] border border-border flex items-center justify-center group-hover:bg-muted transition-colors">
             <ArrowLeft className="h-4 w-4" />
           </div>
-          <span>Kembali ke Beranda</span>
+          <span>{t('nav.backToHome')}</span>
         </Link>
 
         <div className="flex items-center gap-2">

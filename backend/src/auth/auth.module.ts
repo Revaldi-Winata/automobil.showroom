@@ -18,12 +18,20 @@ import { PrismaService } from '../database/prisma.service';
     PassportModule.register({ defaultStrategy: 'jwt' }),
     JwtModule.registerAsync({
       inject: [ConfigService],
-      useFactory: (config: ConfigService) => ({
-        secret: config.get<string>('JWT_SECRET') || 'automobil_super_secret_jwt_key_2026',
-        signOptions: {
-          expiresIn: (config.get<string>('JWT_EXPIRES_IN') || '7d') as any,
-        },
-      }),
+      useFactory: (config: ConfigService) => {
+        const secret = config.get<string>('JWT_SECRET');
+        const nodeEnv = config.get<string>('NODE_ENV');
+        // Validasi keamanan: Cegah booting di production jika JWT_SECRET default atau kosong
+        if (nodeEnv === 'production' && (!secret || secret === 'automobil_super_secret_jwt_key_2026')) {
+          throw new Error('SECURITY CRITICAL: JWT_SECRET wajib diatur dengan secret acak yang kuat pada mode production.');
+        }
+        return {
+          secret: secret || 'automobil_super_secret_jwt_key_2026',
+          signOptions: {
+            expiresIn: (config.get<string>('JWT_EXPIRES_IN') || '7d') as any,
+          },
+        };
+      },
     }),
   ],
   controllers: [AuthController],

@@ -187,6 +187,24 @@ export class UsersService {
       });
     }
 
+    // Safeguard Keamanan: Cegah Administrator menonaktifkan akunnya sendiri (Lockout prevention)
+    if (id === currentAdminId && dto.isActive === false) {
+      throw new BadRequestException({
+        statusCode: 400,
+        message: 'Administrator tidak diizinkan menonaktifkan akun sendiri demi integritas sistem.',
+        error: 'SelfDeactivationNotAllowed',
+      });
+    }
+
+    // Safeguard Keamanan: Cegah Administrator mencabut peran ADMIN dari dirinya sendiri
+    if (id === currentAdminId && dto.role && dto.role !== UserRole.ADMIN) {
+      throw new BadRequestException({
+        statusCode: 400,
+        message: 'Administrator tidak diizinkan menurunkan peran (demote) akun sendiri.',
+        error: 'SelfDemotionNotAllowed',
+      });
+    }
+
     const data: Prisma.UserUpdateInput = {};
     if (dto.fullName) data.fullName = dto.fullName.trim();
     if (dto.phone !== undefined) data.phone = dto.phone?.trim();

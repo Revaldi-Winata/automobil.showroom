@@ -41,7 +41,7 @@ export const LoginPage: React.FC = () => {
       await demoLogin(role);
       navigate('/dashboard');
     } catch (err: any) {
-      setError('Gagal masuk dengan akun demo.');
+      setError(t('auth.demoLoginFailed'));
     } finally {
       setLoading(false);
     }

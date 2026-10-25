@@ -193,7 +193,7 @@ export const InventoryManagementPage: React.FC = () => {
             placeholder="Cari berdasarkan VIN, model, plat nomor..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="pl-9 h-9 rounded-[10px] text-xs"
+            className="pl-9 h-9 rounded-[12px] text-xs"
           />
         </div>
 
@@ -324,7 +324,7 @@ export const InventoryManagementPage: React.FC = () => {
                 id="variantSelect"
                 value={formData.variantId}
                 onChange={(e) => setFormData({ ...formData, variantId: Number(e.target.value) })}
-                className="w-full h-9 rounded-[10px] border border-input bg-card px-3 text-xs"
+                className="w-full h-9 rounded-[12px] border border-input bg-card px-3 text-xs"
               >
                 {variants.map((v: any) => (
                   <option key={v.id} value={v.id}>
@@ -341,7 +341,7 @@ export const InventoryManagementPage: React.FC = () => {
                 placeholder="MH1KF1234PK998877"
                 value={formData.vin}
                 onChange={(e) => setFormData({ ...formData, vin: e.target.value.toUpperCase() })}
-                className="rounded-[10px] h-8 text-xs font-mono"
+                className="rounded-[12px] h-8 text-xs font-mono"
                 required
               />
             </div>
@@ -353,7 +353,7 @@ export const InventoryManagementPage: React.FC = () => {
                 placeholder="M20A-FXS-987654"
                 value={formData.engineNumber}
                 onChange={(e) => setFormData({ ...formData, engineNumber: e.target.value.toUpperCase() })}
-                className="rounded-[10px] h-8 text-xs font-mono"
+                className="rounded-[12px] h-8 text-xs font-mono"
                 required
               />
             </div>
@@ -365,7 +365,7 @@ export const InventoryManagementPage: React.FC = () => {
                 placeholder="Platinum White Pearl"
                 value={formData.color}
                 onChange={(e) => setFormData({ ...formData, color: e.target.value })}
-                className="rounded-[10px] h-8 text-xs"
+                className="rounded-[12px] h-8 text-xs"
                 required
               />
             </div>
@@ -377,7 +377,7 @@ export const InventoryManagementPage: React.FC = () => {
                 placeholder="B 1234 SSX"
                 value={formData.plateNumber}
                 onChange={(e) => setFormData({ ...formData, plateNumber: e.target.value.toUpperCase() })}
-                className="rounded-[10px] h-8 text-xs font-mono"
+                className="rounded-[12px] h-8 text-xs font-mono"
               />
             </div>
 
@@ -388,7 +388,7 @@ export const InventoryManagementPage: React.FC = () => {
                 type="number"
                 value={formData.manufactureYear}
                 onChange={(e) => setFormData({ ...formData, manufactureYear: Number(e.target.value) })}
-                className="rounded-[10px] h-8 text-xs font-mono"
+                className="rounded-[12px] h-8 text-xs font-mono"
                 required
               />
             </div>
@@ -400,7 +400,7 @@ export const InventoryManagementPage: React.FC = () => {
                 type="number"
                 value={formData.price}
                 onChange={(e) => setFormData({ ...formData, price: Number(e.target.value) })}
-                className="rounded-[10px] h-8 text-xs font-mono"
+                className="rounded-[12px] h-8 text-xs font-mono"
                 required
               />
             </div>
@@ -412,20 +412,20 @@ export const InventoryManagementPage: React.FC = () => {
                 placeholder="https://images.unsplash.com/..."
                 value={formData.photoUrl}
                 onChange={(e) => setFormData({ ...formData, photoUrl: e.target.value })}
-                className="rounded-[10px] h-8 text-xs"
+                className="rounded-[12px] h-8 text-xs"
               />
             </div>
           </div>
 
           <DialogFooter>
-            <Button variant="outline" size="sm" onClick={() => setAddModalOpen(false)} className="rounded-[10px]">
+            <Button variant="outline" size="sm" onClick={() => setAddModalOpen(false)} className="rounded-[12px]">
               Batal
             </Button>
             <Button
               size="sm"
               onClick={() => createMutation.mutate()}
               disabled={createMutation.isPending || !formData.vin || !formData.engineNumber}
-              className="rounded-[10px]"
+              className="rounded-[12px]"
             >
               {createMutation.isPending ? 'Menyimpan...' : 'Simpan Unit'}
             </Button>
@@ -449,7 +449,7 @@ export const InventoryManagementPage: React.FC = () => {
               <select
                 value={newStatus}
                 onChange={(e) => setNewStatus(e.target.value as VehicleStatus)}
-                className="w-full h-9 rounded-[10px] border border-input bg-card px-3 text-xs"
+                className="w-full h-9 rounded-[12px] border border-input bg-card px-3 text-xs"
               >
                 <option value="AVAILABLE">AVAILABLE (Showroom Ready)</option>
                 <option value="RESERVED">RESERVED (Terkunci Booking)</option>
@@ -464,20 +464,20 @@ export const InventoryManagementPage: React.FC = () => {
                 placeholder="Alasan perubahan status operasional..."
                 value={statusNotes}
                 onChange={(e) => setStatusNotes(e.target.value)}
-                className="rounded-[10px] h-9 text-xs"
+                className="rounded-[12px] h-9 text-xs"
               />
             </div>
           </div>
 
           <DialogFooter>
-            <Button variant="outline" size="sm" onClick={() => setStatusModalOpen(false)} className="rounded-[10px]">
+            <Button variant="outline" size="sm" onClick={() => setStatusModalOpen(false)} className="rounded-[12px]">
               Batal
             </Button>
             <Button
               size="sm"
               onClick={() => statusMutation.mutate()}
               disabled={statusMutation.isPending}
-              className="rounded-[10px]"
+              className="rounded-[12px]"
             >
               {statusMutation.isPending ? 'Menyimpan...' : 'Perbarui Status'}
             </Button>

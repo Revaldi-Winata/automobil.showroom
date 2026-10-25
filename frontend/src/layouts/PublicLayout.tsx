@@ -33,7 +33,7 @@ export const PublicLayout: React.FC = () => {
   const navigate = useNavigate();
 
   return (
-    <div className="min-h-screen bg-background text-foreground flex flex-col transition-colors selection:bg-zinc-800 selection:text-white">
+    <div className="min-h-screen bg-background text-foreground flex flex-col transition-colors selection:bg-zinc-800 selection:text-[#FAFAFA]">
       {/* Top Navbar Header */}
       <header className="sticky top-0 z-40 w-full border-b bg-background/85 backdrop-blur-md">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">

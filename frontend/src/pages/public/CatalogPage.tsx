@@ -65,7 +65,7 @@ export const CatalogPage: React.FC = () => {
       {/* Catalog Header */}
       <div className="space-y-2 border-b pb-6">
         <Badge variant="outline" className="font-mono text-[10px] uppercase">
-          Katalog Resmi Showroom
+          {t('catalog.officialBadge')}
         </Badge>
         <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight">
           {t('catalog.title')}
@@ -82,7 +82,7 @@ export const CatalogPage: React.FC = () => {
           <div className="relative flex-1">
             <Search className="absolute left-3.5 top-3 h-4 w-4 text-muted-foreground" />
             <Input
-              placeholder="Cari berdasarkan model, varian, atau warna..."
+              placeholder={t('catalog.searchPlaceholder')}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="pl-10 h-10 rounded-[12px] text-xs"
@@ -105,7 +105,7 @@ export const CatalogPage: React.FC = () => {
         {/* Filter Pills: Brands */}
         <div className="space-y-2">
           <span className="text-[11px] font-mono text-muted-foreground uppercase font-bold">
-            Merek (Brand):
+            {t('catalog.brand')}:
           </span>
           <div className="flex flex-wrap gap-2">
             <Button
@@ -114,7 +114,7 @@ export const CatalogPage: React.FC = () => {
               onClick={() => setSelectedBrand(undefined)}
               className="rounded-[8px] text-xs h-7 px-3"
             >
-              Semua
+              {t('common.all')}
             </Button>
             {brands.map((b) => (
               <Button
@@ -135,7 +135,7 @@ export const CatalogPage: React.FC = () => {
           {/* Transmission */}
           <div className="space-y-1.5">
             <span className="text-[11px] font-mono text-muted-foreground uppercase font-bold">
-              Transmisi:
+              {t('catalog.transmission')}:
             </span>
             <div className="flex flex-wrap gap-1.5">
               {(['MANUAL', 'AUTOMATIC', 'CVT', 'DUAL_CLUTCH'] as TransmissionType[]).map((tr) => (
@@ -155,7 +155,7 @@ export const CatalogPage: React.FC = () => {
           {/* Fuel Type */}
           <div className="space-y-1.5">
             <span className="text-[11px] font-mono text-muted-foreground uppercase font-bold">
-              Bahan Bakar:
+              {t('catalog.fuelType')}:
             </span>
             <div className="flex flex-wrap gap-1.5">
               {(['PETROL', 'DIESEL', 'HYBRID', 'ELECTRIC'] as FuelType[]).map((f) => (
@@ -175,7 +175,7 @@ export const CatalogPage: React.FC = () => {
           {/* Price Range */}
           <div className="space-y-1.5">
             <span className="text-[11px] font-mono text-muted-foreground uppercase font-bold">
-              Rentang Harga (Juta IDR):
+              {t('catalog.priceRange')}:
             </span>
             <div className="flex items-center gap-2">
               <Input
@@ -200,7 +200,7 @@ export const CatalogPage: React.FC = () => {
 
       {/* Result Meta Bar */}
       <div className="flex items-center justify-between text-xs text-muted-foreground font-mono">
-        <span>Menampilkan {vehicles.length} dari {total} unit showroom</span>
+        <span>{t('catalog.showingUnits')}: {vehicles.length} / {total}</span>
       </div>
 
       {/* Vehicles Grid */}
@@ -213,9 +213,9 @@ export const CatalogPage: React.FC = () => {
       ) : vehicles.length === 0 ? (
         <div className="text-center py-20 rounded-[28px] border border-dashed border-border p-8 space-y-3">
           <Car className="h-12 w-12 mx-auto text-muted-foreground/40" />
-          <h3 className="text-lg font-bold">Tidak ada unit kendaraan yang sesuai kriteria</h3>
+          <h3 className="text-lg font-bold">{t('catalog.noVehicles')}</h3>
           <p className="text-xs text-muted-foreground max-w-sm mx-auto">
-            Coba ubah kata kunci pencarian atau reset filter untuk melihat koleksi lainnya.
+            {t('catalog.noVehiclesDesc')}
           </p>
           <Button variant="outline" size="sm" onClick={resetFilters} className="rounded-[10px] text-xs">
             {t('common.reset')}
@@ -241,7 +241,7 @@ export const CatalogPage: React.FC = () => {
                   </div>
                 )}
                 <div className="absolute top-3 left-3">
-                  <span className="inline-flex items-center px-2 py-0.5 rounded-[6px] text-[10px] font-bold font-mono tracking-wider bg-emerald-500/90 text-white backdrop-blur-sm">
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-[6px] text-[10px] font-bold font-mono tracking-wider bg-emerald-500/90 text-[#FAFAFA] backdrop-blur-sm">
                     {car.status}
                   </span>
                 </div>
@@ -280,13 +280,13 @@ export const CatalogPage: React.FC = () => {
 
                 <div className="flex items-center justify-between pt-1">
                   <div>
-                    <span className="text-[10px] text-muted-foreground block font-mono">Harga OTR</span>
+                    <span className="text-[10px] text-muted-foreground block font-mono">{t('catalog.otrPrice')}</span>
                     <span className="text-lg font-extrabold tracking-tight font-mono">
                       Rp {car.price.toLocaleString('id-ID')}
                     </span>
                   </div>
-                  <Button asChild size="sm" className="rounded-[10px] text-xs h-9 px-4 font-semibold">
-                    <Link to={`/vehicles/${car.id}`}>Spesifikasi</Link>
+                  <Button asChild size="sm" className="rounded-[14px] text-xs h-9 px-4 font-semibold">
+                    <Link to={`/vehicles/${car.id}`}>{t('catalog.specifications')}</Link>
                   </Button>
                 </div>
               </CardContent>

@@ -115,7 +115,7 @@ export const HomePage: React.FC = () => {
                     </div>
                   )}
                   <div className="absolute top-3 left-3">
-                    <span className="inline-flex items-center px-2 py-0.5 rounded-[6px] text-[10px] font-bold font-mono tracking-wider bg-emerald-500/90 text-white backdrop-blur-sm">
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-[6px] text-[10px] font-bold font-mono tracking-wider bg-emerald-500/90 text-[#FAFAFA] backdrop-blur-sm">
                       {car.status}
                     </span>
                   </div>
@@ -154,13 +154,13 @@ export const HomePage: React.FC = () => {
 
                   <div className="flex items-center justify-between pt-1">
                     <div>
-                      <span className="text-[10px] text-muted-foreground block font-mono">Harga OTR</span>
+                      <span className="text-[10px] text-muted-foreground block font-mono">{t('catalog.otrPrice')}</span>
                       <span className="text-base font-extrabold tracking-tight font-mono">
                         Rp {car.price.toLocaleString('id-ID')}
                       </span>
                     </div>
-                    <Button asChild size="sm" variant="outline" className="rounded-[10px] text-xs h-8">
-                      <Link to={`/vehicles/${car.id}`}>Detail</Link>
+                    <Button asChild size="sm" variant="outline" className="rounded-[14px] text-xs h-8">
+                      <Link to={`/vehicles/${car.id}`}>{t('catalog.specifications')}</Link>
                     </Button>
                   </div>
                 </CardContent>
