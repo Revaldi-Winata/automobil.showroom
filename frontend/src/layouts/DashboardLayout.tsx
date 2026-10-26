@@ -20,6 +20,9 @@ import {
   ChevronDown,
   ShieldCheck,
   ExternalLink,
+  TrendingUp,
+  Calendar,
+  Receipt,
 } from 'lucide-react';
 import {
   DropdownMenu,
@@ -55,6 +58,24 @@ export const DashboardLayout: React.FC = () => {
       icon: LayoutDashboard,
     },
     {
+      title: t('nav.crmPipeline'),
+      href: '/dashboard/crm',
+      icon: TrendingUp,
+      allowedRoles: ['ADMIN', 'SALES', 'SALES_MANAGER', 'MANAGEMENT'],
+    },
+    {
+      title: t('nav.testDrives'),
+      href: '/dashboard/test-drives',
+      icon: Calendar,
+      allowedRoles: ['ADMIN', 'SALES', 'SALES_MANAGER', 'MANAGEMENT'],
+    },
+    {
+      title: t('nav.sales'),
+      href: '/dashboard/sales',
+      icon: Receipt,
+      allowedRoles: ['ADMIN', 'SALES', 'SALES_MANAGER', 'FINANCE_STAFF', 'MANAGEMENT'],
+    },
+    {
       title: t('nav.inventory'),
       href: '/dashboard/inventory',
       icon: Boxes,
@@ -80,6 +101,9 @@ export const DashboardLayout: React.FC = () => {
   });
 
   const getPageTitle = () => {
+    if (location.pathname === '/dashboard/crm') return t('nav.crmPipeline');
+    if (location.pathname === '/dashboard/test-drives') return t('nav.testDrives');
+    if (location.pathname === '/dashboard/sales') return t('nav.sales');
     if (location.pathname === '/dashboard/inventory') return t('nav.inventory');
     if (location.pathname === '/dashboard/users') return t('nav.users');
     return t('nav.dashboard');

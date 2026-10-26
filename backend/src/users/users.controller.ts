@@ -31,7 +31,8 @@ export class UsersController {
   constructor(private readonly usersService: UsersService) {}
 
   @Get()
-  @ApiOperation({ summary: 'Mendapatkan daftar seluruh pengguna (Admin Only)' })
+  @Roles(UserRole.ADMIN, UserRole.SALES_MANAGER)
+  @ApiOperation({ summary: 'Mendapatkan daftar seluruh pengguna (Admin & Sales Manager)' })
   @ApiQuery({ name: 'search', required: false, description: 'Cari berdasarkan nama, email, atau telepon' })
   @ApiQuery({ name: 'role', required: false, enum: UserRole, description: 'Filter berdasarkan peran' })
   @ApiQuery({ name: 'page', required: false, example: 1 })

@@ -1,0 +1,880 @@
+import React, { useState, useMemo } from 'react';
+import { useLanguage } from '../../context/LanguageContext';
+import { useAuth } from '../../context/AuthContext';
+import { useQuery } from '@tanstack/react-query';
+import { salesApi } from '../../services/api';
+import {
+  QuotationItem,
+  BookingItem,
+  SalesOrderItem,
+} from '../../types/sales';
+import { CreateQuotationModal } from '../../components/sales/CreateQuotationModal';
+import { ApproveQuotationModal } from '../../components/sales/ApproveQuotationModal';
+import { CreateBookingModal } from '../../components/sales/CreateBookingModal';
+import { CreateSalesOrderModal } from '../../components/sales/CreateSalesOrderModal';
+import { Card, CardContent } from '../../components/ui/card';
+import { Button } from '../../components/ui/button';
+import { Input } from '../../components/ui/input';
+import { Badge } from '../../components/ui/badge';
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '../../components/ui/tabs';
+import {
+  Table,
+  TableHeader,
+  TableRow,
+  TableHead,
+  TableBody,
+  TableCell,
+} from '../../components/ui/table';
+import {
+  Receipt,
+  Lock,
+  FileText,
+  ShieldAlert,
+  CheckCircle2,
+  Clock,
+  Search,
+  RefreshCw,
+  Plus,
+  Check,
+  ArrowRight,
+} from 'lucide-react';
+
+/**
+ * Halaman Manajemen Penjualan, Penawaran & Booking Showroom (/dashboard/sales).
+ * Menegakkan:
+ * - TC-FIN-01: Diskon penawaran berjenjang (threshold Rp 5.000.000).
+ * - TC-INV-01 & TC-INV-02: Transisi status unit AVAILABLE -> RESERVED secara atomik.
+ * - Konversi Booking terkonfirmasi menjadi Sales Order resmi (SPK).
+ */
+export const SalesManagementPage: React.FC = () => {
+  const { t, language } = useLanguage();
+  const { role } = useAuth();
+
+  const [activeTab, setActiveTab] = useState<'quotations' | 'bookings' | 'orders'>('quotations');
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [statusFilter, setStatusFilter] = useState<string>('ALL');
+
+  // State Modal Dialogs
+  const [isQuotationModalOpen, setIsQuotationModalOpen] = useState<boolean>(false);
+  const [isApproveModalOpen, setIsApproveModalOpen] = useState<boolean>(false);
+  const [isBookingModalOpen, setIsBookingModalOpen] = useState<boolean>(false);
+  const [isOrderModalOpen, setIsOrderModalOpen] = useState<boolean>(false);
+
+  const [selectedQuotation, setSelectedQuotation] = useState<QuotationItem | null>(null);
+  const [selectedBooking, setSelectedBooking] = useState<BookingItem | null>(null);
+
+  const isManagerOrAdmin = role === 'SALES_MANAGER' || role === 'ADMIN';
+
+  const getVehicleLabel = (v?: any) => {
+    if (!v) return '-';
+    const brand = typeof v.brand === 'object' ? v.brand?.name : v.brand;
+    const model = typeof v.model === 'object' ? v.model?.name : v.model;
+    const variant = typeof v.variant === 'object' ? v.variant?.name : v.variant;
+    const year = v.manufactureYear || v.year || '';
+    return `${brand || ''} ${model || ''} ${variant || ''} ${year ? `(${year})` : ''}`.trim();
+  };
+
+  // 1. Fetch Quotations
+  const {
+    data: quotationsData,
+    isLoading: isLoadingQuotations,
+    refetch: refetchQuotations,
+    isFetching: isFetchingQuotations,
+  } = useQuery({
+    queryKey: ['quotations', statusFilter],
+    queryFn: () =>
+      salesApi.getQuotations({
+        status: statusFilter !== 'ALL' && activeTab === 'quotations' ? statusFilter : undefined,
+        limit: 100,
+      }),
+  });
+
+  // 2. Fetch Bookings
+  const {
+    data: bookingsData,
+    isLoading: isLoadingBookings,
+    refetch: refetchBookings,
+    isFetching: isFetchingBookings,
+  } = useQuery({
+    queryKey: ['bookings', statusFilter],
+    queryFn: () =>
+      salesApi.getBookings({
+        status: statusFilter !== 'ALL' && activeTab === 'bookings' ? statusFilter : undefined,
+        limit: 100,
+      }),
+  });
+
+  // 3. Fetch Sales Orders
+  const {
+    data: ordersData,
+    isLoading: isLoadingOrders,
+    refetch: refetchOrders,
+    isFetching: isFetchingOrders,
+  } = useQuery({
+    queryKey: ['sales-orders', statusFilter],
+    queryFn: () =>
+      salesApi.getSalesOrders({
+        status: statusFilter !== 'ALL' && activeTab === 'orders' ? statusFilter : undefined,
+        limit: 100,
+      }),
+  });
+
+  const quotations: QuotationItem[] = quotationsData?.data?.items || [];
+  const bookings: BookingItem[] = bookingsData?.data?.items || [];
+  const orders: SalesOrderItem[] = ordersData?.data?.items || [];
+
+  // Filter Quotations
+  const filteredQuotations = useMemo(() => {
+    return quotations.filter((q) => {
+      const matchStatus = statusFilter === 'ALL' || q.status === statusFilter;
+      const search = searchQuery.toLowerCase().trim();
+      const matchSearch =
+        !search ||
+        q.quotationNumber.toLowerCase().includes(search) ||
+        q.lead?.customer?.fullName?.toLowerCase().includes(search) ||
+        q.lead?.customer?.phone?.includes(search) ||
+        getVehicleLabel(q.vehicle).toLowerCase().includes(search);
+      return matchStatus && matchSearch;
+    });
+  }, [quotations, statusFilter, searchQuery]);
+
+  // Filter Bookings
+  const filteredBookings = useMemo(() => {
+    return bookings.filter((b) => {
+      const matchStatus = statusFilter === 'ALL' || b.status === statusFilter;
+      const search = searchQuery.toLowerCase().trim();
+      const matchSearch =
+        !search ||
+        b.bookingNumber.toLowerCase().includes(search) ||
+        b.customer?.fullName?.toLowerCase().includes(search) ||
+        b.customer?.phone?.includes(search) ||
+        getVehicleLabel(b.vehicle).toLowerCase().includes(search);
+      return matchStatus && matchSearch;
+    });
+  }, [bookings, statusFilter, searchQuery]);
+
+  // Filter Orders
+  const filteredOrders = useMemo(() => {
+    return orders.filter((o) => {
+      const matchStatus = statusFilter === 'ALL' || o.status === statusFilter;
+      const search = searchQuery.toLowerCase().trim();
+      const matchSearch =
+        !search ||
+        o.orderNumber.toLowerCase().includes(search) ||
+        o.customer?.fullName?.toLowerCase().includes(search) ||
+        getVehicleLabel(o.vehicle).toLowerCase().includes(search);
+      return matchStatus && matchSearch;
+    });
+  }, [orders, statusFilter, searchQuery]);
+
+  // Telemetry Metrics
+  const stats = useMemo(() => {
+    const totalQuotations = quotations.length;
+    const draftQuotations = quotations.filter((q) => q.status === 'DRAFT').length;
+    const confirmedBookings = bookings.filter((b) => b.status === 'CONFIRMED').length;
+    const totalOrders = orders.length;
+    return { totalQuotations, draftQuotations, confirmedBookings, totalOrders };
+  }, [quotations, bookings, orders]);
+
+  const handleRefresh = () => {
+    if (activeTab === 'quotations') refetchQuotations();
+    else if (activeTab === 'bookings') refetchBookings();
+    else refetchOrders();
+  };
+
+  const isRefreshing =
+    isFetchingQuotations || isFetchingBookings || isFetchingOrders;
+
+  // Aksi persetujuan diskon manager
+  const handleOpenApproveModal = (quotation: QuotationItem) => {
+    setSelectedQuotation(quotation);
+    setIsApproveModalOpen(true);
+  };
+
+  // Aksi booking dari baris quotation
+  const handleProceedBookingFromQuotation = (quotation: QuotationItem) => {
+    setSelectedQuotation(quotation);
+    setIsBookingModalOpen(true);
+  };
+
+  // Aksi konversi booking ke sales order
+  const handleConvertBookingToOrder = (booking: BookingItem) => {
+    setSelectedBooking(booking);
+    setIsOrderModalOpen(true);
+  };
+
+  const formatCurrency = (val: number | string) => {
+    return new Intl.NumberFormat(language === 'id' ? 'id-ID' : 'en-US', {
+      style: 'currency',
+      currency: 'IDR',
+      maximumFractionDigits: 0,
+    }).format(Number(val) || 0);
+  };
+
+  const formatDate = (isoString: string) => {
+    try {
+      return new Date(isoString).toLocaleDateString(
+        language === 'id' ? 'id-ID' : 'en-US',
+        { dateStyle: 'medium' }
+      );
+    } catch {
+      return isoString;
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* 1. Header & Actions */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-xl md:text-2xl font-black tracking-tight flex items-center gap-2">
+            <Receipt className="h-6 w-6 text-primary" />
+            {t('sales.title')}
+          </h1>
+          <p className="text-xs text-muted-foreground mt-1 max-w-2xl leading-relaxed">
+            {t('sales.subtitle')}
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2.5">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleRefresh}
+            disabled={isRefreshing}
+            className="rounded-[12px] text-xs h-9"
+          >
+            <RefreshCw
+              className={`h-3.5 w-3.5 mr-1.5 ${isRefreshing ? 'animate-spin' : ''}`}
+            />
+            {t('common.refresh')}
+          </Button>
+
+          <Button
+            size="sm"
+            onClick={() => {
+              setSelectedQuotation(null);
+              setIsQuotationModalOpen(true);
+            }}
+            className="rounded-[14px] text-xs font-semibold h-9 bg-zinc-800 hover:bg-zinc-700 text-zinc-100 shadow"
+          >
+            <Plus className="h-4 w-4 mr-1.5" />
+            {t('sales.btnNewQuotation')}
+          </Button>
+
+          <Button
+            size="sm"
+            onClick={() => {
+              setSelectedQuotation(null);
+              setIsBookingModalOpen(true);
+            }}
+            className="rounded-[14px] text-xs font-semibold h-9 bg-primary hover:bg-primary/90 text-primary-foreground shadow"
+          >
+            <Lock className="h-4 w-4 mr-1.5" />
+            {t('sales.btnNewBooking')}
+          </Button>
+        </div>
+      </div>
+
+      {/* 2. KPI Telemetry Summary Cards */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5">
+        <Card className="rounded-[20px] bg-card border-border/80 p-4 shadow-sm">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-medium text-muted-foreground">
+              {t('sales.tabQuotations')}
+            </span>
+            <FileText className="h-4 w-4 text-muted-foreground" />
+          </div>
+          <div className="text-2xl font-black tracking-tight mt-2 text-foreground">
+            {stats.totalQuotations}
+          </div>
+        </Card>
+
+        <Card className="rounded-[20px] bg-card border-border/80 p-4 shadow-sm">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-medium text-muted-foreground">
+              Approval Manager (TC-FIN-01)
+            </span>
+            <ShieldAlert className="h-4 w-4 text-amber-500" />
+          </div>
+          <div className="text-2xl font-black tracking-tight mt-2 text-amber-500">
+            {stats.draftQuotations}
+          </div>
+        </Card>
+
+        <Card className="rounded-[20px] bg-card border-border/80 p-4 shadow-sm">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-medium text-muted-foreground">
+              Unit Reserved (TC-INV-01)
+            </span>
+            <Lock className="h-4 w-4 text-emerald-500" />
+          </div>
+          <div className="text-2xl font-black tracking-tight mt-2 text-emerald-500">
+            {stats.confirmedBookings}
+          </div>
+        </Card>
+
+        <Card className="rounded-[20px] bg-card border-border/80 p-4 shadow-sm">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-medium text-muted-foreground">
+              SPK Diterbitkan
+            </span>
+            <CheckCircle2 className="h-4 w-4 text-blue-500" />
+          </div>
+          <div className="text-2xl font-black tracking-tight mt-2 text-blue-500">
+            {stats.totalOrders}
+          </div>
+        </Card>
+      </div>
+
+      {/* 3. Triple Navigation Tabs */}
+      <Tabs
+        value={activeTab}
+        onValueChange={(val) => {
+          setActiveTab(val as any);
+          setStatusFilter('ALL');
+        }}
+        className="space-y-4"
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b pb-3">
+          <TabsList className="bg-muted/60 p-1 rounded-[14px]">
+            <TabsTrigger
+              value="quotations"
+              className="rounded-[10px] text-xs font-semibold data-[state=active]:bg-card data-[state=active]:text-foreground shadow-sm"
+            >
+              <FileText className="h-3.5 w-3.5 mr-1.5" />
+              {t('sales.tabQuotations')} ({quotations.length})
+            </TabsTrigger>
+            <TabsTrigger
+              value="bookings"
+              className="rounded-[10px] text-xs font-semibold data-[state=active]:bg-card data-[state=active]:text-foreground shadow-sm"
+            >
+              <Lock className="h-3.5 w-3.5 mr-1.5" />
+              {t('sales.tabBookings')} ({bookings.length})
+            </TabsTrigger>
+            <TabsTrigger
+              value="orders"
+              className="rounded-[10px] text-xs font-semibold data-[state=active]:bg-card data-[state=active]:text-foreground shadow-sm"
+            >
+              <Receipt className="h-3.5 w-3.5 mr-1.5" />
+              {t('sales.tabOrders')} ({orders.length})
+            </TabsTrigger>
+          </TabsList>
+
+          {/* Search bar */}
+          <div className="relative w-full sm:w-72">
+            <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+            <Input
+              type="text"
+              placeholder={t('common.search')}
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="pl-9 h-9 text-xs rounded-[12px]"
+            />
+          </div>
+        </div>
+
+        {/* ======================================================== */}
+        {/* TAB 1: QUOTATIONS TABLE                                  */}
+        {/* ======================================================== */}
+        <TabsContent value="quotations" className="space-y-4 mt-0">
+          <Card className="rounded-[24px] bg-card border-border shadow-sm">
+            <CardContent className="p-4 space-y-4">
+              {/* Filter status */}
+              <div className="flex flex-wrap items-center gap-1.5">
+                {[
+                  { key: 'ALL', label: t('common.all') },
+                  { key: 'DRAFT', label: t('sales.status.DRAFT') },
+                  { key: 'ISSUED', label: t('sales.status.ISSUED') },
+                  { key: 'ACCEPTED', label: t('sales.status.ACCEPTED') },
+                  { key: 'REJECTED', label: t('sales.status.REJECTED') },
+                ].map((pill) => (
+                  <button
+                    key={pill.key}
+                    onClick={() => setStatusFilter(pill.key)}
+                    className={`px-3 py-1.5 rounded-[10px] text-xs font-semibold transition-all ${
+                      statusFilter === pill.key
+                        ? 'bg-zinc-800 text-zinc-100 dark:bg-zinc-800 dark:text-zinc-100 border border-zinc-700/80 shadow-sm'
+                        : 'bg-muted/50 text-muted-foreground hover:bg-muted hover:text-foreground'
+                    }`}
+                  >
+                    {pill.label}
+                  </button>
+                ))}
+              </div>
+
+              {/* Table */}
+              <div className="rounded-[16px] border border-border/80 overflow-hidden">
+                <Table>
+                  <TableHeader className="bg-muted/40">
+                    <TableRow>
+                      <TableHead className="text-[11px] font-bold">
+                        {t('sales.colQuotationNo')}
+                      </TableHead>
+                      <TableHead className="text-[11px] font-bold">
+                        {t('sales.colLead')}
+                      </TableHead>
+                      <TableHead className="text-[11px] font-bold">
+                        {t('sales.colVehicle')}
+                      </TableHead>
+                      <TableHead className="text-[11px] font-bold">
+                        {t('sales.colDiscount')}
+                      </TableHead>
+                      <TableHead className="text-[11px] font-bold">
+                        {t('sales.colNet')}
+                      </TableHead>
+                      <TableHead className="text-[11px] font-bold">
+                        {t('sales.colStatus')}
+                      </TableHead>
+                      <TableHead className="text-[11px] font-bold text-right">
+                        {t('sales.colActions')}
+                      </TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {isLoadingQuotations ? (
+                      <TableRow>
+                        <TableCell colSpan={7} className="text-center py-12 text-xs font-mono">
+                          {t('common.loading')}
+                        </TableCell>
+                      </TableRow>
+                    ) : filteredQuotations.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={7} className="text-center py-12 text-xs text-muted-foreground">
+                          {t('sales.noQuotations')}
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                      filteredQuotations.map((q) => {
+                        const isHighDiscount = Number(q.discountAmount) > 5_000_000;
+                        return (
+                          <TableRow key={q.id} className="hover:bg-muted/30 transition-colors">
+                            <TableCell>
+                              <div className="space-y-0.5">
+                                <span className="font-mono font-bold text-xs text-foreground block">
+                                  {q.quotationNumber}
+                                </span>
+                                <span className="text-[10px] text-muted-foreground">
+                                  {formatDate(q.createdAt)}
+                                </span>
+                              </div>
+                            </TableCell>
+
+                            <TableCell>
+                              <div className="space-y-0.5 text-xs">
+                                <span className="font-semibold text-foreground block">
+                                  {q.lead?.customer?.fullName || 'Customer'}
+                                </span>
+                                <span className="text-[10px] text-muted-foreground font-mono">
+                                  {q.lead?.customer?.phone || '-'}
+                                </span>
+                              </div>
+                            </TableCell>
+
+                            <TableCell>
+                              <div className="space-y-0.5 text-xs">
+                                <span className="font-medium text-foreground block">
+                                  {getVehicleLabel(q.vehicle)}
+                                </span>
+                                <span className="text-[10px] text-muted-foreground font-mono">
+                                  Base: {formatCurrency(q.vehiclePrice)}
+                                </span>
+                              </div>
+                            </TableCell>
+
+                            {/* Discount Amount with Threshold Warning */}
+                            <TableCell>
+                              <div className="space-y-1">
+                                <span className="font-mono font-bold text-xs text-foreground block">
+                                  {formatCurrency(q.discountAmount)}
+                                </span>
+                                {isHighDiscount ? (
+                                  <Badge
+                                    variant="outline"
+                                    className="text-[9px] bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30 flex items-center gap-1 w-fit"
+                                  >
+                                    <ShieldAlert className="h-2.5 w-2.5" />
+                                    TC-FIN-01 Approval
+                                  </Badge>
+                                ) : (
+                                  <Badge
+                                    variant="outline"
+                                    className="text-[9px] bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 flex items-center gap-1 w-fit"
+                                  >
+                                    <CheckCircle2 className="h-2.5 w-2.5" />
+                                    Auto-Approved
+                                  </Badge>
+                                )}
+                              </div>
+                            </TableCell>
+
+                            {/* Net Quotation */}
+                            <TableCell>
+                              <span className="font-mono font-black text-xs text-foreground block">
+                                {formatCurrency(q.netQuotation)}
+                              </span>
+                            </TableCell>
+
+                            {/* Status */}
+                            <TableCell>
+                              {q.status === 'DRAFT' ? (
+                                <Badge className="bg-amber-950/40 text-amber-400 border border-amber-800/60 rounded-[8px] text-[10px] font-mono">
+                                  <Clock className="h-3 w-3 mr-1" />
+                                  {t('sales.status.DRAFT')}
+                                </Badge>
+                              ) : q.status === 'ISSUED' ? (
+                                <Badge className="bg-emerald-950/40 text-emerald-400 border border-emerald-800/60 rounded-[8px] text-[10px] font-mono">
+                                  <CheckCircle2 className="h-3 w-3 mr-1" />
+                                  {t('sales.status.ISSUED')}
+                                </Badge>
+                              ) : (
+                                <Badge variant="outline" className="rounded-[8px] text-[10px] font-mono">
+                                  {q.status}
+                                </Badge>
+                              )}
+                            </TableCell>
+
+                            {/* Actions */}
+                            <TableCell className="text-right">
+                              <div className="flex items-center justify-end gap-1.5">
+                                {/* Tombol Persetujuan Diskon Manajer */}
+                                {q.status === 'DRAFT' && isManagerOrAdmin && (
+                                  <Button
+                                    size="sm"
+                                    onClick={() => handleOpenApproveModal(q)}
+                                    className="h-8 rounded-[10px] text-[11px] font-semibold bg-amber-600 hover:bg-amber-700 text-white shadow"
+                                  >
+                                    <Check className="h-3 w-3 mr-1" />
+                                    {t('sales.btnApprove')}
+                                  </Button>
+                                )}
+
+                                {/* Lanjut Booking jika sudah ISSUED */}
+                                {q.status === 'ISSUED' && (
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => handleProceedBookingFromQuotation(q)}
+                                    className="h-8 rounded-[10px] text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/10"
+                                  >
+                                    <Lock className="h-3 w-3 mr-1" />
+                                    {t('sales.btnProceedBooking')}
+                                  </Button>
+                                )}
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })
+                    )}
+                  </TableBody>
+                </Table>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* ======================================================== */}
+        {/* TAB 2: BOOKINGS TABLE                                    */}
+        {/* ======================================================== */}
+        <TabsContent value="bookings" className="space-y-4 mt-0">
+          <Card className="rounded-[24px] bg-card border-border shadow-sm">
+            <CardContent className="p-4 space-y-4">
+              {/* Filter status */}
+              <div className="flex flex-wrap items-center gap-1.5">
+                {[
+                  { key: 'ALL', label: t('common.all') },
+                  { key: 'CONFIRMED', label: t('sales.status.CONFIRMED') },
+                  { key: 'CONVERTED_TO_ORDER', label: t('sales.status.CONVERTED_TO_ORDER') },
+                  { key: 'PENDING', label: t('sales.status.PENDING') },
+                  { key: 'CANCELLED', label: t('sales.status.CANCELLED') },
+                ].map((pill) => (
+                  <button
+                    key={pill.key}
+                    onClick={() => setStatusFilter(pill.key)}
+                    className={`px-3 py-1.5 rounded-[10px] text-xs font-semibold transition-all ${
+                      statusFilter === pill.key
+                        ? 'bg-zinc-800 text-zinc-100 dark:bg-zinc-800 dark:text-zinc-100 border border-zinc-700/80 shadow-sm'
+                        : 'bg-muted/50 text-muted-foreground hover:bg-muted hover:text-foreground'
+                    }`}
+                  >
+                    {pill.label}
+                  </button>
+                ))}
+              </div>
+
+              {/* Table */}
+              <div className="rounded-[16px] border border-border/80 overflow-hidden">
+                <Table>
+                  <TableHeader className="bg-muted/40">
+                    <TableRow>
+                      <TableHead className="text-[11px] font-bold">
+                        {t('sales.colBookingNo')}
+                      </TableHead>
+                      <TableHead className="text-[11px] font-bold">
+                        {t('sales.colCustomer')}
+                      </TableHead>
+                      <TableHead className="text-[11px] font-bold">
+                        {t('sales.colVehicle')} (TC-INV-01)
+                      </TableHead>
+                      <TableHead className="text-[11px] font-bold">
+                        {t('sales.colBookingFee')}
+                      </TableHead>
+                      <TableHead className="text-[11px] font-bold">
+                        {t('sales.colExpiry')}
+                      </TableHead>
+                      <TableHead className="text-[11px] font-bold">
+                        {t('sales.colStatus')}
+                      </TableHead>
+                      <TableHead className="text-[11px] font-bold text-right">
+                        {t('sales.colActions')}
+                      </TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {isLoadingBookings ? (
+                      <TableRow>
+                        <TableCell colSpan={7} className="text-center py-12 text-xs font-mono">
+                          {t('common.loading')}
+                        </TableCell>
+                      </TableRow>
+                    ) : filteredBookings.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={7} className="text-center py-12 text-xs text-muted-foreground">
+                          {t('sales.noBookings')}
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                      filteredBookings.map((b) => (
+                        <TableRow key={b.id} className="hover:bg-muted/30 transition-colors">
+                          <TableCell>
+                            <span className="font-mono font-bold text-xs text-foreground block">
+                              {b.bookingNumber}
+                            </span>
+                            <span className="text-[10px] text-muted-foreground">
+                              {formatDate(b.bookingDate)}
+                            </span>
+                          </TableCell>
+
+                          <TableCell>
+                            <div className="space-y-0.5 text-xs">
+                              <span className="font-semibold text-foreground block">
+                                {b.customer?.fullName}
+                              </span>
+                              <span className="text-[10px] text-muted-foreground font-mono">
+                                {b.customer?.phone}
+                              </span>
+                            </div>
+                          </TableCell>
+
+                          {/* Vehicle Unit with RESERVED Badge */}
+                          <TableCell>
+                            <div className="space-y-1 text-xs">
+                              <span className="font-medium text-foreground block">
+                                {getVehicleLabel(b.vehicle)}
+                              </span>
+                              <div className="flex items-center gap-1.5">
+                                <Badge
+                                  variant="outline"
+                                  className="text-[9px] bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30 font-mono"
+                                >
+                                  <Lock className="h-2.5 w-2.5 mr-1" />
+                                  UNIT STATUS: {b.vehicle?.status || 'RESERVED'}
+                                </Badge>
+                              </div>
+                            </div>
+                          </TableCell>
+
+                          {/* Booking Fee */}
+                          <TableCell>
+                            <span className="font-mono font-bold text-xs text-emerald-500 block">
+                              {formatCurrency(b.bookingFee)}
+                            </span>
+                          </TableCell>
+
+                          {/* Expiry */}
+                          <TableCell>
+                            <span className="font-mono text-xs text-muted-foreground block">
+                              {formatDate(b.expiresAt)}
+                            </span>
+                          </TableCell>
+
+                          {/* Status */}
+                          <TableCell>
+                            {b.status === 'CONFIRMED' ? (
+                              <Badge className="bg-emerald-950/40 text-emerald-400 border border-emerald-800/60 rounded-[8px] text-[10px] font-mono">
+                                <Lock className="h-3 w-3 mr-1" />
+                                {t('sales.status.CONFIRMED')}
+                              </Badge>
+                            ) : b.status === 'CONVERTED_TO_ORDER' ? (
+                              <Badge className="bg-blue-950/40 text-blue-400 border border-blue-800/60 rounded-[8px] text-[10px] font-mono">
+                                <CheckCircle2 className="h-3 w-3 mr-1" />
+                                {t('sales.status.CONVERTED_TO_ORDER')}
+                              </Badge>
+                            ) : (
+                              <Badge variant="outline" className="rounded-[8px] text-[10px] font-mono">
+                                {b.status}
+                              </Badge>
+                            )}
+                          </TableCell>
+
+                          {/* Actions */}
+                          <TableCell className="text-right">
+                            {b.status === 'CONFIRMED' && (
+                              <Button
+                                size="sm"
+                                onClick={() => handleConvertBookingToOrder(b)}
+                                className="h-8 rounded-[10px] text-[11px] font-semibold bg-zinc-800 hover:bg-zinc-700 text-zinc-100 shadow"
+                              >
+                                <ArrowRight className="h-3 w-3 mr-1" />
+                                {t('sales.btnConvertOrder')}
+                              </Button>
+                            )}
+                          </TableCell>
+                        </TableRow>
+                      ))
+                    )}
+                  </TableBody>
+                </Table>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* ======================================================== */}
+        {/* TAB 3: SALES ORDERS (SPK) TABLE                          */}
+        {/* ======================================================== */}
+        <TabsContent value="orders" className="space-y-4 mt-0">
+          <Card className="rounded-[24px] bg-card border-border shadow-sm">
+            <CardContent className="p-4 space-y-4">
+              <div className="rounded-[16px] border border-border/80 overflow-hidden">
+                <Table>
+                  <TableHeader className="bg-muted/40">
+                    <TableRow>
+                      <TableHead className="text-[11px] font-bold">
+                        {t('sales.colOrderNo')}
+                      </TableHead>
+                      <TableHead className="text-[11px] font-bold">
+                        {t('sales.colCustomer')}
+                      </TableHead>
+                      <TableHead className="text-[11px] font-bold">
+                        {t('sales.colVehicle')}
+                      </TableHead>
+                      <TableHead className="text-[11px] font-bold">
+                        {t('sales.colTotal')}
+                      </TableHead>
+                      <TableHead className="text-[11px] font-bold">
+                        {t('sales.colPaid')}
+                      </TableHead>
+                      <TableHead className="text-[11px] font-bold">
+                        {t('sales.colBalance')}
+                      </TableHead>
+                      <TableHead className="text-[11px] font-bold">
+                        {t('sales.colStatus')}
+                      </TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {isLoadingOrders ? (
+                      <TableRow>
+                        <TableCell colSpan={7} className="text-center py-12 text-xs font-mono">
+                          {t('common.loading')}
+                        </TableCell>
+                      </TableRow>
+                    ) : filteredOrders.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={7} className="text-center py-12 text-xs text-muted-foreground">
+                          {t('sales.noOrders')}
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                      filteredOrders.map((o) => (
+                        <TableRow key={o.id} className="hover:bg-muted/30 transition-colors">
+                          <TableCell>
+                            <span className="font-mono font-bold text-xs text-foreground block">
+                              {o.orderNumber}
+                            </span>
+                            <span className="text-[10px] text-muted-foreground">
+                              {formatDate(o.createdAt)}
+                            </span>
+                          </TableCell>
+
+                          <TableCell>
+                            <div className="space-y-0.5 text-xs">
+                              <span className="font-semibold text-foreground block">
+                                {o.customer?.fullName}
+                              </span>
+                              <span className="text-[10px] text-muted-foreground font-mono">
+                                {o.customer?.phone}
+                              </span>
+                            </div>
+                          </TableCell>
+
+                          <TableCell>
+                            <span className="text-xs font-medium text-foreground block">
+                              {getVehicleLabel(o.vehicle)}
+                            </span>
+                          </TableCell>
+
+                          <TableCell>
+                            <span className="font-mono font-bold text-xs text-foreground block">
+                              {formatCurrency(o.totalOrderPrice)}
+                            </span>
+                          </TableCell>
+
+                          <TableCell>
+                            <span className="font-mono text-xs text-emerald-500 font-medium block">
+                              {formatCurrency(o.totalPaidAmount)}
+                            </span>
+                          </TableCell>
+
+                          <TableCell>
+                            <span className="font-mono text-xs text-primary font-bold block">
+                              {formatCurrency(o.outstandingBalance || 0)}
+                            </span>
+                          </TableCell>
+
+                          <TableCell>
+                            <Badge className="bg-blue-950/40 text-blue-400 border border-blue-800/60 rounded-[8px] text-[10px] font-mono">
+                              <CheckCircle2 className="h-3 w-3 mr-1" />
+                              {o.status}
+                            </Badge>
+                          </TableCell>
+                        </TableRow>
+                      ))
+                    )}
+                  </TableBody>
+                </Table>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
+
+      {/* 4. Modals and Dialogs */}
+      <CreateQuotationModal
+        open={isQuotationModalOpen}
+        onOpenChange={setIsQuotationModalOpen}
+        preselectedLeadId={selectedQuotation?.leadId}
+      />
+
+      <ApproveQuotationModal
+        open={isApproveModalOpen}
+        onOpenChange={setIsApproveModalOpen}
+        quotation={selectedQuotation}
+      />
+
+      <CreateBookingModal
+        open={isBookingModalOpen}
+        onOpenChange={setIsBookingModalOpen}
+        preselectedQuotation={selectedQuotation}
+      />
+
+      <CreateSalesOrderModal
+        open={isOrderModalOpen}
+        onOpenChange={setIsOrderModalOpen}
+        booking={selectedBooking}
+      />
+    </div>
+  );
+};
