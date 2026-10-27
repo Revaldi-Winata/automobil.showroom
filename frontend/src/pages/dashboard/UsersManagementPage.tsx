@@ -128,7 +128,7 @@ export const UsersManagementPage: React.FC = () => {
           className="rounded-[12px] h-9 text-xs font-semibold gap-1.5 self-start sm:self-auto"
         >
           <Plus className="h-4 w-4" />
-          {t('users.addUser')}
+          Add Staff Account
         </Button>
       </div>
 
@@ -167,12 +167,12 @@ export const UsersManagementPage: React.FC = () => {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Nama Lengkap & Email</TableHead>
-              <TableHead>Kontak Telepon</TableHead>
-              <TableHead>Peran Sistem (RBAC)</TableHead>
-              <TableHead>Status Akun</TableHead>
-              <TableHead>Terdaftar Sejak</TableHead>
-              <TableHead className="text-right">Aksi</TableHead>
+              <TableHead>Full Name & Email</TableHead>
+              <TableHead>Phone Number</TableHead>
+              <TableHead>System Role (RBAC)</TableHead>
+              <TableHead>Account Status</TableHead>
+              <TableHead>Registered Date</TableHead>
+              <TableHead className="text-right">Actions</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>

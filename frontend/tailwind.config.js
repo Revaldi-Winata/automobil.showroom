@@ -55,9 +55,13 @@ export default {
         },
       },
       borderRadius: {
+        '3xl': 'calc(var(--radius) + 14px)',
+        '2xl': 'calc(var(--radius) + 10px)',
+        'xl': 'calc(var(--radius) + 6px)',
         lg: 'var(--radius)',
         md: 'calc(var(--radius) - 2px)',
         sm: 'calc(var(--radius) - 4px)',
+        xs: 'calc(var(--radius) - 6px)',
       },
     },
   },

@@ -198,7 +198,7 @@ export const InventoryManagementPage: React.FC = () => {
             className="rounded-[12px] h-9 text-xs font-semibold gap-1.5 self-start sm:self-auto"
           >
             <Plus className="h-4 w-4" />
-            {t('inventory.addVehicle')}
+            Add Vehicle Unit
           </Button>
         )}
       </div>
@@ -238,14 +238,14 @@ export const InventoryManagementPage: React.FC = () => {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead className="w-16">Foto</TableHead>
-              <TableHead>Spesifikasi Model & Varian</TableHead>
-              <TableHead>Nomor Rangka (VIN) & Mesin</TableHead>
-              <TableHead>Tahun & KM</TableHead>
-              <TableHead>Harga OTR</TableHead>
-              <TableHead>Status Unit</TableHead>
+              <TableHead className="w-16">Photo</TableHead>
+              <TableHead>Vehicle Model & Variant</TableHead>
+              <TableHead>VIN & Engine Number</TableHead>
+              <TableHead>Year & Mileage</TableHead>
+              <TableHead>OTR Price (IDR)</TableHead>
+              <TableHead>Status</TableHead>
               {(role === 'ADMIN' || role === 'INVENTORY_STAFF') && (
-                <TableHead className="text-right">Aksi</TableHead>
+                <TableHead className="text-right">Actions</TableHead>
               )}
             </TableRow>
           </TableHeader>

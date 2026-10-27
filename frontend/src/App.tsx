@@ -27,6 +27,7 @@ import { UsersManagementPage } from './pages/dashboard/UsersManagementPage';
 import { CrmPipelinePage } from './pages/dashboard/CrmPipelinePage';
 import { TestDrivesPage } from './pages/dashboard/TestDrivesPage';
 import { SalesManagementPage } from './pages/dashboard/SalesManagementPage';
+import { SettingsPage } from './pages/dashboard/SettingsPage';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -93,6 +94,7 @@ export const App: React.FC = () => {
                     <Route path="/dashboard/sales" element={<SalesManagementPage />} />
                     <Route path="/dashboard/inventory" element={<InventoryManagementPage />} />
                     <Route path="/dashboard/users" element={<UsersManagementPage />} />
+                    <Route path="/dashboard/settings" element={<SettingsPage />} />
                   </Route>
 
                   {/* Fallback Redirect */}
