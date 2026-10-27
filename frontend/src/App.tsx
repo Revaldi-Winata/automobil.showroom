@@ -27,6 +27,10 @@ import { UsersManagementPage } from './pages/dashboard/UsersManagementPage';
 import { CrmPipelinePage } from './pages/dashboard/CrmPipelinePage';
 import { TestDrivesPage } from './pages/dashboard/TestDrivesPage';
 import { SalesManagementPage } from './pages/dashboard/SalesManagementPage';
+import { FinanceManagementPage } from './pages/dashboard/FinanceManagementPage';
+import { WorkshopManagementPage } from './pages/dashboard/WorkshopManagementPage';
+import { AfterSalesManagementPage } from './pages/dashboard/AfterSalesManagementPage';
+import { ReportsManagementPage } from './pages/dashboard/ReportsManagementPage';
 import { SettingsPage } from './pages/dashboard/SettingsPage';
 
 const queryClient = new QueryClient({
@@ -93,6 +97,10 @@ export const App: React.FC = () => {
                     <Route path="/dashboard/test-drives" element={<TestDrivesPage />} />
                     <Route path="/dashboard/sales" element={<SalesManagementPage />} />
                     <Route path="/dashboard/inventory" element={<InventoryManagementPage />} />
+                    <Route path="/dashboard/finance" element={<FinanceManagementPage />} />
+                    <Route path="/dashboard/workshop" element={<WorkshopManagementPage />} />
+                    <Route path="/dashboard/after-sales" element={<AfterSalesManagementPage />} />
+                    <Route path="/dashboard/reports" element={<ReportsManagementPage />} />
                     <Route path="/dashboard/users" element={<UsersManagementPage />} />
                     <Route path="/dashboard/settings" element={<SettingsPage />} />
                   </Route>

@@ -25,6 +25,7 @@ import {
   DropdownMenuLabel,
 } from '../components/ui/dropdown-menu';
 import { Avatar, AvatarFallback } from '../components/ui/avatar';
+import { AiAssistantDrawer } from '../components/public/AiAssistantDrawer';
 
 export const PublicLayout: React.FC = () => {
   const { t, language, toggleLanguage } = useLanguage();
@@ -188,6 +189,9 @@ export const PublicLayout: React.FC = () => {
           </div>
         </div>
       </footer>
+
+      {/* Floating AI Vehicle Assistant Drawer (Modul 12) */}
+      <AiAssistantDrawer />
     </div>
   );
 };

@@ -16,9 +16,13 @@ import {
   FileText,
   Zap,
   MessageSquare,
+  RefreshCw,
 } from 'lucide-react';
 import { InquiryDialog } from '../../components/public/InquiryDialog';
 import { TestDriveDialog } from '../../components/public/TestDriveDialog';
+import { FinancingCalculatorWidget } from '../../components/public/FinancingCalculatorWidget';
+import { TradeInRequestDialog } from '../../components/public/TradeInRequestDialog';
+import { VehicleComparisonDialog } from '../../components/public/VehicleComparisonDialog';
 
 export const VehicleDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -30,6 +34,7 @@ export const VehicleDetailPage: React.FC = () => {
   const [activePhoto, setActivePhoto] = useState<string | null>(null);
   const [isInquiryOpen, setIsInquiryOpen] = useState(false);
   const [isTestDriveOpen, setIsTestDriveOpen] = useState(false);
+  const [isTradeInOpen, setIsTradeInOpen] = useState(false);
 
   const { data: vehicleData, isLoading, error } = useQuery({
     queryKey: ['vehicle-detail', id],
@@ -72,6 +77,8 @@ export const VehicleDetailPage: React.FC = () => {
 
   const primaryPhotoUrl =
     activePhoto || car.photos?.find((p: any) => p.isPrimary)?.photoUrl || car.photos?.[0]?.photoUrl || null;
+
+  const vehicleDisplayName = `${car.variant?.model?.brand?.name || ''} ${car.variant?.model?.name || ''} ${car.variant?.name || ''}`.trim();
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
@@ -196,6 +203,20 @@ export const VehicleDetailPage: React.FC = () => {
                   <span className="truncate">{t('catalog.askInquiry')}</span>
                 </Button>
               </div>
+
+              {/* Trade-In & Compare Direct Buttons */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <Button
+                  variant="outline"
+                  size="lg"
+                  onClick={() => setIsTradeInOpen(true)}
+                  className="w-full min-h-[44px] rounded-[14px] text-xs font-semibold border-dashed border-primary/40 hover:border-primary text-primary hover:bg-primary/5 transition-colors gap-2"
+                >
+                  <RefreshCw className="h-4 w-4 shrink-0" />
+                  <span>{t('tradeIn.dialogTitle')}</span>
+                </Button>
+                <VehicleComparisonDialog currentVehicleId={Number(car.id)} />
+              </div>
             </div>
 
             {/* Dealer Warranty Badges */}
@@ -211,6 +232,69 @@ export const VehicleDetailPage: React.FC = () => {
               </div>
             </div>
           </div>
+        </div>
+      </div>
+
+      {/* Sprint 5: Financing Simulation & Trade-In Bento Section */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        {/* Left (7 cols): Financing Calculator Widget */}
+        <div className="lg:col-span-7">
+          <FinancingCalculatorWidget
+            vehiclePrice={Number(car.price || 0)}
+            onApplyFinancing={() => {
+              if (!isAuthenticated) {
+                navigate('/login');
+              } else {
+                toast.info(
+                  'Aplikasi pembiayaan kredit dapat diajukan setelah unit dipesan melalui Surat Pesanan Kendaraan (SPK).',
+                  'Simulasi Pembiayaan Aktif',
+                );
+              }
+            }}
+          />
+        </div>
+
+        {/* Right (5 cols): Trade-In Incentive Card */}
+        <div className="lg:col-span-5 p-6 sm:p-8 rounded-[24px] border border-border bg-card shadow-sm space-y-5">
+          <div className="flex items-center gap-3">
+            <div className="h-10 w-10 rounded-[12px] bg-primary/10 flex items-center justify-center text-primary">
+              <RefreshCw className="h-5 w-5" />
+            </div>
+            <div>
+              <h3 className="text-base font-bold text-foreground">Program Tukar Tambah Resmi</h3>
+              <p className="text-xs text-muted-foreground">Taksiran terbaik dengan inspeksi transparan</p>
+            </div>
+          </div>
+
+          <div className="space-y-3 text-xs text-muted-foreground leading-relaxed">
+            <p>
+              Miliki unit <strong className="text-foreground">{vehicleDisplayName}</strong> dengan
+              menukarkan mobil lama Anda dari merek apa pun.
+            </p>
+            <ul className="space-y-2 pt-1 font-mono text-[11px]">
+              <li className="flex items-center gap-2">
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
+                <span>Inspeksi gratis 100-titik di showroom atau ke rumah</span>
+              </li>
+              <li className="flex items-center gap-2">
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
+                <span>Nilai appraisal langsung mengurangi sisa tagihan SPK (TC-FIN-03)</span>
+              </li>
+              <li className="flex items-center gap-2">
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
+                <span>Bebas repot pengurusan dokumen BPKB/STNK</span>
+              </li>
+            </ul>
+          </div>
+
+          <Button
+            onClick={() => setIsTradeInOpen(true)}
+            variant="outline"
+            className="w-full rounded-[14px] h-11 text-xs font-bold gap-2"
+          >
+            <RefreshCw className="h-4 w-4" />
+            <span>{t('tradeIn.submitBtn')}</span>
+          </Button>
         </div>
       </div>
 
@@ -315,6 +399,12 @@ export const VehicleDetailPage: React.FC = () => {
         open={isTestDriveOpen}
         onOpenChange={setIsTestDriveOpen}
         vehicle={car}
+      />
+
+      <TradeInRequestDialog
+        isOpen={isTradeInOpen}
+        onClose={() => setIsTradeInOpen(false)}
+        targetVehicleName={vehicleDisplayName}
       />
     </div>
   );

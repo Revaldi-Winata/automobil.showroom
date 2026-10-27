@@ -1,4 +1,5 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useLanguage } from '../../context/LanguageContext';
 import { useAuth } from '../../context/AuthContext';
 import { useQuery } from '@tanstack/react-query';
@@ -50,7 +51,26 @@ export const SalesManagementPage: React.FC = () => {
   const { t, language } = useLanguage();
   const { role } = useAuth();
 
-  const [activeTab, setActiveTab] = useState<'quotations' | 'bookings' | 'orders'>('quotations');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tabParam = searchParams.get('tab') as 'quotations' | 'bookings' | 'orders' | null;
+  const [activeTab, setActiveTab] = useState<'quotations' | 'bookings' | 'orders'>(
+    tabParam && ['quotations', 'bookings', 'orders'].includes(tabParam) ? tabParam : 'quotations'
+  );
+
+  useEffect(() => {
+    if (tabParam && ['quotations', 'bookings', 'orders'].includes(tabParam)) {
+      setActiveTab(tabParam);
+    }
+  }, [tabParam]);
+
+  const handleTabChange = (val: string) => {
+    setActiveTab(val as any);
+    setSearchParams((prev: URLSearchParams) => {
+      const next = new URLSearchParams(prev);
+      next.set('tab', val);
+      return next;
+    });
+  };
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
 
@@ -331,7 +351,7 @@ export const SalesManagementPage: React.FC = () => {
       <Tabs
         value={activeTab}
         onValueChange={(val) => {
-          setActiveTab(val as any);
+          handleTabChange(val);
           setStatusFilter('ALL');
         }}
         className="space-y-4"
