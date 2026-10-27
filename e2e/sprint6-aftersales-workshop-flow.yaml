@@ -1,0 +1,36 @@
+url: "http://localhost:5173"
+name: "Sprint 6 E2E Flow - After-Sales & Workshop Management"
+tags:
+  - sprint6
+  - after-sales
+  - bastk
+  - warranty
+  - workshop
+  - work-orders
+  - spare-parts
+---
+- launchApp
+- assertVisible: "AutoMobil"
+- takeScreenshot: "01-home-page"
+- openLink: "http://localhost:5173/login"
+- assertVisible: "Selamat Datang Kembali"
+- tapOn: "ADMIN"
+- assertVisible: "Dealership OS Workspace"
+- takeScreenshot: "02-dashboard-overview"
+- openLink: "http://localhost:5173/dashboard/after-sales"
+- assertVisible: "Manajemen Purna Jual & Serah Terima (BASTK)"
+- assertVisible: "BASTK Selesai"
+- assertVisible: "BASTK Terjadwal"
+- assertVisible: "Garansi Berjalan"
+- takeScreenshot: "03-after-sales-handovers-tab"
+- tapOn: "Sertifikat Garansi Resmi"
+- takeScreenshot: "04-after-sales-warranties-tab"
+- tapOn: "Pengingat Servis Berkala"
+- takeScreenshot: "05-after-sales-reminders-tab"
+- openLink: "http://localhost:5173/dashboard/workshop"
+- assertVisible: "Bengkel Servis & Inventaris Suku Cadang"
+- assertVisible: "Work Order Aktif"
+- assertVisible: "Total Suku Cadang"
+- takeScreenshot: "06-workshop-work-orders-tab"
+- tapOn: "Inventaris Suku Cadang"
+- takeScreenshot: "07-workshop-spare-parts-tab"

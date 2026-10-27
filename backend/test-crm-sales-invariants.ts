@@ -73,6 +73,15 @@ async function runAllTests() {
     const vehicleA = availableVehicles[0];
     const vehicleB = availableVehicles[1];
 
+    // Bersihkan sesi test drive, booking, dan sales order sebelumnya pada armada uji agar deterministik
+    await prisma.testDrive.deleteMany({ where: { vehicleId: { in: [vehicleA.id, vehicleB.id] } } });
+    await prisma.salesOrder.deleteMany({ where: { vehicleId: { in: [vehicleA.id, vehicleB.id] } } });
+    await prisma.booking.deleteMany({ where: { vehicleId: { in: [vehicleA.id, vehicleB.id] } } });
+    await prisma.vehicle.updateMany({
+      where: { id: { in: [vehicleA.id, vehicleB.id] } },
+      data: { status: VehicleStatus.AVAILABLE },
+    });
+
     // ==========================================
     // 1. TEST SUITE: CRM MODULE
     // ==========================================

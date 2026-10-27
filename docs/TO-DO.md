@@ -56,10 +56,10 @@ AutoMobil adalah **Integrated Dealer Management System (IMS)** berbasis web yang
   - [x] Desain C4 diagrams, sequence flow, dan state machines (`SYSTEM_DESIGN.md` & `ARCHITECTURE.md`).
   - [x] Kontrak Desain UI/UX Monokromatik 100% Hitam Putih (`DESIGN.md`).
   - [x] Layout kerangka Backoffice monokrom terintegrasi (`frontend/src/components/layout/BackofficeLayout.tsx`).
-- [ ] **Fase 3: Core Platform Development (Minggu 5–6)** `[IN PROGRESS]`
-- [ ] **Fase 4: CRM and Sales Development (Minggu 7–9)** `[PENDING]`
-- [ ] **Fase 5: Transaction and Financial Development (Minggu 10–11)** `[PENDING]`
-- [ ] **Fase 6: After-Sales & Workshop Development (Minggu 12–13)** `[PENDING]`
+- [x] **Fase 3: Core Platform Development (Minggu 5–6)**
+- [x] **Fase 4: CRM and Sales Development (Minggu 7–9)**
+- [x] **Fase 5: Transaction and Financial Development (Minggu 10–11)**
+- [x] **Fase 6: After-Sales & Workshop Development (Minggu 12–13)** `[COMPLETED - SPRINT 6]`
 - [ ] **Fase 7: Reporting & AI Development (Minggu 14)** `[PENDING]`
 - [ ] **Fase 8: Integration and Quality Assurance (Minggu 15)** `[PENDING]`
 - [ ] **Fase 9: Finalization, Deployment & Documentation (Minggu 16)** `[PENDING]`
@@ -152,25 +152,25 @@ AutoMobil adalah **Integrated Dealer Management System (IMS)** berbasis web yang
 - [x] Model Prisma: `VehicleHandover`, `Warranty`, `ServiceReminder`.
 - [x] Protokol Serah Terima 10-Titik (kebersihan, toolkit, STNK/BASTK, kunci ganda, buku manual, P3K, bensin 1/4, edukasi fitur, tanda tangan).
 - [x] Otomasi Garansi 3 Tahun / 100.000 KM dan pengingat servis pertama (30 hari / 1.000 KM) saat handover tuntas.
-- [ ] Endpoint Handover: `POST /api/after-sales/handovers`, `PATCH /api/after-sales/handovers/:id/complete`.
-- [ ] Endpoint Garansi & Servis: `GET /api/after-sales/warranties/:id`, `GET /api/after-sales/reminders`, `POST /api/after-sales/reminders/:id/send`, `POST /api/after-sales/service-bookings`.
+- [x] Endpoint Handover: `POST /api/after-sales/handovers`, `PATCH /api/after-sales/handovers/:id/complete`.
+- [x] Endpoint Garansi & Servis: `GET /api/after-sales/warranties/:id`, `GET /api/after-sales/reminders`, `POST /api/after-sales/reminders/:id/send`, `POST /api/after-sales/service-bookings`.
 - [ ] Halaman informasi garansi dan jadwal servis di akun profil pemilik kendaraan (Faiz).
-- [ ] Formulir digital checklist handover 10-titik dan manajemen pengingat servis di Backoffice (Revaldi).
+- [x] Formulir digital checklist handover 10-titik dan manajemen pengingat servis di Backoffice (Revaldi / Farhan).
 
 ### Modul 9 & 10: Workshop & Spare Parts Management
 *Proposal Bab 2.3.9 & 3.9 | PIC: Revaldi (Backend/Backoffice)*
 - [x] Model Prisma: `WorkOrder`, `WorkOrderPart`, `SparePartCategory`, `SparePart`, `SparePartStockHistory`.
 - [x] Alokasi stok dua tahap: Pemotongan stok otomatis saat WO beralih ke `IN_PROGRESS` (`ALLOCATION_WORK_ORDER`), dan pengembalian otomatis saat dibatalkan (`RESTOCK_REVERSAL`).
 - [x] Safety Stock Monitoring: Peringatan otomatis jika `stockQuantity <= minStockThreshold`.
-- [ ] Endpoint Work Order: `POST /api/workshop/work-orders`, `POST /api/workshop/work-orders/:id/parts`, `PATCH /api/workshop/work-orders/:id/start`, `PATCH /api/workshop/work-orders/:id/complete`, `PATCH /api/workshop/work-orders/:id/cancel`.
-- [ ] Endpoint Suku Cadang: `GET /api/spare-parts`, `POST /api/spare-parts/:id/adjust-stock`, `GET /api/spare-parts/alerts/low-stock`.
-- [ ] Dasbor antrian servis, penugasan teknisi/mekanik, dan kalkulasi biaya jasa servis di Backoffice Workshop (Revaldi).
-- [ ] Manajemen katalog suku cadang, audit mutasi stok, dan monitor peringatan stok kritis di Backoffice (Revaldi).
+- [x] Endpoint Work Order: `POST /api/workshop/work-orders`, `POST /api/workshop/work-orders/:id/parts`, `PATCH /api/workshop/work-orders/:id/start`, `PATCH /api/workshop/work-orders/:id/complete`, `PATCH /api/workshop/work-orders/:id/cancel`.
+- [x] Endpoint Suku Cadang: `GET /api/spare-parts`, `POST /api/spare-parts/:id/adjust-stock`, `GET /api/spare-parts/alerts/low-stock`.
+- [x] Dasbor antrian servis, penugasan teknisi/mekanik, dan kalkulasi biaya jasa servis di Backoffice Workshop (Revaldi / Farhan).
+- [x] Manajemen katalog suku cadang, audit mutasi stok, dan monitor peringatan stok kritis di Backoffice (Revaldi / Farhan).
 
 ### Modul 11: Executive Dashboard & 15 Laporan Operasional
 *Proposal Bab 2.3.10 & 3.10a-b | PIC: Revaldi (Backend & UI Backoffice)*
 - [x] Endpoint ringkasan KPI eksekutif dealer (`GET /api/reports/dashboard` & `GET /api/reporting/kpi`).
-- [ ] Implementasi 15 Rute Laporan Operasional terfilter (`GET /api/reports/:reportType`):
+- [x] Implementasi 15 Rute Laporan Operasional terfilter (`GET /api/reports/:reportType`):
   1. `GET /api/reports/sales` (Laporan Transaksi Penjualan)
   2. `GET /api/reports/sales-performance` (Laporan Kinerja Tenaga Penjual)
   3. `GET /api/reports/sales-pipeline` (Laporan Funnel Pipeline CRM)
@@ -186,18 +186,18 @@ AutoMobil adalah **Integrated Dealer Management System (IMS)** berbasis web yang
   13. `GET /api/reports/after-sales` (Laporan BASTK Serah Terima & Garansi Aktif)
   14. `GET /api/reports/workshop` (Laporan Produktivitas Servis & Jam Jasa Mekanik)
   15. `GET /api/reports/spare-parts` (Laporan Penggunaan & Perputaran Suku Cadang)
-- [ ] Filter global pada setiap laporan: rentang tanggal (`startDate`, `endDate`), status, ID model mobil, ID customer, ID sales rep.
-- [ ] Fitur ekspor data laporan dalam format CSV / JSON terstruktur.
-- [ ] Visualisasi dasbor eksekutif monokrom menggunakan Recharts (Area, Bar, Line) di Backoffice (Revaldi).
+- [x] Filter global pada setiap laporan: rentang tanggal (`startDate`, `endDate`), status, ID model mobil, ID customer, ID sales rep.
+- [x] Fitur ekspor data laporan dalam format CSV / JSON terstruktur.
+- [x] Visualisasi dasbor eksekutif monokrom menggunakan Recharts (Area, Bar, Line) di Backoffice (Revaldi).
 
 ### Modul 12: AI Vehicle Assistant
 *Proposal Bab 2.3.11 & 3.10c-d | PIC: Revaldi (Backend Guardrail) & Faiz (Chat Drawer)*
 - [x] Integrasi Google Gemini Flash API (`@google/genai`).
 - [x] Model Prisma: `AIChatSession`, `AIChatMessage`.
 - [x] Endpoint: `POST /api/ai/chat` dengan grounding konteks katalog kendaraan aktif (`AVAILABLE`).
-- [ ] Endpoint Komparasi: `POST /api/ai/compare` untuk komparasi multi-unit spesifikasi mobil.
-- [ ] System prompt guardrails: Menolak pertanyaan di luar otomotif, menolak manipulasi data transaksi/diskon, dan selalu menyertakan ajakan aksi (*CTA*) menuju Test Drive atau kontak Sales.
-- [ ] Antarmuka Floating Chat Drawer monokromatik di sisi kanan layar Customer Portal (Faiz).
+- [x] Endpoint Komparasi: POST /api/ai/compare untuk komparasi multi-unit spesifikasi mobil.
+- [x] System prompt guardrails: Menolak pertanyaan di luar otomotif, menolak manipulasi data transaksi/diskon, dan selalu menyertakan ajakan aksi (*CTA*) menuju Test Drive atau kontak Sales.
+- [x] Antarmuka Floating Chat Drawer monokromatik di sisi kanan layar Customer Portal (Faiz).
 
 ---
 

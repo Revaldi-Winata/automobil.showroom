@@ -1,0 +1,33 @@
+url: "http://localhost:5173"
+name: "Sprint 5 E2E Flow - Financing, Trade-In & Settlement"
+tags:
+  - sprint5
+  - financing
+  - trade-in
+  - payments
+  - settlement
+---
+- launchApp
+- assertVisible: "AutoMobil"
+- takeScreenshot: "01-home-page"
+- openLink: "http://localhost:5173/vehicles"
+- assertVisible: "Katalog Kendaraan Premium"
+- takeScreenshot: "02-catalog-page"
+- openLink: "http://localhost:5173/vehicles/1"
+- assertVisible: "Simulasi Kredit"
+- takeScreenshot: "03-vehicle-detail-financing-widget"
+- openLink: "http://localhost:5173/login"
+- assertVisible: "Selamat Datang Kembali"
+- tapOn: "ADMIN"
+- assertVisible: "Dealership OS Workspace"
+- takeScreenshot: "04-dashboard-overview"
+- openLink: "http://localhost:5173/dashboard/finance"
+- assertVisible: "Manajemen Keuangan & Pelunasan"
+- assertVisible: "Total Omset Penjualan"
+- assertVisible: "Kas Masuk Terverifikasi"
+- assertVisible: "Piutang Berjalan"
+- takeScreenshot: "05-finance-cockpit-payments-tab"
+- tapOn: "Aplikasi Pembiayaan"
+- takeScreenshot: "06-finance-cockpit-financing-tab"
+- tapOn: "Trade-In Appraisal"
+- takeScreenshot: "07-finance-cockpit-tradein-tab"

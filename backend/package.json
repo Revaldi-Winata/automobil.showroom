@@ -15,7 +15,12 @@
     "prisma:migrate": "prisma migrate dev --schema=src/database/prisma/schema.prisma",
     "prisma:studio": "prisma studio --schema=src/database/prisma/schema.prisma",
     "seed": "ts-node src/database/seed.ts",
-    "test:security": "ts-node test-security.ts"
+    "test:security": "ts-node test-security.ts",
+    "test:invariants:sprint5": "ts-node test-financing-payment-invariants.ts",
+    "test:invariants:sprint6": "ts-node test-aftersales-workshop-invariants.ts",
+    "test:invariants:sprint7": "ts-node test-analytics-ai-invariants.ts",
+    "test:regression": "ts-node test-master-regression.ts",
+    "test:invariants:crm": "ts-node test-crm-sales-invariants.ts"
   },
   "prisma": {
     "seed": "ts-node src/database/seed.ts"

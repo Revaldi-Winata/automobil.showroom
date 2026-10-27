@@ -1,0 +1,47 @@
+url: "http://localhost:5173"
+name: "Sprint 8 E2E Flow - Comprehensive System Regression & Quality Gate"
+tags:
+  - sprint8
+  - regression
+  - quality-gate
+  - e2e
+  - full-system
+---
+- launchApp
+- assertVisible: "AutoMobil"
+- takeScreenshot: "01-sprint8-home-showcase"
+- openLink: "http://localhost:5173/vehicles"
+- assertVisible: "Katalog Kendaraan Premium"
+- takeScreenshot: "02-sprint8-vehicle-catalog"
+- openLink: "http://localhost:5173/login"
+- assertVisible: "Selamat Datang Kembali"
+- tapOn: "ADMIN"
+- assertVisible: "Dealership OS Workspace"
+- takeScreenshot: "03-sprint8-admin-cockpit"
+- openLink: "http://localhost:5173/dashboard/vehicles"
+- assertVisible: "Manajemen Inventaris Kendaraan"
+- takeScreenshot: "04-sprint8-inventory-management"
+- openLink: "http://localhost:5173/dashboard/crm"
+- assertVisible: "Pipeline Prospek Penjualan"
+- takeScreenshot: "05-sprint8-crm-kanban-pipeline"
+- openLink: "http://localhost:5173/dashboard/test-drives"
+- assertVisible: "Manajemen Jadwal Test Drive"
+- takeScreenshot: "06-sprint8-test-drives"
+- openLink: "http://localhost:5173/dashboard/sales"
+- assertVisible: "Pemesanan & Penjualan"
+- takeScreenshot: "07-sprint8-sales-management"
+- openLink: "http://localhost:5173/dashboard/finance"
+- assertVisible: "Manajemen Finansial & Kasir"
+- takeScreenshot: "08-sprint8-finance-settlement"
+- openLink: "http://localhost:5173/dashboard/after-sales"
+- assertVisible: "Manajemen Purna Jual & Serah Terima (BASTK)"
+- takeScreenshot: "09-sprint8-after-sales-bastk"
+- openLink: "http://localhost:5173/dashboard/workshop"
+- assertVisible: "Bengkel & Manajemen Suku Cadang"
+- takeScreenshot: "10-sprint8-workshop-spareparts"
+- openLink: "http://localhost:5173/dashboard/reports"
+- assertVisible: "Laporan Eksekutif & Analitik Bisnis"
+- takeScreenshot: "11-sprint8-executive-reports"
+- openLink: "http://localhost:5173/dashboard/users"
+- assertVisible: "Manajemen Pengguna & Staf"
+- takeScreenshot: "12-sprint8-admin-users"

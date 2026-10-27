@@ -1,0 +1,36 @@
+url: "http://localhost:5173"
+name: "Sprint 7 E2E Flow - Executive Analytics & AI Vehicle Assistant"
+tags:
+  - sprint7
+  - analytics
+  - reports
+  - kpi
+  - ai-assistant
+  - gemini
+  - comparison
+---
+- launchApp
+- assertVisible: "AutoMobil"
+- takeScreenshot: "01-home-page-with-ai-trigger"
+- openLink: "http://localhost:5173/vehicles"
+- assertVisible: "Katalog Kendaraan Premium"
+- takeScreenshot: "02-catalog-page"
+- tapOn: "Tanya AI Konsultan Mobil"
+- assertVisible: "AutoMobil AI Consultant"
+- takeScreenshot: "03-ai-assistant-drawer-open"
+- openLink: "http://localhost:5173/login"
+- assertVisible: "Selamat Datang Kembali"
+- tapOn: "ADMIN"
+- assertVisible: "Dealership OS Workspace"
+- takeScreenshot: "04-dashboard-overview-telemetry"
+- openLink: "http://localhost:5173/dashboard/reports"
+- assertVisible: "Laporan Eksekutif & Analitik Bisnis"
+- assertVisible: "Omset Penjualan Mobil"
+- assertVisible: "Valuasi Aset Showroom"
+- takeScreenshot: "05-executive-reports-dashboard"
+- tapOn: "2. Kinerja Tenaga Sales"
+- takeScreenshot: "06-sales-performance-report-tab"
+- tapOn: "3. Funnel Pipeline CRM"
+- takeScreenshot: "07-crm-pipeline-report-tab"
+- tapOn: "12. Konsolidasi Pendapatan"
+- takeScreenshot: "08-revenue-report-tab"

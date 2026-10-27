@@ -296,3 +296,352 @@ export const testDriveApi = {
     return res.data;
   },
 };
+
+// ================= FINANCING API =================
+export interface CalculateSimulationPayload {
+  vehiclePrice: number;
+  downPaymentPercentage: number;
+  tenorMonths: number;
+  annualInterestRate: number;
+}
+
+export interface CreateFinancingPayload {
+  salesOrderId: number;
+  leasingProviderName: string;
+  downPayment: number;
+  financedAmount: number;
+  tenorMonths: number;
+  annualInterestRate: number;
+  estimatedMonthlyCost: number;
+  approvalNotes?: string;
+}
+
+export const financingApi = {
+  calculateSimulation: async (payload: CalculateSimulationPayload) => {
+    const res = await api.post('/financing/calculate-simulation', payload);
+    return res.data;
+  },
+  createApplication: async (payload: CreateFinancingPayload) => {
+    const res = await api.post('/financing/applications', payload);
+    return res.data;
+  },
+  getApplications: async (params?: any) => {
+    const res = await api.get('/financing/applications', { params });
+    return res.data;
+  },
+  getApplicationById: async (id: number) => {
+    const res = await api.get(`/financing/applications/${id}`);
+    return res.data;
+  },
+  updateStatus: async (id: number, payload: { status: string; approvalNotes?: string }) => {
+    const res = await api.patch(`/financing/applications/${id}/status`, payload);
+    return res.data;
+  },
+};
+
+// ================= TRADE-IN API =================
+export interface CreateTradeInPayload {
+  salesOrderId: number;
+  vehicleBrand: string;
+  vehicleModel: string;
+  manufactureYear: number;
+  odometerReading: number;
+  licensePlate: string;
+  overallCondition: string;
+  inspectionReport?: string;
+  appraisedValue: number;
+}
+
+export const tradeInApi = {
+  recordAppraisal: async (payload: CreateTradeInPayload) => {
+    const res = await api.post('/trade-in/appraise', payload);
+    return res.data;
+  },
+  getAppraisals: async (params?: any) => {
+    const res = await api.get('/trade-in', { params });
+    return res.data;
+  },
+  getAppraisalById: async (id: number) => {
+    const res = await api.get(`/trade-in/${id}`);
+    return res.data;
+  },
+  approveAppraisal: async (id: number, payload: { approved: boolean; notes?: string }) => {
+    const res = await api.patch(`/trade-in/${id}/approve`, payload);
+    return res.data;
+  },
+};
+
+// ================= PAYMENTS API =================
+export interface CreatePaymentPayload {
+  salesOrderId?: number;
+  workOrderId?: number;
+  amount: number;
+  paymentType: 'BOOKING_FEE' | 'DOWN_PAYMENT' | 'SETTLEMENT' | 'SERVICE_FEE';
+  paymentMethod: 'BANK_TRANSFER' | 'CASH' | 'DEBIT_CARD' | 'CREDIT_CARD' | 'LEASING_DISBURSEMENT';
+  referenceProof?: string;
+}
+
+export const paymentsApi = {
+  recordPayment: async (payload: CreatePaymentPayload) => {
+    const res = await api.post('/payments', payload);
+    return res.data;
+  },
+  getPayments: async (params?: any) => {
+    const res = await api.get('/payments', { params });
+    return res.data;
+  },
+  getPaymentById: async (id: number) => {
+    const res = await api.get(`/payments/${id}`);
+    return res.data;
+  },
+  getFinancialSummary: async () => {
+    const res = await api.get('/payments/summary');
+    return res.data;
+  },
+  verifyPayment: async (id: number, payload: { status: 'VERIFIED' | 'REJECTED'; notes?: string }) => {
+    const res = await api.patch(`/payments/${id}/verify`, payload);
+    return res.data;
+  },
+  refundPayment: async (id: number, payload: { refundAmount: number; reason: string }) => {
+    const res = await api.post(`/payments/${id}/refund`, payload);
+    return res.data;
+  },
+};
+
+// ================= AFTER-SALES & WARRANTY API =================
+export interface ScheduleHandoverPayload {
+  salesOrderId: number;
+  scheduledDate: string;
+  notes?: string;
+}
+
+export interface CompleteHandoverPayload {
+  actualHandoverDate?: string;
+  checklist: Record<string, boolean>;
+  customerSignUrl?: string;
+  notes?: string;
+}
+
+export const afterSalesApi = {
+  getSummary: async () => {
+    const res = await api.get('/after-sales/summary');
+    return res.data;
+  },
+  getHandovers: async (params?: any) => {
+    const res = await api.get('/after-sales/handovers', { params });
+    return res.data;
+  },
+  getHandoverById: async (id: number) => {
+    const res = await api.get(`/after-sales/handovers/${id}`);
+    return res.data;
+  },
+  scheduleHandover: async (payload: ScheduleHandoverPayload) => {
+    const res = await api.post('/after-sales/handovers', payload);
+    return res.data;
+  },
+  completeHandover: async (id: number, payload: CompleteHandoverPayload) => {
+    const res = await api.patch(`/after-sales/handovers/${id}/complete`, payload);
+    return res.data;
+  },
+  getWarranties: async (vehicleId?: number) => {
+    const res = await api.get('/after-sales/warranties', {
+      params: vehicleId ? { vehicleId } : undefined,
+    });
+    return res.data;
+  },
+  getWarrantyById: async (id: number) => {
+    const res = await api.get(`/after-sales/warranties/${id}`);
+    return res.data;
+  },
+  getReminders: async (params?: { isSent?: boolean; customerId?: number }) => {
+    const res = await api.get('/after-sales/reminders', { params });
+    return res.data;
+  },
+  createReminder: async (payload: {
+    customerId: number;
+    reminderDate: string;
+    serviceMileage: number;
+    reminderNotes: string;
+  }) => {
+    const res = await api.post('/after-sales/reminders', payload);
+    return res.data;
+  },
+  markReminderSent: async (id: number) => {
+    const res = await api.patch(`/after-sales/reminders/${id}/send`);
+    return res.data;
+  },
+};
+
+// ================= WORKSHOP & WORK ORDERS API =================
+export interface CreateWorkOrderPayload {
+  customerId: number;
+  vehicleId: number;
+  assignedMechanicId?: number;
+  currentMileage: number;
+  customerComplaint: string;
+  scheduledDate?: string;
+}
+
+export interface AddWorkOrderPartPayload {
+  sparePartId: number;
+  quantity: number;
+}
+
+export interface CompleteWorkOrderPayload {
+  laborCost?: number;
+  diagnosticResult: string;
+  actionsTaken: string;
+  finalMileage?: number;
+}
+
+export const workshopApi = {
+  getSummary: async () => {
+    const res = await api.get('/workshop/summary');
+    return res.data;
+  },
+  getMechanics: async () => {
+    const res = await api.get('/workshop/mechanics');
+    return res.data;
+  },
+  getWorkOrders: async (params?: any) => {
+    const res = await api.get('/workshop/work-orders', { params });
+    return res.data;
+  },
+  getWorkOrderById: async (id: number) => {
+    const res = await api.get(`/workshop/work-orders/${id}`);
+    return res.data;
+  },
+  createWorkOrder: async (payload: CreateWorkOrderPayload) => {
+    const res = await api.post('/workshop/work-orders', payload);
+    return res.data;
+  },
+  addPartToWorkOrder: async (id: number, payload: AddWorkOrderPartPayload) => {
+    const res = await api.post(`/workshop/work-orders/${id}/parts`, payload);
+    return res.data;
+  },
+  startWorkOrder: async (id: number) => {
+    const res = await api.patch(`/workshop/work-orders/${id}/start`);
+    return res.data;
+  },
+  completeWorkOrder: async (id: number, payload: CompleteWorkOrderPayload) => {
+    const res = await api.patch(`/workshop/work-orders/${id}/complete`, payload);
+    return res.data;
+  },
+  cancelWorkOrder: async (id: number) => {
+    const res = await api.patch(`/workshop/work-orders/${id}/cancel`);
+    return res.data;
+  },
+};
+
+// ================= SPARE PARTS API =================
+export interface CreateSparePartPayload {
+  partNumber: string;
+  name: string;
+  categoryId: number;
+  initialStock?: number;
+  minStockThreshold?: number;
+  unitPrice: number;
+  unitOfMeasure?: string;
+}
+
+export interface AdjustStockPayload {
+  type: 'RESTOCK' | 'CONSUMPTION_WORK_ORDER' | 'CORRECTION_MANUAL';
+  quantityDelta: number;
+  referenceNote?: string;
+}
+
+export const sparePartsApi = {
+  getSpareParts: async (params?: any) => {
+    const res = await api.get('/spare-parts', { params });
+    return res.data;
+  },
+  getSparePartById: async (id: number) => {
+    const res = await api.get(`/spare-parts/${id}`);
+    return res.data;
+  },
+  getCategories: async () => {
+    const res = await api.get('/spare-parts/categories');
+    return res.data;
+  },
+  createCategory: async (payload: { name: string; description?: string }) => {
+    const res = await api.post('/spare-parts/categories', payload);
+    return res.data;
+  },
+  createSparePart: async (payload: CreateSparePartPayload) => {
+    const res = await api.post('/spare-parts', payload);
+    return res.data;
+  },
+  adjustStock: async (id: number, payload: AdjustStockPayload) => {
+    const res = await api.post(`/spare-parts/${id}/adjust-stock`, payload);
+    return res.data;
+  },
+  getLowStockAlerts: async () => {
+    const res = await api.get('/spare-parts/alerts/low-stock');
+    return res.data;
+  },
+  getHistories: async (sparePartId?: number) => {
+    const res = await api.get('/spare-parts/histories', {
+      params: sparePartId ? { sparePartId } : undefined,
+    });
+    return res.data;
+  },
+};
+
+// ================= REPORTS & ANALYTICS API =================
+export const reportsApi = {
+  getKpi: async (params?: any) => {
+    const res = await api.get('/reports/kpi', { params });
+    return res.data;
+  },
+  getDashboard: async (params?: any) => {
+    const res = await api.get('/reports/dashboard', { params });
+    return res.data;
+  },
+  getReport: async (reportType: string, params?: any) => {
+    const res = await api.get(`/reports/${reportType}`, { params });
+    return res.data;
+  },
+  exportCsvUrl: (reportType: string, params?: any) => {
+    const query = new URLSearchParams(params || {}).toString();
+    return `/api/reports/export/${reportType}${query ? `?${query}` : ''}`;
+  },
+  downloadExport: async (reportType: string, params?: any) => {
+    const res = await api.get(`/reports/export/${reportType}`, {
+      params,
+      responseType: 'blob',
+    });
+    return res.data;
+  },
+};
+
+// ================= AI VEHICLE ASSISTANT API =================
+export interface ChatMessageResponse {
+  sessionId: string;
+  reply: string;
+  recommendedVehicles: Array<{
+    id: number;
+    name: string;
+    price: number;
+    color: string;
+    year: number;
+    fuelType: string;
+    transmission: string;
+    vin: string;
+  }>;
+  groundedInCatalog: boolean;
+}
+
+export const aiApi = {
+  chat: async (payload: { sessionId?: string; message: string; customerId?: number }): Promise<ChatMessageResponse> => {
+    const res = await api.post('/ai/chat', payload);
+    return res.data;
+  },
+  compare: async (payload: { vehicleIds: number[] }) => {
+    const res = await api.post('/ai/compare', payload);
+    return res.data;
+  },
+  getSession: async (sessionId: string) => {
+    const res = await api.get(`/ai/sessions/${sessionId}`);
+    return res.data;
+  },
+};

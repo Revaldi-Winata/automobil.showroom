@@ -75,9 +75,9 @@ AutoMobil adalah **Integrated Dealer Management System (IMS)** berbasis web yang
   - [x] Frontend Public Vehicle Catalog: multi-criteria filter bar, search, price range, and responsive luxury vehicle cards grid.
   - [x] Frontend Vehicle Detail view: technical specifications sheet, photo gallery, action CTAs.
   - [x] Frontend Backoffice Dashboard views: Overview cockpit telemetry, Vehicle Inventory management table with Add Vehicle modal and status mutation dialog, Admin Users management table with staff provisioning.
-- [ ] **Fase 4: CRM and Sales Development (Minggu 7–9)** `[PENDING]`
-- [ ] **Fase 5: Transaction and Financial Development (Minggu 10–11)** `[PENDING]`
-- [ ] **Fase 6: After-Sales & Workshop Development (Minggu 12–13)** `[PENDING]`
+- [x] **Fase 4: CRM and Sales Development (Minggu 7–9)** `[COMPLETED]`
+- [x] **Fase 5: Transaction and Financial Development (Minggu 10–11)** `[COMPLETED]`
+- [x] **Fase 6: After-Sales & Workshop Development (Minggu 12–13)** `[COMPLETED - SPRINT 6]`
 - [ ] **Fase 7: Reporting & AI Development (Minggu 14)** `[PENDING]`
 - [ ] **Fase 8: Integration and Quality Assurance (Minggu 15)** `[PENDING]`
 - [ ] **Fase 9: Finalization, Deployment & Documentation (Minggu 16)** `[PENDING]`
@@ -147,23 +147,23 @@ AutoMobil adalah **Integrated Dealer Management System (IMS)** berbasis web yang
 - [x] Model Prisma: `FinancingApplication`, `TradeInRecord`.
 - [x] Algoritma simulasi cicilan kredit (DP, pokok pinjaman, total bunga tenor, angsuran per bulan).
 - [x] Alur trade-in pra-SO: `PENDING_INSPECTION` $\rightarrow$ `APPRAISED` $\rightarrow$ `OFFERED` $\rightarrow$ `ACCEPTED` / `REJECTED`.
-- [ ] Endpoint Simulasi: `POST /api/financing/calculate-simulation`.
-- [ ] Endpoint Aplikasi Kredit: `POST /api/financing/applications`, `GET /api/financing/applications`, `PATCH /api/financing/applications/:id/status`.
-- [ ] Endpoint Trade-In: `POST /api/trade-in/appraise`, `PATCH /api/trade-in/:id/approve`.
-- [ ] Widget kalkulator simulasi kredit interaktif di halaman mobil (Faiz).
-- [ ] Formulir permohonan trade-in mandiri oleh customer di katalog (Faiz).
-- [ ] Antarmuka input inspeksi appraisal mobil lama dan verifikasi kredit leasing di Backoffice (Revaldi).
+- [x] Endpoint Simulasi: `POST /api/financing/calculate-simulation`.
+- [x] Endpoint Aplikasi Kredit: `POST /api/financing/applications`, `GET /api/financing/applications`, `PATCH /api/financing/applications/:id/status`.
+- [x] Endpoint Trade-In: `POST /api/trade-in/appraise`, `PATCH /api/trade-in/:id/approve`.
+- [x] Widget kalkulator simulasi kredit interaktif di halaman mobil (Faiz).
+- [x] Formulir permohonan trade-in mandiri oleh customer di katalog (Faiz).
+- [x] Antarmuka input inspeksi appraisal mobil lama dan verifikasi kredit leasing di Backoffice (Revaldi).
 
 ### Modul 7: Transaction & Financial Management
 *Proposal Bab 2.3.7 & 3.7 | PIC: Revaldi (Backend/Backoffice) & Faiz (Upload Bukti Bayar)*
 - [x] Model Prisma: `Payment`, `Refund`.
 - [x] Tipe pembayaran: `BOOKING_FEE`, `DOWN_PAYMENT`, `SETTLEMENT`, `SERVICE_FEE`.
 - [x] Metode: `BANK_TRANSFER`, `CASH`, `LEASING`.
-- [ ] Endpoint Pembayaran: `POST /api/payments` (upload slip transfer), `PATCH /api/payments/:id/verify`.
-- [ ] Endpoint Refund: `POST /api/payments/:id/refund`.
-- [ ] Endpoint Ringkasan Finansial: `GET /api/payments/summary` (total sales, total received, outstanding balance, discounts, booking fees, revenue summary).
-- [ ] Halaman riwayat pembayaran & formulir upload bukti transfer pelanggan (Faiz).
-- [ ] Dasbor verifikasi slip pembayaran kasir, pencatatan piutang, dan manajemen refund di Backoffice Finance (Revaldi).
+- [x] Endpoint Pembayaran: `POST /api/payments` (upload slip transfer), `PATCH /api/payments/:id/verify`.
+- [x] Endpoint Refund: `POST /api/payments/:id/refund`.
+- [x] Endpoint Ringkasan Finansial: `GET /api/payments/summary` (total sales, total received, outstanding balance, discounts, booking fees, revenue summary).
+- [x] Halaman riwayat pembayaran & formulir upload bukti transfer pelanggan (Faiz).
+- [x] Dasbor verifikasi slip pembayaran kasir, pencatatan piutang, dan manajemen refund di Backoffice Finance (Revaldi).
 
 ### Modul 8: After-Sales Management (Handover, Warranty & Reminders)
 *Proposal Bab 2.3.8 & 3.8 | PIC: Revaldi (Backend/Backoffice) & Faiz (Status Garansi Pemilik)*
@@ -188,7 +188,7 @@ AutoMobil adalah **Integrated Dealer Management System (IMS)** berbasis web yang
 ### Modul 11: Executive Dashboard & 15 Laporan Operasional
 *Proposal Bab 2.3.10 & 3.10a-b | PIC: Revaldi (Backend & UI Backoffice)*
 - [x] Endpoint ringkasan KPI eksekutif dealer (`GET /api/reports/dashboard` & `GET /api/reporting/kpi`).
-- [ ] Implementasi 15 Rute Laporan Operasional terfilter (`GET /api/reports/:reportType`):
+- [x] Implementasi 15 Rute Laporan Operasional terfilter (`GET /api/reports/:reportType`):
   1. `GET /api/reports/sales` (Laporan Transaksi Penjualan)
   2. `GET /api/reports/sales-performance` (Laporan Kinerja Tenaga Penjual)
   3. `GET /api/reports/sales-pipeline` (Laporan Funnel Pipeline CRM)
@@ -204,34 +204,34 @@ AutoMobil adalah **Integrated Dealer Management System (IMS)** berbasis web yang
   13. `GET /api/reports/after-sales` (Laporan BASTK Serah Terima & Garansi Aktif)
   14. `GET /api/reports/workshop` (Laporan Produktivitas Servis & Jam Jasa Mekanik)
   15. `GET /api/reports/spare-parts` (Laporan Penggunaan & Perputaran Suku Cadang)
-- [ ] Filter global pada setiap laporan: rentang tanggal (`startDate`, `endDate`), status, ID model mobil, ID customer, ID sales rep.
-- [ ] Fitur ekspor data laporan dalam format CSV / JSON terstruktur.
-- [ ] Visualisasi dasbor eksekutif monokrom menggunakan Recharts (Area, Bar, Line) di Backoffice (Revaldi).
+- [x] Filter global pada setiap laporan: rentang tanggal (`startDate`, `endDate`), status, ID model mobil, ID customer, ID sales rep.
+- [x] Fitur ekspor data laporan dalam format CSV / JSON terstruktur.
+- [x] Visualisasi dasbor eksekutif monokrom menggunakan Recharts (Area, Bar, Line) di Backoffice (Revaldi).
 
 ### Modul 12: AI Vehicle Assistant
 *Proposal Bab 2.3.11 & 3.10c-d | PIC: Revaldi (Backend Guardrail) & Faiz (Chat Drawer)*
 - [x] Integrasi Google Gemini Flash API (`@google/genai`).
 - [x] Model Prisma: `AIChatSession`, `AIChatMessage`.
 - [x] Endpoint: `POST /api/ai/chat` dengan grounding konteks katalog kendaraan aktif (`AVAILABLE`).
-- [ ] Endpoint Komparasi: `POST /api/ai/compare` untuk komparasi multi-unit spesifikasi mobil.
-- [ ] System prompt guardrails: Menolak pertanyaan di luar otomotif, menolak manipulasi data transaksi/diskon, dan selalu menyertakan ajakan aksi (*CTA*) menuju Test Drive atau kontak Sales.
-- [ ] Antarmuka Floating Chat Drawer monokromatik di sisi kanan layar Customer Portal (Faiz).
+- [x] Endpoint Komparasi: POST /api/ai/compare untuk komparasi multi-unit spesifikasi mobil.
+- [x] System prompt guardrails: Menolak pertanyaan di luar otomotif, menolak manipulasi data transaksi/diskon, dan selalu menyertakan ajakan aksi (*CTA*) menuju Test Drive atau kontak Sales.
+- [x] Antarmuka Floating Chat Drawer monokromatik di sisi kanan layar Customer Portal (Faiz).
 
 ---
 
 ## 6. Kriteria Keberterimaan Pengujian (Acceptance Criteria - Proposal Bab 4.4 | PIC: Rendy)
 
-- [ ] **AC-1 (Role Access):** Pengujian otorisasi 8 peran pengguna terbukti mematuhi matriks RBAC (HTTP 401 jika tanpa token, HTTP 403 jika di luar wewenang).
-- [ ] **AC-2 (Functional Fit):** Seluruh 11 functional module beroperasi sesuai spesifikasi proposal tanpa kendala logika.
-- [ ] **AC-3 (Business Rules):** Seluruh invariant bisnis ditegakkan (unit `AVAILABLE` untuk transaksi, approval diskon manager, pemotongan suku cadang dua tahap).
-- [ ] **AC-4 (Cross-Process Integrity):** Data mengalir mulus antar-modul (Inquiry $\rightarrow$ Lead $\rightarrow$ Test Drive $\rightarrow$ Quotation $\rightarrow$ Booking $\rightarrow$ Trade-In $\rightarrow$ SO $\rightarrow$ Payment $\rightarrow$ Handover $\rightarrow$ Warranty $\rightarrow$ Workshop WO).
-- [ ] **AC-5 (Input Validation):** Seluruh formulir input divalidasi ketat (DTO `class-validator` di backend, Zod di frontend).
-- [ ] **AC-6 (State Consistency):** Perubahan status entitas akurat dan mencatat jejak audit (`statusHistory`).
-- [ ] **AC-7 (Zero Critical Bug):** Bebas dari bug kritis yang memblokir alur operasional utama dealer.
-- [ ] **AC-8 (End-to-End Workflow):** Skenario penuh dari calon pembeli browsing hingga unit diservis di bengkel berjalan terintegrasi.
-- [ ] **AC-9 (Testing Coverage):** Meliputi uji fungsional, integrasi, konkurensi locking, dan security.
-- [ ] **AC-10 (Documented QA):** Hasil pengujian terdokumentasi rapi dalam matriks laporan pengujian (Rendy).
-- [ ] **AC-11 (Browser Compatibility):** Teruji dan stabil pada peramban web modern (Google Chrome, Microsoft Edge, Mozilla Firefox).
+- [x] **AC-1 (Role Access):** Pengujian otorisasi 8 peran pengguna terbukti mematuhi matriks RBAC (HTTP 401 jika tanpa token, HTTP 403 jika di luar wewenang).
+- [x] **AC-2 (Functional Fit):** Seluruh 11 functional module beroperasi sesuai spesifikasi proposal tanpa kendala logika.
+- [x] **AC-3 (Business Rules):** Seluruh invariant bisnis ditegakkan (unit `AVAILABLE` untuk transaksi, approval diskon manager, pemotongan suku cadang dua tahap).
+- [x] **AC-4 (Cross-Process Integrity):** Data mengalir mulus antar-modul (Inquiry $\rightarrow$ Lead $\rightarrow$ Test Drive $\rightarrow$ Quotation $\rightarrow$ Booking $\rightarrow$ Trade-In $\rightarrow$ SO $\rightarrow$ Payment $\rightarrow$ Handover $\rightarrow$ Warranty $\rightarrow$ Workshop WO).
+- [x] **AC-5 (Input Validation):** Seluruh formulir input divalidasi ketat (DTO `class-validator` di backend, Zod di frontend).
+- [x] **AC-6 (State Consistency):** Perubahan status entitas akurat dan mencatat jejak audit (`statusHistory`).
+- [x] **AC-7 (Zero Critical Bug):** Bebas dari bug kritis yang memblokir alur operasional utama dealer.
+- [x] **AC-8 (End-to-End Workflow):** Skenario penuh dari calon pembeli browsing hingga unit diservis di bengkel berjalan terintegrasi.
+- [x] **AC-9 (Testing Coverage):** Meliputi uji fungsional, integrasi, konkurensi locking, dan security.
+- [x] **AC-10 (Documented QA):** Hasil pengujian terdokumentasi rapi dalam matriks laporan pengujian (Rendy).
+- [x] **AC-11 (Browser Compatibility):** Teruji dan stabil pada peramban web modern (Google Chrome, Microsoft Edge, Mozilla Firefox).
 
 ---
 
