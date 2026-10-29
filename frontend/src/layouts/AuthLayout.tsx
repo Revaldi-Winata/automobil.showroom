@@ -1,49 +1,37 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Outlet, Link } from 'react-router-dom';
-import { useLanguage } from '../context/LanguageContext';
 import { useTheme } from '../context/ThemeContext';
-import { Button } from '../components/ui/button';
-import { Car, Globe, Sun, Moon, ArrowLeft } from 'lucide-react';
+import { useLanguage } from '../context/LanguageContext';
+import { Car, ArrowLeft } from 'lucide-react';
 
 export const AuthLayout: React.FC = () => {
-  const { t, language, toggleLanguage } = useLanguage();
-  const { theme, toggleTheme } = useTheme();
+  const { theme } = useTheme();
+  const { t } = useLanguage();
+
+  // Memastikan Auth selalu beroperasi pada mode terang murni (menghapus dark mode di Auth)
+  useEffect(() => {
+    const root = document.documentElement;
+    root.classList.remove('dark');
+    return () => {
+      // Pulihkan preferensi dark mode jika pengguna kembali ke portal publik
+      if (theme === 'dark') {
+        root.classList.add('dark');
+      }
+    };
+  }, [theme]);
 
   return (
-    <div className="min-h-screen bg-background text-foreground flex flex-col justify-between p-4 sm:p-8 transition-colors selection:bg-zinc-800 selection:text-[#FAFAFA]">
-      {/* Top Header Utilities */}
-      <div className="max-w-6xl mx-auto w-full flex items-center justify-between py-2">
+    <div className="min-h-screen bg-[#F8FAFC] text-[#09090B] flex flex-col justify-between p-4 sm:p-8 transition-colors">
+      {/* Top Header Navigation - Sejajar proporsional dengan layout sistem */}
+      <header className="max-w-7xl mx-auto w-full flex items-center justify-between py-2">
         <Link
-          to="/"
-          className="inline-flex items-center gap-2 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors group"
+          to="/vehicles"
+          className="inline-flex items-center gap-2.5 px-3.5 py-2 rounded-[12px] border border-border/80 bg-card/80 hover:bg-card text-xs font-semibold text-muted-foreground hover:text-foreground shadow-sm backdrop-blur-md transition-all group hover:border-zinc-300"
         >
-          <div className="h-8 w-8 rounded-[10px] border border-border flex items-center justify-center group-hover:bg-muted transition-colors">
-            <ArrowLeft className="h-4 w-4" />
-          </div>
-          <span>{t('nav.backToHome')}</span>
+          <ArrowLeft className="h-4 w-4 transition-transform group-hover:-translate-x-0.5" />
+          <span>{t('nav.explorePublicCatalog')}</span>
         </Link>
-
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={toggleLanguage}
-            className="h-8 px-2.5 rounded-[10px] flex items-center gap-1.5 text-xs font-semibold"
-          >
-            <Globe className="h-3 w-3" />
-            <span className="uppercase">{language}</span>
-          </Button>
-
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={toggleTheme}
-            className="h-8 w-8 p-0 rounded-[10px] flex items-center justify-center"
-          >
-            {theme === 'dark' ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
-          </Button>
-        </div>
-      </div>
+      </header>
 
       {/* Main Centered Auth Card Container (rounded-[28px]) */}
       <div className="my-auto py-8 flex flex-col items-center justify-center">
@@ -53,7 +41,7 @@ export const AuthLayout: React.FC = () => {
             <div className="h-12 w-12 rounded-[16px] bg-primary flex items-center justify-center text-primary-foreground font-bold shadow-md mb-3">
               <Car className="h-6 w-6" />
             </div>
-            <h1 className="text-2xl font-extrabold tracking-tight">AutoMobil IMS</h1>
+            <h1 className="text-2xl font-extrabold tracking-tight">AutoMobil</h1>
             <p className="text-xs text-muted-foreground font-mono mt-0.5">
               Dealership Operating System
             </p>
@@ -64,10 +52,30 @@ export const AuthLayout: React.FC = () => {
         </div>
       </div>
 
-      {/* Auth Footer */}
-      <div className="max-w-6xl mx-auto w-full text-center py-2 text-xs text-muted-foreground font-mono">
-        AutoMobil IMS &bull; Antialiased Luxury Monochrome Design System
-      </div>
+      {/* Auth Legal Footer dengan Tautan Resmi Bahasa Indonesia */}
+      <footer className="max-w-7xl mx-auto w-full text-center py-3 text-xs text-muted-foreground">
+        <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
+          <span>&copy; {new Date().getFullYear()} AutoMobil. Seluruh Hak Cipta Dilindungi.</span>
+          <span className="text-border">&bull;</span>
+          <Link
+            to="/terms"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="hover:text-foreground transition-colors underline underline-offset-4 font-medium"
+          >
+            Syarat &amp; Ketentuan
+          </Link>
+          <span className="text-border">&bull;</span>
+          <Link
+            to="/privacy"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="hover:text-foreground transition-colors underline underline-offset-4 font-medium"
+          >
+            Kebijakan Privasi
+          </Link>
+        </div>
+      </footer>
     </div>
   );
 };

@@ -1,6 +1,11 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 
-type Theme = 'light' | 'dark';
+/**
+ * Konteks Pengelolaan Tema Sistem AutoMobil IMS.
+ * Mendukung mode terang (Light Mode) dan gelap (Dark Mode) untuk portal web publik,
+ * dengan persistensi di localStorage.
+ */
+export type Theme = 'light' | 'dark';
 
 interface ThemeContextType {
   theme: Theme;
@@ -14,7 +19,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [theme, setThemeState] = useState<Theme>(() => {
     const saved = localStorage.getItem('automobil-theme');
     if (saved === 'dark' || saved === 'light') return saved;
-    return 'dark'; // Default mode gelap mewah sesuai filosofi desain luxury showroom
+    return 'light'; // Default mode terang luxury showroom
   });
 
   useEffect(() => {

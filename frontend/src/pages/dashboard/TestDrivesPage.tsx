@@ -195,7 +195,7 @@ export const TestDrivesPage: React.FC = () => {
       {/* 1. Header & Quick Actions */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl md:text-2xl font-black tracking-tight flex items-center gap-2">
+          <h1 className="text-xl md:text-2xl font-bold tracking-tight flex items-center gap-2">
             <Calendar className="h-6 w-6 text-primary" />
             {t('testDrives.title')}
           </h1>
@@ -237,7 +237,7 @@ export const TestDrivesPage: React.FC = () => {
             </span>
             <Calendar className="h-4 w-4 text-muted-foreground" />
           </div>
-          <div className="text-2xl font-black tracking-tight mt-2 text-foreground">
+          <div className="text-2xl font-bold tracking-tight mt-2 text-foreground">
             {stats.total}
           </div>
         </Card>
@@ -249,7 +249,7 @@ export const TestDrivesPage: React.FC = () => {
             </span>
             <Clock className="h-4 w-4 text-amber-500" />
           </div>
-          <div className="text-2xl font-black tracking-tight mt-2 text-amber-500">
+          <div className="text-2xl font-bold tracking-tight mt-2 text-amber-500">
             {stats.requested}
           </div>
         </Card>
@@ -261,7 +261,7 @@ export const TestDrivesPage: React.FC = () => {
             </span>
             <CheckCircle2 className="h-4 w-4 text-emerald-500" />
           </div>
-          <div className="text-2xl font-black tracking-tight mt-2 text-emerald-500">
+          <div className="text-2xl font-bold tracking-tight mt-2 text-emerald-500">
             {stats.active}
           </div>
         </Card>
@@ -273,7 +273,7 @@ export const TestDrivesPage: React.FC = () => {
             </span>
             <ShieldCheck className="h-4 w-4 text-blue-500" />
           </div>
-          <div className="text-2xl font-black tracking-tight mt-2 text-blue-500">
+          <div className="text-2xl font-bold tracking-tight mt-2 text-blue-500">
             {stats.completed}
           </div>
         </Card>

@@ -5,6 +5,7 @@ import { ThemeProvider } from './context/ThemeContext';
 import { LanguageProvider } from './context/LanguageContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ToastProvider } from './context/ToastContext';
+import { NotificationProvider } from './context/NotificationContext';
 
 // Layouts
 import { PublicLayout } from './layouts/PublicLayout';
@@ -12,9 +13,10 @@ import { AuthLayout } from './layouts/AuthLayout';
 import { DashboardLayout } from './layouts/DashboardLayout';
 
 // Public Pages
-import { HomePage } from './pages/public/HomePage';
 import { CatalogPage } from './pages/public/CatalogPage';
 import { VehicleDetailPage } from './pages/public/VehicleDetailPage';
+import { TermsPage } from './pages/public/TermsPage';
+import { PrivacyPolicyPage } from './pages/public/PrivacyPolicyPage';
 
 // Auth Pages
 import { LoginPage } from './pages/auth/LoginPage';
@@ -32,6 +34,8 @@ import { WorkshopManagementPage } from './pages/dashboard/WorkshopManagementPage
 import { AfterSalesManagementPage } from './pages/dashboard/AfterSalesManagementPage';
 import { ReportsManagementPage } from './pages/dashboard/ReportsManagementPage';
 import { SettingsPage } from './pages/dashboard/SettingsPage';
+import { MessagesPage } from './pages/dashboard/MessagesPage';
+import { MessageDetailPage } from './pages/dashboard/MessageDetailPage';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -68,48 +72,56 @@ export const App: React.FC = () => {
       <ThemeProvider>
         <LanguageProvider>
           <AuthProvider>
-            <ToastProvider>
-              <BrowserRouter>
-                <Routes>
-                  {/* 1. Public Facing Routes */}
-                  <Route element={<PublicLayout />}>
-                    <Route path="/" element={<HomePage />} />
-                    <Route path="/vehicles" element={<CatalogPage />} />
-                    <Route path="/vehicles/:id" element={<VehicleDetailPage />} />
-                  </Route>
+            <NotificationProvider>
+              <ToastProvider>
+                <BrowserRouter>
+                  <Routes>
+                    {/* 1. Public Facing Routes */}
+                    <Route element={<PublicLayout />}>
+                      <Route path="/" element={<Navigate to="/vehicles" replace />} />
+                      <Route path="/vehicles" element={<CatalogPage />} />
+                      <Route path="/vehicles/:id" element={<VehicleDetailPage />} />
+                      <Route path="/terms" element={<TermsPage />} />
+                      <Route path="/syarat-ketentuan" element={<TermsPage />} />
+                      <Route path="/privacy" element={<PrivacyPolicyPage />} />
+                      <Route path="/kebijakan-privasi" element={<PrivacyPolicyPage />} />
+                    </Route>
 
-                  {/* 2. Authentication Routes */}
-                  <Route element={<AuthLayout />}>
-                    <Route path="/login" element={<LoginPage />} />
-                    <Route path="/register" element={<RegisterPage />} />
-                  </Route>
+                    {/* 2. Authentication Routes */}
+                    <Route element={<AuthLayout />}>
+                      <Route path="/login" element={<LoginPage />} />
+                      <Route path="/register" element={<RegisterPage />} />
+                    </Route>
 
-                  {/* 3. Dealership Backoffice Dashboard (Protected) */}
-                  <Route
-                    element={
-                      <ProtectedRoute>
-                        <DashboardLayout />
-                      </ProtectedRoute>
-                    }
-                  >
-                    <Route path="/dashboard" element={<DashboardOverviewPage />} />
-                    <Route path="/dashboard/crm" element={<CrmPipelinePage />} />
-                    <Route path="/dashboard/test-drives" element={<TestDrivesPage />} />
-                    <Route path="/dashboard/sales" element={<SalesManagementPage />} />
-                    <Route path="/dashboard/inventory" element={<InventoryManagementPage />} />
-                    <Route path="/dashboard/finance" element={<FinanceManagementPage />} />
-                    <Route path="/dashboard/workshop" element={<WorkshopManagementPage />} />
-                    <Route path="/dashboard/after-sales" element={<AfterSalesManagementPage />} />
-                    <Route path="/dashboard/reports" element={<ReportsManagementPage />} />
-                    <Route path="/dashboard/users" element={<UsersManagementPage />} />
-                    <Route path="/dashboard/settings" element={<SettingsPage />} />
-                  </Route>
+                    {/* 3. Dealership Backoffice Dashboard (Protected) */}
+                    <Route
+                      element={
+                        <ProtectedRoute>
+                          <DashboardLayout />
+                        </ProtectedRoute>
+                      }
+                    >
+                      <Route path="/dashboard" element={<DashboardOverviewPage />} />
+                      <Route path="/dashboard/messages" element={<MessagesPage />} />
+                      <Route path="/dashboard/messages/:id" element={<MessageDetailPage />} />
+                      <Route path="/dashboard/crm" element={<CrmPipelinePage />} />
+                      <Route path="/dashboard/test-drives" element={<TestDrivesPage />} />
+                      <Route path="/dashboard/sales" element={<SalesManagementPage />} />
+                      <Route path="/dashboard/inventory" element={<InventoryManagementPage />} />
+                      <Route path="/dashboard/finance" element={<FinanceManagementPage />} />
+                      <Route path="/dashboard/workshop" element={<WorkshopManagementPage />} />
+                      <Route path="/dashboard/after-sales" element={<AfterSalesManagementPage />} />
+                      <Route path="/dashboard/reports" element={<ReportsManagementPage />} />
+                      <Route path="/dashboard/users" element={<UsersManagementPage />} />
+                      <Route path="/dashboard/settings" element={<SettingsPage />} />
+                    </Route>
 
-                  {/* Fallback Redirect */}
-                  <Route path="*" element={<Navigate to="/" replace />} />
-                </Routes>
-              </BrowserRouter>
-            </ToastProvider>
+                    {/* Fallback Redirect */}
+                    <Route path="*" element={<Navigate to="/" replace />} />
+                  </Routes>
+                </BrowserRouter>
+              </ToastProvider>
+            </NotificationProvider>
           </AuthProvider>
         </LanguageProvider>
       </ThemeProvider>

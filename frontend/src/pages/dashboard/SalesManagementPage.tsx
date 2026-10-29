@@ -247,7 +247,7 @@ export const SalesManagementPage: React.FC = () => {
       {/* 1. Header & Actions */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl md:text-2xl font-black tracking-tight flex items-center gap-2">
+          <h1 className="text-xl md:text-2xl font-bold tracking-tight flex items-center gap-2">
             <Receipt className="h-6 w-6 text-primary" />
             {t('sales.title')}
           </h1>
@@ -305,7 +305,7 @@ export const SalesManagementPage: React.FC = () => {
             </span>
             <FileText className="h-4 w-4 text-muted-foreground" />
           </div>
-          <div className="text-2xl font-black tracking-tight mt-2 text-foreground">
+          <div className="text-2xl font-bold tracking-tight mt-2 text-foreground">
             {stats.totalQuotations}
           </div>
         </Card>
@@ -317,7 +317,7 @@ export const SalesManagementPage: React.FC = () => {
             </span>
             <ShieldAlert className="h-4 w-4 text-amber-500" />
           </div>
-          <div className="text-2xl font-black tracking-tight mt-2 text-amber-500">
+          <div className="text-2xl font-bold tracking-tight mt-2 text-amber-500">
             {stats.draftQuotations}
           </div>
         </Card>
@@ -329,7 +329,7 @@ export const SalesManagementPage: React.FC = () => {
             </span>
             <Lock className="h-4 w-4 text-emerald-500" />
           </div>
-          <div className="text-2xl font-black tracking-tight mt-2 text-emerald-500">
+          <div className="text-2xl font-bold tracking-tight mt-2 text-emerald-500">
             {stats.confirmedBookings}
           </div>
         </Card>
@@ -341,7 +341,7 @@ export const SalesManagementPage: React.FC = () => {
             </span>
             <CheckCircle2 className="h-4 w-4 text-blue-500" />
           </div>
-          <div className="text-2xl font-black tracking-tight mt-2 text-blue-500">
+          <div className="text-2xl font-bold tracking-tight mt-2 text-blue-500">
             {stats.totalOrders}
           </div>
         </Card>

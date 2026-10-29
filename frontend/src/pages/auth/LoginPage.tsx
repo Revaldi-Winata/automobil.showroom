@@ -1,13 +1,14 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { useAuth, DEMO_USERS } from '../../context/AuthContext';
+import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Label } from '../../components/ui/label';
 import { Separator } from '../../components/ui/separator';
 import { UserRole } from '../../types/auth';
-import { AlertCircle, ArrowRight, Sparkles } from 'lucide-react';
+import { AlertCircle, Loader2, Eye, EyeOff } from 'lucide-react';
+import { QuickDemoLoginModal } from '../../components/auth/QuickDemoLoginModal';
 
 export const LoginPage: React.FC = () => {
   const { login, demoLogin } = useAuth();
@@ -16,6 +17,7 @@ export const LoginPage: React.FC = () => {
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -28,7 +30,7 @@ export const LoginPage: React.FC = () => {
       await login(email, password);
       navigate('/dashboard');
     } catch (err: any) {
-      const msg = err.response?.data?.message || t('auth.invalidCredentials') || 'Email atau kata sandi tidak valid.';
+      const msg = err.response?.data?.message || t('auth.invalidCredentials');
       setError(msg);
     } finally {
       setLoading(false);
@@ -41,7 +43,7 @@ export const LoginPage: React.FC = () => {
     try {
       await demoLogin(role);
       navigate('/dashboard');
-    } catch (err: any) {
+    } catch {
       setError(t('auth.demoLoginFailed'));
     } finally {
       setLoading(false);
@@ -67,74 +69,81 @@ export const LoginPage: React.FC = () => {
       {/* Login Form */}
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="space-y-1.5">
-          <Label htmlFor="email">{t('auth.email')}</Label>
+          <Label
+            htmlFor="email"
+            className="text-xs sm:text-sm font-medium normal-case tracking-normal text-foreground/85 block"
+          >
+            {t('auth.email')}
+          </Label>
           <Input
             id="email"
             type="email"
-            placeholder="nama@automobil.com"
+            placeholder="email@example.com"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             required
-            className="rounded-[12px] h-10 text-sm"
+            className="rounded-lg h-10 text-sm"
           />
         </div>
 
         <div className="space-y-1.5">
           <div className="flex items-center justify-between">
-            <Label htmlFor="password">{t('auth.password')}</Label>
+            <Label
+              htmlFor="password"
+              className="text-xs sm:text-sm font-medium normal-case tracking-normal text-foreground/85 block"
+            >
+              {t('auth.password')}
+            </Label>
           </div>
-          <Input
-            id="password"
-            type="password"
-            placeholder="••••••••"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-            className="rounded-[12px] h-10 text-sm"
-          />
+          <div className="relative">
+            <Input
+              id="password"
+              type={showPassword ? 'text' : 'password'}
+              placeholder="••••••••"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+              className="rounded-lg h-10 text-sm pr-10"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((prev) => !prev)}
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors p-1 focus:outline-none focus-visible:ring-1 focus-visible:ring-ring rounded-md"
+            >
+              {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            </button>
+          </div>
         </div>
 
         <Button
           type="submit"
           disabled={loading}
-          className="w-full h-11 rounded-[14px] text-sm font-semibold tracking-wide"
+          className="w-full h-10 rounded-lg text-sm font-semibold tracking-wide transition-all shadow-sm"
         >
-          {loading ? t('common.loading') : t('common.login')}
-          {!loading && <ArrowRight className="h-4 w-4 ml-2" />}
+          {loading ? (
+            <span className="flex items-center justify-center gap-2">
+              <Loader2 className="h-4 w-4 animate-spin" />
+              <span>{t('common.loading')}</span>
+            </span>
+          ) : (
+            t('common.login')
+          )}
         </Button>
       </form>
 
-      {/* Quick Role Switcher for Testing Demo */}
-      <Separator className="my-2" />
-      <div className="space-y-3">
-        <div className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
-          <Sparkles className="h-3.5 w-3.5 text-emerald-500" />
-          <span>{t('auth.quickDemoLogin')}</span>
-        </div>
-
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-          {(Object.keys(DEMO_USERS) as UserRole[]).map((role) => (
-            <Button
-              key={role}
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={loading}
-              onClick={() => handleQuickDemo(role)}
-              className="h-8 text-[11px] font-mono px-2 rounded-[8px] justify-center truncate hover:bg-muted/80"
-              title={DEMO_USERS[role].name}
-            >
-              {role}
-            </Button>
-          ))}
-        </div>
-      </div>
+      {/* Quick Demo Login (Modular - dapat dihapus kapan saja untuk mode produksi) */}
+      <Separator className="my-1" />
+      <QuickDemoLoginModal onSelectRole={handleQuickDemo} loading={loading} />
 
       {/* Link to Register */}
       <div className="text-center pt-2 text-xs text-muted-foreground">
-        <span>{t('auth.noAccount')} </span>
-        <Link to="/register" className="font-semibold text-foreground underline underline-offset-4 hover:opacity-80">
-          {t('common.register')}
+        <span>{t('auth.noAccount')}{' '}</span>
+        <Link
+          to="/register"
+          className="font-semibold text-foreground underline underline-offset-4 hover:opacity-80 transition-opacity"
+        >
+          {t('auth.createAccount')}
         </Link>
       </div>
     </div>

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Outlet, Link, useNavigate } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import { useTheme } from '../context/ThemeContext';
@@ -33,8 +33,18 @@ export const PublicLayout: React.FC = () => {
   const { user, isAuthenticated, logout } = useAuth();
   const navigate = useNavigate();
 
+  // Memastikan tema yang dipilih (terang/gelap) aktif saat berada di portal web depan
+  useEffect(() => {
+    const root = document.documentElement;
+    if (theme === 'dark') {
+      root.classList.add('dark');
+    } else {
+      root.classList.remove('dark');
+    }
+  }, [theme]);
+
   return (
-    <div className="min-h-screen bg-background text-foreground flex flex-col transition-colors selection:bg-zinc-800 selection:text-[#FAFAFA]">
+    <div className="min-h-screen bg-background text-foreground flex flex-col transition-colors">
       {/* Top Navbar Header */}
       <header className="sticky top-0 z-40 w-full border-b bg-background/85 backdrop-blur-md">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
@@ -53,12 +63,6 @@ export const PublicLayout: React.FC = () => {
 
           {/* Navigation Links */}
           <nav className="hidden md:flex items-center gap-1">
-            <Link
-              to="/"
-              className="px-3 py-2 text-sm font-medium rounded-[10px] text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-            >
-              {t('nav.home')}
-            </Link>
             <Link
               to="/vehicles"
               className="px-3 py-2 text-sm font-medium rounded-[10px] text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
@@ -169,7 +173,7 @@ export const PublicLayout: React.FC = () => {
               <Car className="h-4 w-4" />
             </div>
             <div>
-              <p className="text-sm font-bold">AutoMobil IMS</p>
+              <p className="text-sm font-bold">AutoMobil</p>
               <p className="text-xs text-muted-foreground font-mono">
                 Dealership Management System &bull; Semester 7 Pemrograman Web II
               </p>
@@ -184,8 +188,18 @@ export const PublicLayout: React.FC = () => {
             <span>React 19 Vite</span>
           </div>
 
-          <div className="text-xs text-muted-foreground">
-            &copy; 2026 AutoMobil IMS. All Rights Reserved.
+          <div className="flex flex-col sm:flex-row items-center gap-2 sm:gap-4 text-xs text-muted-foreground">
+            <span>&copy; {new Date().getFullYear()} AutoMobil. Seluruh Hak Cipta Dilindungi.</span>
+            <span className="hidden sm:inline text-border">&bull;</span>
+            <div className="flex items-center gap-3">
+              <Link to="/terms" className="hover:text-foreground transition-colors underline underline-offset-4 font-medium">
+                Syarat &amp; Ketentuan
+              </Link>
+              <span className="text-border">&bull;</span>
+              <Link to="/privacy" className="hover:text-foreground transition-colors underline underline-offset-4 font-medium">
+                Kebijakan Privasi
+              </Link>
+            </div>
           </div>
         </div>
       </footer>

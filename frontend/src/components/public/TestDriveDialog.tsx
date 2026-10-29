@@ -311,7 +311,7 @@ export const TestDriveDialog: React.FC<TestDriveDialogProps> = ({
                   min={todayStr}
                   value={scheduledDate}
                   onChange={(e) => setScheduledDate(e.target.value)}
-                  className="h-11 rounded-[12px] bg-background border-border text-xs focus-visible:ring-1"
+                  className="h-9 rounded-lg text-xs"
                   disabled={mutation.isPending || !isAvailable}
                 />
               </div>
@@ -327,7 +327,7 @@ export const TestDriveDialog: React.FC<TestDriveDialogProps> = ({
                   required
                   value={scheduledTime}
                   onChange={(e) => setScheduledTime(e.target.value)}
-                  className="h-11 w-full px-3 rounded-[12px] bg-background border border-border text-xs text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-50"
+                  className="h-9 w-full px-3 rounded-lg bg-white border border-zinc-200/90 text-xs text-zinc-900 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-zinc-900 disabled:opacity-50"
                   disabled={mutation.isPending || !isAvailable}
                 >
                   {TIME_SLOTS.map((slot) => (
@@ -340,7 +340,7 @@ export const TestDriveDialog: React.FC<TestDriveDialogProps> = ({
             </div>
 
             {/* Invariant TC-DRV-01 Buffer Alert Box */}
-            <div className="p-3 rounded-[14px] bg-muted/40 border border-border text-[11px] text-muted-foreground flex items-start gap-2.5">
+            <div className="p-3 rounded-lg bg-muted/40 border border-border text-[11px] text-muted-foreground flex items-start gap-2.5">
               <Clock className="h-4 w-4 shrink-0 text-foreground mt-0.5" />
               <p className="leading-relaxed">
                 {t('testDrive.bufferWarning')}
@@ -362,7 +362,7 @@ export const TestDriveDialog: React.FC<TestDriveDialogProps> = ({
                 value={driverLicenseNo}
                 onChange={(e) => setDriverLicenseNo(e.target.value)}
                 placeholder={t('testDrive.driverLicensePlaceholder')}
-                className="h-11 rounded-[12px] bg-background border-border text-xs font-mono uppercase focus-visible:ring-1"
+                className="h-9 rounded-lg text-xs font-mono uppercase"
                 disabled={mutation.isPending || !isAvailable}
               />
               <span className="text-[10px] text-muted-foreground block pt-0.5">
@@ -382,7 +382,7 @@ export const TestDriveDialog: React.FC<TestDriveDialogProps> = ({
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
                   placeholder={t('testDrive.fullNamePlaceholder')}
-                  className="h-11 rounded-[12px] bg-background border-border text-xs focus-visible:ring-1"
+                  className="h-9 rounded-lg text-xs"
                   disabled={mutation.isPending || !isAvailable}
                 />
               </div>
@@ -397,7 +397,7 @@ export const TestDriveDialog: React.FC<TestDriveDialogProps> = ({
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   placeholder={t('testDrive.phonePlaceholder')}
-                  className="h-11 rounded-[12px] bg-background border-border text-xs focus-visible:ring-1"
+                  className="h-9 rounded-lg text-xs"
                   disabled={mutation.isPending || !isAvailable}
                 />
               </div>
@@ -414,7 +414,7 @@ export const TestDriveDialog: React.FC<TestDriveDialogProps> = ({
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 placeholder={t('testDrive.notesPlaceholder')}
-                className="w-full p-3 rounded-[12px] bg-background border border-border text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring resize-none disabled:opacity-50"
+                className="w-full p-3 rounded-[12px] bg-background border border-border text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring resize-y disabled:opacity-50"
                 disabled={mutation.isPending || !isAvailable}
               />
             </div>

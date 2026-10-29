@@ -209,7 +209,7 @@ export const InquiryDialog: React.FC<InquiryDialogProps> = ({
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 placeholder={t('inquiry.fullNamePlaceholder')}
-                className="h-11 rounded-[12px] bg-background border-border text-xs focus-visible:ring-1"
+                className="h-9 rounded-lg text-xs"
                 disabled={mutation.isPending}
               />
             </div>
@@ -227,7 +227,7 @@ export const InquiryDialog: React.FC<InquiryDialogProps> = ({
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   placeholder={t('inquiry.phonePlaceholder')}
-                  className="h-11 rounded-[12px] bg-background border-border text-xs focus-visible:ring-1"
+                  className="h-9 rounded-lg text-xs"
                   disabled={mutation.isPending}
                 />
               </div>
@@ -242,7 +242,7 @@ export const InquiryDialog: React.FC<InquiryDialogProps> = ({
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder={t('inquiry.emailPlaceholder')}
-                  className="h-11 rounded-[12px] bg-background border-border text-xs focus-visible:ring-1"
+                  className="h-9 rounded-lg text-xs"
                   disabled={mutation.isPending}
                 />
               </div>
@@ -261,7 +261,7 @@ export const InquiryDialog: React.FC<InquiryDialogProps> = ({
                 value={budgetRange}
                 onChange={(e) => setBudgetRange(e.target.value)}
                 placeholder={t('inquiry.budgetPlaceholder')}
-                className="h-11 rounded-[12px] bg-background border-border text-xs font-mono focus-visible:ring-1"
+                className="h-9 rounded-lg text-xs"
                 disabled={mutation.isPending}
               />
             </div>
@@ -278,7 +278,7 @@ export const InquiryDialog: React.FC<InquiryDialogProps> = ({
                 value={inquiryNotes}
                 onChange={(e) => setInquiryNotes(e.target.value)}
                 placeholder={t('inquiry.messagePlaceholder')}
-                className="w-full p-3 rounded-[12px] bg-background border border-border text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring resize-none disabled:opacity-50"
+                className="w-full p-3 rounded-[12px] bg-background border border-border text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring resize-y disabled:opacity-50"
                 disabled={mutation.isPending}
               />
             </div>

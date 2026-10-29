@@ -375,20 +375,20 @@ export const ReportsManagementPage: React.FC = () => {
 
             {/* Date Range & Search Filter */}
             <div className="flex items-center gap-2 flex-wrap">
-              <div className="flex items-center gap-1.5 bg-muted/50 px-2.5 py-1 rounded-[12px] border border-border text-xs">
-                <Calendar className="h-3.5 w-3.5 text-muted-foreground" />
+              <div className="h-9 flex items-center gap-2 bg-white px-3 rounded-lg border border-zinc-200/90 text-xs text-zinc-700 shadow-xs">
+                <Calendar className="h-3.5 w-3.5 text-zinc-400 shrink-0" />
                 <input
                   type="date"
                   value={startDate}
                   onChange={(e) => setStartDate(e.target.value)}
-                  className="bg-transparent border-0 text-xs focus:outline-none"
+                  className="bg-transparent border-0 text-xs text-zinc-700 focus:outline-none cursor-pointer"
                 />
-                <span className="text-muted-foreground">-</span>
+                <span className="text-zinc-400">&ndash;</span>
                 <input
                   type="date"
                   value={endDate}
                   onChange={(e) => setEndDate(e.target.value)}
-                  className="bg-transparent border-0 text-xs focus:outline-none"
+                  className="bg-transparent border-0 text-xs text-zinc-700 focus:outline-none cursor-pointer"
                 />
               </div>
 
@@ -398,7 +398,7 @@ export const ReportsManagementPage: React.FC = () => {
                   placeholder="Cari dalam tabel..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  className="h-9 rounded-[12px] text-xs"
+                  className="h-9"
                 />
               </div>
             </div>
