@@ -78,9 +78,9 @@ AutoMobil adalah **Integrated Dealer Management System (IMS)** berbasis web yang
 - [x] **Fase 4: CRM and Sales Development (Minggu 7–9)** `[COMPLETED]`
 - [x] **Fase 5: Transaction and Financial Development (Minggu 10–11)** `[COMPLETED]`
 - [x] **Fase 6: After-Sales & Workshop Development (Minggu 12–13)** `[COMPLETED - SPRINT 6]`
-- [ ] **Fase 7: Reporting & AI Development (Minggu 14)** `[PENDING]`
-- [ ] **Fase 8: Integration and Quality Assurance (Minggu 15)** `[PENDING]`
-- [ ] **Fase 9: Finalization, Deployment & Documentation (Minggu 16)** `[PENDING]`
+- [x] **Fase 7: Reporting & AI Development (Minggu 14)** `[COMPLETED - SPRINT 7]`
+- [x] **Fase 8: Integration and Quality Assurance (Minggu 15)** `[COMPLETED - SPRINT 8]`
+- [x] **Fase 9: Finalization, Deployment & Documentation (Minggu 16)** `[COMPLETED - SPRINT 8]`
 
 ---
 
@@ -180,10 +180,10 @@ AutoMobil adalah **Integrated Dealer Management System (IMS)** berbasis web yang
 - [x] Model Prisma: `WorkOrder`, `WorkOrderPart`, `SparePartCategory`, `SparePart`, `SparePartStockHistory`.
 - [x] Alokasi stok dua tahap: Pemotongan stok otomatis saat WO beralih ke `IN_PROGRESS` (`ALLOCATION_WORK_ORDER`), dan pengembalian otomatis saat dibatalkan (`RESTOCK_REVERSAL`).
 - [x] Safety Stock Monitoring: Peringatan otomatis jika `stockQuantity <= minStockThreshold`.
-- [ ] Endpoint Work Order: `POST /api/workshop/work-orders`, `POST /api/workshop/work-orders/:id/parts`, `PATCH /api/workshop/work-orders/:id/start`, `PATCH /api/workshop/work-orders/:id/complete`, `PATCH /api/workshop/work-orders/:id/cancel`.
-- [ ] Endpoint Suku Cadang: `GET /api/spare-parts`, `POST /api/spare-parts/:id/adjust-stock`, `GET /api/spare-parts/alerts/low-stock`.
-- [ ] Dasbor antrian servis, penugasan teknisi/mekanik, dan kalkulasi biaya jasa servis di Backoffice Workshop (Revaldi).
-- [ ] Manajemen katalog suku cadang, audit mutasi stok, dan monitor peringatan stok kritis di Backoffice (Revaldi).
+- [x] Endpoint Work Order: `POST /api/workshop/work-orders`, `POST /api/workshop/work-orders/:id/parts`, `PATCH /api/workshop/work-orders/:id/start`, `PATCH /api/workshop/work-orders/:id/complete`, `PATCH /api/workshop/work-orders/:id/cancel`.
+- [x] Endpoint Suku Cadang: `GET /api/spare-parts`, `POST /api/spare-parts/:id/adjust-stock`, `GET /api/spare-parts/alerts/low-stock`.
+- [x] Dasbor antrian servis, penugasan teknisi/mekanik, dan kalkulasi biaya jasa servis di Backoffice Workshop (Revaldi).
+- [x] Manajemen katalog suku cadang, audit mutasi stok, dan monitor peringatan stok kritis di Backoffice (Revaldi).
 
 ### Modul 11: Executive Dashboard & 15 Laporan Operasional
 *Proposal Bab 2.3.10 & 3.10a-b | PIC: Revaldi (Backend & UI Backoffice)*
