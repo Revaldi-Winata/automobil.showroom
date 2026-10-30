@@ -14,9 +14,9 @@ import { AuthModule } from '../auth/auth.module';
 @Module({
   imports: [AuthModule],
   controllers: [
-    VehiclesController,
-    MasterDataController,
     ProcurementsController,
+    MasterDataController,
+    VehiclesController,
   ],
   providers: [
     VehiclesService,

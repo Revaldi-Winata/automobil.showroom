@@ -204,10 +204,10 @@ export const ProcurementsTab: React.FC<ProcurementsTabProps> = ({
 
                   <TableCell>
                     <div className="font-mono text-xs font-bold text-zinc-900 dark:text-zinc-100">
-                      Rp {item.purchaseCost.toLocaleString('id-ID')}
+                      Rp {Number(item.purchaseCost || 0).toLocaleString('id-ID')}
                     </div>
                     <div className="text-[11px] text-zinc-500 font-mono">
-                      Target: Rp {item.targetSellingPrice.toLocaleString('id-ID')}
+                      Target: Rp {Number(item.targetSellingPrice || 0).toLocaleString('id-ID')}
                     </div>
                   </TableCell>
 

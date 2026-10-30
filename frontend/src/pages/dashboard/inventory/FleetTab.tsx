@@ -226,7 +226,7 @@ export const FleetTab: React.FC<FleetTabProps> = ({
                             {v.conditionType === 'BRAND_NEW' ? 'BARU' : 'BEKAS'}
                           </Badge>
                           <span className="text-[10px] text-zinc-400 font-mono">
-                            {v.odometer.toLocaleString('id-ID')} KM
+                            {Number(v.odometer || 0).toLocaleString('id-ID')} KM
                           </span>
                         </div>
                       </div>
@@ -268,11 +268,11 @@ export const FleetTab: React.FC<FleetTabProps> = ({
 
                   <TableCell>
                     <div className="font-mono text-xs font-bold text-zinc-900 dark:text-zinc-100">
-                      Rp {v.price.toLocaleString('id-ID')}
+                      Rp {Number(v.price || 0).toLocaleString('id-ID')}
                     </div>
-                    {v.purchaseCost !== undefined && (role === 'ADMIN' || role === 'INVENTORY_STAFF' || role === 'MANAGEMENT') && (
+                    {v.purchaseCost != null && (role === 'ADMIN' || role === 'INVENTORY_STAFF' || role === 'MANAGEMENT') && (
                       <div className="font-mono text-[10px] text-zinc-500">
-                        HPP: Rp {v.purchaseCost.toLocaleString('id-ID')}
+                        HPP: Rp {Number(v.purchaseCost).toLocaleString('id-ID')}
                       </div>
                     )}
                   </TableCell>

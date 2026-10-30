@@ -149,13 +149,13 @@ export const GateApprovalModal: React.FC<GateApprovalModalProps> = ({
               <div className="flex justify-between items-center text-zinc-600 dark:text-zinc-400">
                 <span>Modal Beli Riil (HPP):</span>
                 <span className="font-mono font-bold text-zinc-900 dark:text-zinc-100">
-                  Rp {procurement.purchaseCost.toLocaleString('id-ID')}
+                  Rp {Number(procurement.purchaseCost || 0).toLocaleString('id-ID')}
                 </span>
               </div>
               <div className="flex justify-between items-center text-zinc-600 dark:text-zinc-400">
                 <span>Estimasi Biaya Rekondisi:</span>
                 <span className="font-mono text-zinc-900 dark:text-zinc-100">
-                  Rp {procurement.estimatedRepairCost.toLocaleString('id-ID')}
+                  Rp {Number(procurement.estimatedRepairCost || 0).toLocaleString('id-ID')}
                 </span>
               </div>
               <div className="flex justify-between items-center text-zinc-600 dark:text-zinc-400">
