@@ -1,5 +1,13 @@
-import { IsNotEmpty, IsString, IsDateString, IsOptional } from 'class-validator';
+import {
+  IsNotEmpty,
+  IsString,
+  IsDateString,
+  IsOptional,
+  IsEnum,
+  IsBoolean,
+} from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { FollowUpMethod } from '@prisma/client';
 
 /**
  * Data Transfer Object untuk pencatatan jadwal dan hasil interaksi tindak lanjut (Follow-Up) prospek.
@@ -21,9 +29,18 @@ export class CreateFollowUpDto {
   @IsDateString({}, { message: 'Format tanggal aktual harus berupa ISO 8601 string.' })
   actualDate?: string;
 
+  @ApiPropertyOptional({
+    description: 'Metode saluran follow-up yang digunakan',
+    enum: FollowUpMethod,
+    default: FollowUpMethod.WHATSAPP_CHAT,
+  })
+  @IsOptional()
+  @IsEnum(FollowUpMethod, { message: 'Metode kontak follow-up tidak valid.' })
+  method?: FollowUpMethod = FollowUpMethod.WHATSAPP_CHAT;
+
   @ApiProperty({
     description: 'Catatan rangkuman hasil interaksi atau agenda panggilan',
-    example: 'Menghubungi pelanggan via telepon untuk mendiskusikan opsi tenor kredit 3 tahun',
+    example: 'Menghubungi pelanggan via WhatsApp untuk mengirimkan ringkasan spek & jadwal visit showroom',
   })
   @IsNotEmpty({ message: 'Catatan interaksi wajib diisi.' })
   @IsString({ message: 'Catatan interaksi harus berupa teks.' })
@@ -31,9 +48,17 @@ export class CreateFollowUpDto {
 
   @ApiPropertyOptional({
     description: 'Ringkasan hasil (outcome) kontak follow-up',
-    example: 'Pelanggan setuju menerima penawaran resmi (Quotation)',
+    example: 'Pelanggan setuju datang melihat unit Sabtu siang',
   })
   @IsOptional()
   @IsString({ message: 'Status hasil harus berupa teks.' })
   outcomeStatus?: string;
+
+  @ApiPropertyOptional({
+    description: 'Apakah kontak ini telah terlaksana dan selesai',
+    default: false,
+  })
+  @IsOptional()
+  @IsBoolean()
+  isCompleted?: boolean = false;
 }

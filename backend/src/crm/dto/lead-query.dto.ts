@@ -23,6 +23,11 @@ export class LeadQueryDto {
   @IsEnum(LeadSource, { message: 'Saluran prospek tidak valid.' })
   source?: LeadSource;
 
+  @ApiPropertyOptional({ description: 'Filter kategori saluran makro (ALL, ONLINE, OFFLINE)', example: 'ONLINE' })
+  @IsOptional()
+  @IsString()
+  channelCategory?: 'ALL' | 'ONLINE' | 'OFFLINE';
+
   @ApiPropertyOptional({ description: 'Kata kunci pencarian nama atau kontak pelanggan', example: 'Budi' })
   @IsOptional()
   @IsString({ message: 'Search query harus berupa teks.' })

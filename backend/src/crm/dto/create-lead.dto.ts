@@ -6,6 +6,7 @@ import {
   IsNumber,
   IsInt,
   Min,
+  Max,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
@@ -27,6 +28,12 @@ export class CreateLeadDto {
   @IsInt({ message: 'Assigned Sales ID harus berupa bilangan bulat.' })
   assignedSalesId?: number;
 
+  @ApiPropertyOptional({ description: 'ID unit fisik kendaraan yang diminati', example: 2 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt({ message: 'Vehicle ID harus berupa bilangan bulat.' })
+  interestedVehicleId?: number;
+
   @ApiPropertyOptional({ description: 'Kanal asal prospek', enum: LeadSource, default: LeadSource.WALK_IN })
   @IsOptional()
   @IsEnum(LeadSource, { message: 'Kanal sumber prospek tidak valid.' })
@@ -36,6 +43,14 @@ export class CreateLeadDto {
   @IsOptional()
   @IsEnum(LeadStatus, { message: 'Status pipeline tidak valid.' })
   status?: LeadStatus;
+
+  @ApiPropertyOptional({ description: 'Skor prioritas (1: Cold, 2: Warm, 3: Hot Deal)', default: 1 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(3)
+  priorityScore?: number;
 
   @ApiPropertyOptional({ description: 'Estimasi anggaran belanja pelanggan dalam IDR', example: 650000000 })
   @IsOptional()

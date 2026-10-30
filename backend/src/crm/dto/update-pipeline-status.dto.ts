@@ -1,6 +1,6 @@
 import { IsNotEmpty, IsEnum, IsOptional, IsString } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { LeadStatus } from '@prisma/client';
+import { LeadStatus, LeadLostReason } from '@prisma/client';
 
 /**
  * Data Transfer Object untuk memperbarui tahapan sales pipeline CRM.
@@ -23,4 +23,20 @@ export class UpdatePipelineStatusDto {
   @IsOptional()
   @IsString({ message: 'Catatan harus berupa teks.' })
   notes?: string;
+
+  @ApiPropertyOptional({
+    description: 'Kategori alasan pembatalan jika status dipindah ke LOST',
+    enum: LeadLostReason,
+  })
+  @IsOptional()
+  @IsEnum(LeadLostReason, { message: 'Kategori alasan pembatalan tidak valid.' })
+  lostReason?: LeadLostReason;
+
+  @ApiPropertyOptional({
+    description: 'Penjelasan rinci mengapa prospek batal membeli',
+    example: 'Beli di showroom tetangga karena dapat diskon tambahan Rp 10 Juta',
+  })
+  @IsOptional()
+  @IsString({ message: 'Rincian pembatalan harus berupa teks.' })
+  lostReasonDetails?: string;
 }

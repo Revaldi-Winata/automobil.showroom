@@ -177,20 +177,30 @@ export const DashboardLayout: React.FC = () => {
         items: [
           {
             id: 'crm-pipeline',
-            title: 'CRM Leads & Pipeline',
+            title: 'Prospek & CRM',
             href: '/dashboard/crm',
             icon: TrendingUp,
             allowedRoles: ['ADMIN', 'SALES', 'SALES_MANAGER', 'MANAGEMENT'],
             children: [
               {
                 id: 'crm-funnel',
-                title: 'Funnel Kanban Pipeline',
-                href: '/dashboard/crm',
+                title: '1. Pipeline Prospek',
+                href: '/dashboard/crm?tab=pipeline',
               },
               {
-                id: 'crm-activity',
-                title: 'Aktivitas & Log Follow-Up',
-                href: '/dashboard/crm?view=activity',
+                id: 'crm-inquiries',
+                title: '2. Pesan Masuk Digital',
+                href: '/dashboard/crm?tab=inquiries',
+              },
+              {
+                id: 'crm-customers',
+                title: '3. Data Pelanggan 360°',
+                href: '/dashboard/crm?tab=customers',
+              },
+              {
+                id: 'crm-activities',
+                title: '4. Jadwal Kontak',
+                href: '/dashboard/crm?tab=activities',
               },
             ],
           },

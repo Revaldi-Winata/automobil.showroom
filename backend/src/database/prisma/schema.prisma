@@ -47,6 +47,8 @@ model User {
   inspectionsAssigned  VehicleInspectionOrder[]     @relation("InspectionAssignedInspector")
   adminAuditsPerformed VehicleAdministrativeAudit[] @relation("AdminAuditorStaff")
   inboundPhotosUploaded VehicleInboundPhoto[]       @relation("InboundPhotoUploader")
+  answeredInquiries    Inquiry[]                   @relation("InquiryAnsweredBy")
+  followUpsPerformed   FollowUp[]                  @relation("FollowUpSalesStaff")
 
   @@index([role])
   @@index([email])
@@ -98,6 +100,7 @@ model Brand {
   country     String?        @db.VarChar(100)
   logoUrl     String?        @db.VarChar(255)
   models      VehicleModel[]
+  customerWishlists CustomerWishlist[]
   createdAt   DateTime       @default(now())
 }
 
@@ -108,6 +111,7 @@ model VehicleModel {
   name        String           @db.VarChar(100)
   category    String           @db.VarChar(50) // SUV, Sedan, MPV, Hatchback, etc.
   variants    VehicleVariant[]
+  customerWishlists CustomerWishlist[]
   createdAt   DateTime         @default(now())
 
   @@index([brandId])
@@ -165,6 +169,8 @@ model Vehicle {
   statusHistories VehicleStatusHistory[]
   handovers       VehicleHandover[]
   warranties      Warranty[]
+  interestedLeads  Lead[]               @relation("LeadInterestedVehicle")
+  matchedWishlists CustomerWishlist[]   @relation("WishlistMatchedVehicle")
   workOrders      WorkOrder[]
 
   @@index([status])
@@ -213,8 +219,29 @@ enum LeadSource {
   WEBSITE_CATALOG
   AI_ASSISTANT
   PHONE_INQUIRY
+  WHATSAPP_INQUIRY
+  EXHIBITION_EVENT
+  CORPORATE_OUTBOUND
   SOCIAL_MEDIA
   REFERRAL
+}
+
+enum LeadLostReason {
+  PRICE_TOO_HIGH
+  BOUGHT_OTHER_DEALER
+  LEASING_REJECTED
+  UNRESPONSIVE_COLD
+  POSTPONED_PURCHASE
+  DESIRED_UNIT_SOLD_OUT
+  OTHER
+}
+
+enum FollowUpMethod {
+  WHATSAPP_CHAT
+  PHONE_CALL
+  SHOWROOM_VISIT
+  TEST_DRIVE_SESSION
+  EMAIL_OFFER
 }
 
 enum LeadStatus {
@@ -238,6 +265,7 @@ model Customer {
   email           String?                 @db.VarChar(191)
   address         String?                 @db.Text
   city            String?                 @db.VarChar(100)
+  occupation      String?                 @db.VarChar(100)
   classification  CustomerClassification  @default(INDIVIDUAL_REGULAR)
   createdAt       DateTime                @default(now())
   updatedAt       DateTime                @updatedAt
@@ -247,6 +275,7 @@ model Customer {
   bookings        Booking[]
   salesOrders     SalesOrder[]
   workOrders      WorkOrder[]
+  wishlists       CustomerWishlist[]
   serviceReminders ServiceReminder[]
 
   @@index([phone])
@@ -254,49 +283,95 @@ model Customer {
 }
 
 model Lead {
-  id              Int          @id @default(autoincrement())
-  customerId      Int
-  customer        Customer     @relation(fields: [customerId], references: [id], onDelete: Cascade)
-  assignedSalesId Int?
-  assignedSales   User?        @relation("SalesAssignedLeads", fields: [assignedSalesId], references: [id], onDelete: SetNull)
-  source          LeadSource   @default(WEBSITE_CATALOG)
-  status          LeadStatus   @default(LEAD)
-  budgetRange     Decimal?     @db.Decimal(15, 2)
-  notes           String?      @db.Text
-  createdAt       DateTime     @default(now())
-  updatedAt       DateTime     @updatedAt
+  id                  Int             @id @default(autoincrement())
+  leadCode            String?         @unique @db.VarChar(50)
+  customerId          Int
+  customer            Customer        @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  assignedSalesId     Int?
+  assignedSales       User?           @relation("SalesAssignedLeads", fields: [assignedSalesId], references: [id], onDelete: SetNull)
+  interestedVehicleId Int?
+  interestedVehicle   Vehicle?        @relation("LeadInterestedVehicle", fields: [interestedVehicleId], references: [id], onDelete: SetNull)
+  source              LeadSource      @default(WEBSITE_CATALOG)
+  status              LeadStatus      @default(LEAD)
+  priorityScore       Int             @default(1) // 1: Cold, 2: Warm, 3: Hot Deal
+  budgetRange         Decimal?        @db.Decimal(15, 2)
+  notes               String?         @db.Text
+  lostReason          LeadLostReason?
+  lostReasonDetails   String?         @db.VarChar(255)
+  lostAt              DateTime?
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
 
-  inquiries       Inquiry[]
-  followUps       FollowUp[]
-  quotations      Quotation[]
+  inquiries           Inquiry[]
+  followUps           FollowUp[]
+  quotations          Quotation[]
 
   @@index([status])
+  @@index([source])
   @@index([assignedSalesId])
   @@index([customerId])
+  @@index([interestedVehicleId])
 }
 
 model Inquiry {
-  id           Int      @id @default(autoincrement())
+  id           Int         @id @default(autoincrement())
   leadId       Int
-  lead         Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
-  inquiryNotes String   @db.Text
-  isAnswered   Boolean  @default(false)
-  createdAt    DateTime @default(now())
+  lead         Lead        @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  subject      String?     @db.VarChar(150)
+  inquiryNotes String      @db.Text
+  source       LeadSource  @default(WEBSITE_CATALOG)
+  isAnswered   Boolean     @default(false)
+  answeredAt   DateTime?
+  answeredById Int?
+  answeredBy   User?       @relation("InquiryAnsweredBy", fields: [answeredById], references: [id], onDelete: SetNull)
+  createdAt    DateTime    @default(now())
 
   @@index([leadId])
+  @@index([isAnswered])
 }
 
 model FollowUp {
-  id              Int       @id @default(autoincrement())
+  id              Int            @id @default(autoincrement())
   leadId          Int
-  lead            Lead      @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  lead            Lead           @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  salesStaffId    Int?
+  salesStaff      User?          @relation("FollowUpSalesStaff", fields: [salesStaffId], references: [id], onDelete: SetNull)
+  method          FollowUpMethod @default(WHATSAPP_CHAT)
   scheduledDate   DateTime
   actualDate      DateTime?
-  notes           String    @db.Text
-  outcomeStatus   String?   @db.VarChar(100) // e.g. "Customer requested quotation"
-  createdAt       DateTime  @default(now())
+  notes           String         @db.Text
+  outcomeStatus   String?        @db.VarChar(100) // e.g. "Customer requested quotation"
+  isCompleted     Boolean        @default(false)
+  createdAt       DateTime       @default(now())
 
   @@index([leadId])
+  @@index([salesStaffId])
+  @@index([isCompleted])
+}
+
+// 5. Preferensi Mobil Idaman Konsumen (Wishlist Auto-Matching Engine)
+model CustomerWishlist {
+  id                  Int               @id @default(autoincrement())
+  customerId          Int
+  customer            Customer          @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  desiredBrandId      Int?
+  desiredBrand        Brand?            @relation(fields: [desiredBrandId], references: [id], onDelete: SetNull)
+  desiredModelId      Int?
+  desiredModel        VehicleModel?     @relation(fields: [desiredModelId], references: [id], onDelete: SetNull)
+  desiredYearMin      Int?
+  desiredYearMax      Int?
+  desiredColor        String?           @db.VarChar(50)
+  desiredTransmission TransmissionType?
+  maxBudget           Decimal?          @db.Decimal(15, 2)
+  isMatched           Boolean           @default(false)
+  matchedVehicleId    Int?              // ID unit fisik Modul 01 saat stok tiba
+  matchedVehicle      Vehicle?          @relation("WishlistMatchedVehicle", fields: [matchedVehicleId], references: [id], onDelete: SetNull)
+  notes               String?           @db.VarChar(255)
+  createdAt           DateTime          @default(now())
+  updatedAt           DateTime          @updatedAt
+
+  @@index([customerId])
+  @@index([isMatched])
 }
 
 // ==========================================

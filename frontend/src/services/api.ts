@@ -1,6 +1,15 @@
 import axios from 'axios';
 import { AuthResponse, RegisterResponse, User } from '../types/auth';
-import type { LeadQueryParams, CreateLeadPayload, UpdatePipelineStatusPayload, AssignLeadPayload, CreateFollowUpPayload } from '../types/crm';
+import type {
+  LeadQueryParams,
+  CreateLeadPayload,
+  UpdatePipelineStatusPayload,
+  AssignLeadPayload,
+  CreateFollowUpPayload,
+  QuickWalkInPayload,
+  CreateWishlistPayload,
+  CreateCustomerPayload,
+} from '../types/crm';
 export * from '../types/crm';
 import { VehicleListItem, VehicleDetail, VehicleFilterParams, Brand, VehicleModel, VehicleVariant, VehicleStatus } from '../types/vehicle';
 
@@ -273,6 +282,62 @@ export const crmApi = {
   },
   createFollowUp: async (id: number, payload: CreateFollowUpPayload) => {
     const res = await api.post(`/crm/leads/${id}/follow-ups`, payload);
+    return res.data;
+  },
+  createQuickWalkIn: async (payload: QuickWalkInPayload) => {
+    const res = await api.post('/crm/leads/walk-in', payload);
+    return res.data;
+  },
+  revealContact: async (id: number) => {
+    const res = await api.post(`/crm/leads/${id}/reveal-contact`);
+    return res.data;
+  },
+  roundRobinAssign: async (id: number) => {
+    const res = await api.post(`/crm/leads/${id}/round-robin`);
+    return res.data;
+  },
+  getInquiries: async (isAnswered?: boolean) => {
+    const res = await api.get('/crm/inquiries', {
+      params: isAnswered !== undefined ? { isAnswered } : undefined,
+    });
+    return res.data;
+  },
+  answerInquiry: async (id: number) => {
+    const res = await api.patch(`/crm/inquiries/${id}/answer`);
+    return res.data;
+  },
+  getActivities: async (params?: { scheduledDate?: string; isCompleted?: boolean }) => {
+    const res = await api.get('/crm/activities', { params });
+    return res.data;
+  },
+  completeFollowUp: async (id: number, outcomeNotes: string) => {
+    const res = await api.patch(`/crm/follow-ups/${id}/complete`, { outcomeNotes });
+    return res.data;
+  },
+  getCustomers: async (params?: { search?: string; classification?: string; page?: number; limit?: number }) => {
+    const res = await api.get('/crm/customers', { params });
+    return res.data;
+  },
+  getCustomerById: async (id: number) => {
+    const res = await api.get(`/crm/customers/${id}`);
+    return res.data;
+  },
+  createCustomer: async (payload: CreateCustomerPayload) => {
+    const res = await api.post('/crm/customers', payload);
+    return res.data;
+  },
+  updateCustomer: async (id: number, payload: Partial<CreateCustomerPayload>) => {
+    const res = await api.patch(`/crm/customers/${id}`, payload);
+    return res.data;
+  },
+  createWishlist: async (customerId: number, payload: CreateWishlistPayload) => {
+    const res = await api.post(`/crm/customers/${customerId}/wishlist`, payload);
+    return res.data;
+  },
+  getWishlistMatches: async (wishlistId?: number) => {
+    const res = await api.get('/crm/wishlists/matches', {
+      params: wishlistId ? { wishlistId } : undefined,
+    });
     return res.data;
   },
 };

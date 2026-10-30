@@ -18,8 +18,32 @@ export type LeadSource =
   | 'WEBSITE_CATALOG'
   | 'AI_ASSISTANT'
   | 'PHONE_INQUIRY'
+  | 'WHATSAPP_INQUIRY'
+  | 'EXHIBITION_EVENT'
+  | 'CORPORATE_OUTBOUND'
   | 'SOCIAL_MEDIA'
   | 'REFERRAL';
+
+export type FollowUpMethod =
+  | 'WHATSAPP_CHAT'
+  | 'PHONE_CALL'
+  | 'SHOWROOM_VISIT'
+  | 'TEST_DRIVE_SESSION'
+  | 'EMAIL_OFFER';
+
+export type LeadLostReason =
+  | 'PRICE_TOO_HIGH'
+  | 'BOUGHT_OTHER_DEALER'
+  | 'LEASING_REJECTED'
+  | 'UNRESPONSIVE_COLD'
+  | 'POSTPONED_PURCHASE'
+  | 'DESIRED_UNIT_SOLD_OUT'
+  | 'OTHER';
+
+export type CustomerClassification =
+  | 'INDIVIDUAL_REGULAR'
+  | 'INDIVIDUAL_VIP'
+  | 'CORPORATE';
 
 export interface CrmCustomer {
   id: number;
@@ -29,8 +53,23 @@ export interface CrmCustomer {
   identityNumber?: string | null;
   address?: string | null;
   city?: string | null;
-  classification?: string;
+  occupation?: string | null;
+  classification?: CustomerClassification;
+  isMasked?: boolean;
   createdAt?: string;
+  updatedAt?: string;
+  _count?: {
+    leads: number;
+    bookings: number;
+    salesOrders: number;
+    testDrives: number;
+    wishlists: number;
+  };
+  leads?: Lead[];
+  wishlists?: CrmWishlist[];
+  testDrives?: any[];
+  bookings?: any[];
+  salesOrders?: any[];
 }
 
 export interface CrmSalesUser {
@@ -44,19 +83,29 @@ export interface CrmSalesUser {
 export interface CrmInquiry {
   id: number;
   leadId: number;
+  subject?: string | null;
   inquiryNotes: string;
+  source?: LeadSource;
   isAnswered: boolean;
+  answeredAt?: string | null;
+  answeredBy?: { id: number; fullName: string } | null;
   createdAt: string;
+  lead?: Lead;
 }
 
 export interface CrmFollowUp {
   id: number;
   leadId: number;
+  salesStaffId?: number | null;
+  salesStaff?: { id: number; fullName: string; email: string } | null;
+  method?: FollowUpMethod;
   scheduledDate: string;
   actualDate?: string | null;
   notes: string;
   outcomeStatus?: string | null;
+  isCompleted?: boolean;
   createdAt: string;
+  lead?: Lead;
 }
 
 export interface CrmQuotationVehicle {
@@ -92,16 +141,65 @@ export interface CrmQuotation {
   vehicle?: CrmQuotationVehicle;
 }
 
+export interface CrmWishlist {
+  id: number;
+  customerId: number;
+  customer?: CrmCustomer;
+  desiredBrandId?: number | null;
+  desiredBrand?: { id: number; name: string } | null;
+  desiredModelId?: number | null;
+  desiredModel?: { id: number; name: string } | null;
+  desiredYearMin?: number | null;
+  desiredYearMax?: number | null;
+  desiredColor?: string | null;
+  desiredTransmission?: string | null;
+  maxBudget?: number | string | null;
+  isMatched: boolean;
+  matchedVehicleId?: number | null;
+  matchedVehicle?: any | null;
+  notes?: string | null;
+  createdAt: string;
+  updatedAt?: string;
+}
+
 export interface Lead {
   id: number;
+  leadCode?: string | null;
   customerId: number;
   customer: CrmCustomer;
   assignedSalesId?: number | null;
   assignedSales?: CrmSalesUser | null;
+  interestedVehicleId?: number | null;
+  interestedVehicle?: {
+    id: number;
+    vin: string;
+    plateNumber?: string | null;
+    color: string;
+    manufactureYear: number;
+    price: number | string;
+    status: string;
+    conditionType?: string;
+    platePolicy?: string | null;
+    taxAnnualExpiryDate?: string | null;
+    variant?: {
+      name: string;
+      model?: {
+        name: string;
+        brand?: {
+          name: string;
+        };
+      };
+    };
+    photos?: Array<{ id: number; photoUrl: string; isPrimary: boolean }>;
+  } | null;
   source: LeadSource;
   status: LeadStatus;
+  priorityScore?: number;
   budgetRange?: number | string | null;
   notes?: string | null;
+  lostReason?: LeadLostReason | null;
+  lostReasonDetails?: string | null;
+  lostAt?: string | null;
   createdAt: string;
   updatedAt: string;
   _count?: {
@@ -117,12 +215,14 @@ export interface Lead {
 export interface PipelineSummary {
   total: number;
   byStatus: Record<LeadStatus, number>;
+  byStatusValues?: Record<LeadStatus, number>;
 }
 
 export interface LeadQueryParams {
   status?: LeadStatus;
   assignedSalesId?: number;
   source?: LeadSource;
+  channelCategory?: 'ALL' | 'ONLINE' | 'OFFLINE';
   search?: string;
   page?: number;
   limit?: number;
@@ -131,15 +231,31 @@ export interface LeadQueryParams {
 export interface CreateLeadPayload {
   customerId: number;
   assignedSalesId?: number;
+  interestedVehicleId?: number;
   source?: LeadSource;
   status?: LeadStatus;
+  priorityScore?: number;
   budgetRange?: number;
+  notes?: string;
+}
+
+export interface QuickWalkInPayload {
+  fullName: string;
+  phone: string;
+  email?: string;
+  occupation?: string;
+  interestedVehicleId?: number;
+  budgetRange?: number;
+  priorityScore?: number;
+  source?: LeadSource;
   notes?: string;
 }
 
 export interface UpdatePipelineStatusPayload {
   status: LeadStatus;
   notes?: string;
+  lostReason?: LeadLostReason;
+  lostReasonDetails?: string;
 }
 
 export interface AssignLeadPayload {
@@ -149,18 +265,31 @@ export interface AssignLeadPayload {
 export interface CreateFollowUpPayload {
   scheduledDate: string;
   actualDate?: string;
+  method?: FollowUpMethod;
   notes: string;
   outcomeStatus?: string;
+  isCompleted?: boolean;
 }
 
-export interface CreateWalkInLeadPayload {
+export interface CreateWishlistPayload {
+  customerId: number;
+  desiredBrandId?: number;
+  desiredModelId?: number;
+  desiredYearMin?: number;
+  desiredYearMax?: number;
+  desiredColor?: string;
+  desiredTransmission?: string;
+  maxBudget?: number;
+  notes?: string;
+}
+
+export interface CreateCustomerPayload {
   fullName: string;
   phone: string;
   email?: string;
-  inquiryNotes: string;
-  source?: LeadSource;
-  budgetRange?: number;
-  assignedSalesId?: number;
-  notes?: string;
-  status?: LeadStatus;
+  identityNumber?: string;
+  address?: string;
+  city?: string;
+  occupation?: string;
+  classification?: CustomerClassification;
 }

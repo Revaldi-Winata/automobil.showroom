@@ -10,6 +10,7 @@ interface KanbanColumnProps {
   leads: Lead[];
   onSelectLead: (lead: Lead) => void;
   onMoveStage: (leadId: number, targetStatus: LeadStatus) => void;
+  onRoundRobinAssign?: (leadId: number) => void;
   draggingLeadId: number | null;
   setDraggingLeadId: (id: number | null) => void;
 }
@@ -30,6 +31,7 @@ export const KanbanColumn: React.FC<KanbanColumnProps> = ({
   leads,
   onSelectLead,
   onMoveStage,
+  onRoundRobinAssign,
   draggingLeadId,
   setDraggingLeadId,
 }) => {
@@ -113,6 +115,7 @@ export const KanbanColumn: React.FC<KanbanColumnProps> = ({
               lead={lead}
               onSelect={onSelectLead}
               onMoveStage={onMoveStage}
+              onRoundRobinAssign={onRoundRobinAssign}
               isDragging={draggingLeadId === lead.id}
               onDragStart={(_e, l) => setDraggingLeadId(l.id)}
             />
