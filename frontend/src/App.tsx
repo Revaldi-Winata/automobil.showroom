@@ -24,7 +24,11 @@ import { RegisterPage } from './pages/auth/RegisterPage';
 
 // Dashboard Pages
 import { DashboardOverviewPage } from './pages/dashboard/DashboardOverviewPage';
-import { InventoryManagementPage } from './pages/dashboard/InventoryManagementPage';
+import { StockPage } from './pages/dashboard/inventory/StockPage';
+import { ProcurementPage } from './pages/dashboard/inventory/ProcurementPage';
+import { InspectionsPage } from './pages/dashboard/inventory/InspectionsPage';
+import { ApprovalsPage } from './pages/dashboard/inventory/ApprovalsPage';
+import { MasterDataPage } from './pages/dashboard/inventory/MasterDataPage';
 import { UsersManagementPage } from './pages/dashboard/UsersManagementPage';
 import { CrmPipelinePage } from './pages/dashboard/CrmPipelinePage';
 import { TestDrivesPage } from './pages/dashboard/TestDrivesPage';
@@ -107,7 +111,12 @@ export const App: React.FC = () => {
                       <Route path="/dashboard/crm" element={<CrmPipelinePage />} />
                       <Route path="/dashboard/test-drives" element={<TestDrivesPage />} />
                       <Route path="/dashboard/sales" element={<SalesManagementPage />} />
-                      <Route path="/dashboard/inventory" element={<InventoryManagementPage />} />
+                      <Route path="/dashboard/inventory" element={<Navigate to="/dashboard/inventory/stock" replace />} />
+                      <Route path="/dashboard/inventory/stock" element={<StockPage />} />
+                      <Route path="/dashboard/inventory/procurement" element={<ProcurementPage />} />
+                      <Route path="/dashboard/inventory/inspections" element={<InspectionsPage />} />
+                      <Route path="/dashboard/inventory/approvals" element={<ApprovalsPage />} />
+                      <Route path="/dashboard/inventory/master-data" element={<MasterDataPage />} />
                       <Route path="/dashboard/finance" element={<FinanceManagementPage />} />
                       <Route path="/dashboard/workshop" element={<WorkshopManagementPage />} />
                       <Route path="/dashboard/after-sales" element={<AfterSalesManagementPage />} />

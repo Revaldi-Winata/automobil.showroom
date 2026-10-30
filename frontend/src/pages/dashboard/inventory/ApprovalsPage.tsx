@@ -1,0 +1,282 @@
+import React, { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { procurementApi } from '../../../services/api';
+import { VehicleProcurementItem } from '../../../types/vehicle';
+import { useAuth } from '../../../context/AuthContext';
+import { GateApprovalModal } from './GateApprovalModal';
+import { Input } from '../../../components/ui/input';
+import { Button } from '../../../components/ui/button';
+import { Badge } from '../../../components/ui/badge';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../components/ui/select';
+import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '../../../components/ui/table';
+import {
+  ShieldCheck,
+  Search,
+  CheckCircle2,
+  XCircle,
+  Clock,
+  FileCheck2,
+} from 'lucide-react';
+
+export const ApprovalsPage: React.FC = () => {
+  const { role } = useAuth();
+
+  const [search, setSearch] = useState('');
+  const [decisionFilter, setDecisionFilter] = useState('ALL');
+  const [selectedItem, setSelectedItem] = useState<VehicleProcurementItem | null>(null);
+  const [approvalModalOpen, setApprovalModalOpen] = useState(false);
+
+  // Fetch Procurements
+  const { data: procurementsData, isLoading } = useQuery({
+    queryKey: ['approvals-list', search, decisionFilter],
+    queryFn: () => procurementApi.getProcurements({ limit: 100 }),
+  });
+
+  const allItems: VehicleProcurementItem[] = procurementsData?.data || [];
+
+  // Filter items for approval view
+  const items = allItems.filter((item) => {
+    const s = search.toLowerCase();
+    const matchSearch =
+      !search ||
+      item.ticketNumber.toLowerCase().includes(s) ||
+      item.vin.toLowerCase().includes(s) ||
+      item.brandName.toLowerCase().includes(s) ||
+      item.modelName.toLowerCase().includes(s) ||
+      (item.vendorName && item.vendorName.toLowerCase().includes(s));
+
+    const matchDecision =
+      decisionFilter === 'ALL' ||
+      (decisionFilter === 'PENDING' && item.stage === 'PENDING_APPROVAL') ||
+      (decisionFilter === 'APPROVED' && item.stage === 'APPROVED') ||
+      (decisionFilter === 'REJECTED' && item.stage === 'REJECTED');
+
+    return matchSearch && matchDecision;
+  });
+
+  // Telemetry Counts
+  const pendingCount = allItems.filter((i) => i.stage === 'PENDING_APPROVAL').length;
+  const approvedCount = allItems.filter((i) => i.stage === 'APPROVED').length;
+  const rejectedCount = allItems.filter((i) => i.stage === 'REJECTED').length;
+
+  const handleOpenApproval = (item: VehicleProcurementItem) => {
+    setSelectedItem(item);
+    setApprovalModalOpen(true);
+  };
+
+  const getStageBadge = (stage: string) => {
+    switch (stage) {
+      case 'PENDING_APPROVAL':
+        return <Badge className="bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30 text-[10px] font-mono">MENUNGGU MANAJER</Badge>;
+      case 'APPROVED':
+        return <Badge className="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 text-[10px] font-mono">DISETUJUI MASUK STOK</Badge>;
+      case 'REJECTED':
+        return <Badge className="bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/30 text-[10px] font-mono">DITOLAK / RETUR</Badge>;
+      default:
+        return <Badge variant="outline" className="text-[10px] font-mono">{stage}</Badge>;
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Header Bar */}
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-xl font-bold tracking-tight text-foreground flex items-center gap-2">
+            <ShieldCheck className="h-6 w-6 text-primary" />
+            <span>Persetujuan Masuk Stok (Gatekeeper Approval)</span>
+          </h1>
+          <p className="text-xs text-muted-foreground mt-0.5">
+            Meja kerja manajer & direksi: validasi akhir rekonsiliasi dokumen legalitas kantor vs uji fisik lapangan sebelum unit mobil resmi tayang ke inventaris showroom.
+          </p>
+        </div>
+      </div>
+
+      {/* 3 Focused KPI Metric Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+        <div className="p-4 rounded-[18px] bg-card border border-border/70 shadow-xs">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium text-muted-foreground">Menunggu Keputusan Manajer</span>
+            <div className="h-8 w-8 rounded-[10px] bg-amber-500/10 text-amber-600 flex items-center justify-center">
+              <Clock className="h-4 w-4" />
+            </div>
+          </div>
+          <div className="text-2xl font-black font-mono text-foreground mt-2">{pendingCount}</div>
+          <span className="text-[11px] text-amber-600 font-medium">Dokumen & fisik lengkap siap disahkan</span>
+        </div>
+
+        <div className="p-4 rounded-[18px] bg-card border border-border/70 shadow-xs">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium text-muted-foreground">Disetujui Masuk Stok</span>
+            <div className="h-8 w-8 rounded-[10px] bg-emerald-500/10 text-emerald-600 flex items-center justify-center">
+              <CheckCircle2 className="h-4 w-4" />
+            </div>
+          </div>
+          <div className="text-2xl font-black font-mono text-foreground mt-2">{approvedCount}</div>
+          <span className="text-[11px] text-emerald-600 font-medium">Telah terbit ke katalog showroom</span>
+        </div>
+
+        <div className="p-4 rounded-[18px] bg-card border border-border/70 shadow-xs">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium text-muted-foreground">Ditolak / Retur Unit</span>
+            <div className="h-8 w-8 rounded-[10px] bg-rose-500/10 text-rose-600 flex items-center justify-center">
+              <XCircle className="h-4 w-4" />
+            </div>
+          </div>
+          <div className="text-2xl font-black font-mono text-foreground mt-2">{rejectedCount}</div>
+          <span className="text-[11px] text-rose-600 font-medium">Batal intake karena cacat/surat bermasalah</span>
+        </div>
+      </div>
+
+      {/* Filter Toolbar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 bg-card p-4 rounded-[18px] border border-border/70">
+        <div className="flex flex-wrap items-center gap-2 flex-1">
+          <div className="relative min-w-[200px] max-w-xs flex-1">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+            <Input
+              placeholder="Cari nomor tiket, VIN, atau merk..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="pl-9 h-9 text-xs rounded-[10px] bg-background border-border/70"
+            />
+          </div>
+
+          <Select value={decisionFilter} onValueChange={setDecisionFilter}>
+            <SelectTrigger className="w-[180px] h-9 text-xs rounded-[10px] bg-background border-border/70">
+              <SelectValue placeholder="Status Persetujuan" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ALL">Semua Status</SelectItem>
+              <SelectItem value="PENDING">Menunggu Persetujuan</SelectItem>
+              <SelectItem value="APPROVED">Disetujui Masuk Stok</SelectItem>
+              <SelectItem value="REJECTED">Ditolak / Retur</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div className="text-xs text-muted-foreground font-mono">
+          Total Antrean: <span className="font-bold text-foreground">{items.length}</span>
+        </div>
+      </div>
+
+      {/* Approvals Table */}
+      <div className="bg-card rounded-[20px] border border-border/70 overflow-hidden shadow-xs">
+        <Table>
+          <TableHeader className="bg-muted/40">
+            <TableRow>
+              <TableHead className="w-14 text-xs font-semibold text-center">ID</TableHead>
+              <TableHead className="text-xs font-semibold">Tiket & Mobil</TableHead>
+              <TableHead className="text-xs font-semibold">Identitas & Plat</TableHead>
+              <TableHead className="text-xs font-semibold">Audit Legalitas Kantor</TableHead>
+              <TableHead className="text-xs font-semibold">Uji Fisik Lapangan</TableHead>
+              <TableHead className="text-xs font-semibold">Analisis Finansial</TableHead>
+              <TableHead className="text-xs font-semibold">Status Gate</TableHead>
+              <TableHead className="text-xs font-semibold text-right">Keputusan Manajer</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {isLoading ? (
+              <TableRow>
+                <TableCell colSpan={8} className="text-center py-10 text-xs text-muted-foreground">
+                  Memuat data persetujuan masuk stok...
+                </TableCell>
+              </TableRow>
+            ) : items.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={8} className="text-center py-12 text-xs text-muted-foreground">
+                  Tidak ada data unit dalam antrean persetujuan dengan filter ini.
+                </TableCell>
+              </TableRow>
+            ) : (
+              items.map((item) => (
+                <TableRow key={item.id} className="hover:bg-muted/30">
+                  <TableCell className="text-center font-mono text-xs font-bold text-muted-foreground">
+                    #{item.id}
+                  </TableCell>
+                  <TableCell>
+                    <div className="font-mono text-xs font-bold text-foreground">
+                      {item.ticketNumber}
+                    </div>
+                    <div className="text-xs font-semibold text-foreground/90 mt-0.5">
+                      {item.brandName} {item.modelName}
+                    </div>
+                    <div className="text-[11px] text-muted-foreground">
+                      {item.variantName} • {item.color}
+                    </div>
+                  </TableCell>
+
+                  <TableCell>
+                    <div className="font-mono text-xs text-foreground">
+                      VIN: {item.vin}
+                    </div>
+                    {item.plateNumber ? (
+                      <Badge variant="outline" className="mt-1 text-[10px] font-mono">
+                        {item.plateNumber}
+                      </Badge>
+                    ) : (
+                      <span className="text-[11px] text-muted-foreground italic">Unit Baru (Tanpa Plat)</span>
+                    )}
+                  </TableCell>
+
+                  <TableCell>
+                    <div className="text-xs font-medium text-foreground">
+                      {item.bpkbStatus === 'IN_HAND' ? 'BPKB On-Hand' : item.bpkbStatus}
+                    </div>
+                    <div className="text-[11px] text-muted-foreground mt-0.5">
+                      Pajak: {item.stnkStatus === 'ACTIVE' ? 'STNK Hidup' : 'STNK Mati'}
+                    </div>
+                  </TableCell>
+
+                  <TableCell>
+                    {item.latestInspectionGrade ? (
+                      <Badge className="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 text-[10px] font-mono">
+                        {item.latestInspectionGrade}
+                      </Badge>
+                    ) : (
+                      <span className="text-xs text-amber-600 font-mono">Belum Cek Fisik</span>
+                    )}
+                  </TableCell>
+
+                  <TableCell>
+                    <div className="font-mono text-xs font-bold text-foreground">
+                      HPP: Rp {Number(item.purchaseCost || 0).toLocaleString('id-ID')}
+                    </div>
+                    <div className="font-mono text-[11px] text-muted-foreground">
+                      Target: Rp {Number(item.targetSellingPrice || 0).toLocaleString('id-ID')}
+                    </div>
+                  </TableCell>
+
+                  <TableCell>
+                    {getStageBadge(item.stage)}
+                  </TableCell>
+
+                  <TableCell className="text-right">
+                    {(role === 'MANAGEMENT' || role === 'ADMIN') && (
+                      <Button
+                        size="sm"
+                        onClick={() => handleOpenApproval(item)}
+                        disabled={item.stage === 'APPROVED'}
+                        className="rounded-[10px] h-8 text-xs font-semibold gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+                      >
+                        <FileCheck2 className="h-3.5 w-3.5" />
+                        <span>{item.stage === 'APPROVED' ? 'Sudah Disahkan' : 'Tinjau & Putuskan'}</span>
+                      </Button>
+                    )}
+                  </TableCell>
+                </TableRow>
+              ))
+            )}
+          </TableBody>
+        </Table>
+      </div>
+
+      {/* Gate Approval Modal Dialog */}
+      <GateApprovalModal
+        open={approvalModalOpen}
+        onOpenChange={setApprovalModalOpen}
+        procurement={selectedItem}
+      />
+    </div>
+  );
+};
+export default ApprovalsPage;

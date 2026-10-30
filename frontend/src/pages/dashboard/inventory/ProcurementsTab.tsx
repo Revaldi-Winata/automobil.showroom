@@ -148,6 +148,7 @@ export const ProcurementsTab: React.FC<ProcurementsTabProps> = ({
         <Table>
           <TableHeader className="bg-zinc-50/75 dark:bg-zinc-900/50">
             <TableRow>
+              <TableHead className="w-14 text-xs font-semibold text-center">ID</TableHead>
               <TableHead className="text-xs font-semibold">Tiket & Mobil</TableHead>
               <TableHead className="text-xs font-semibold">Kondisi & Sumber</TableHead>
               <TableHead className="text-xs font-semibold">Penjual / Vendor</TableHead>
@@ -159,19 +160,22 @@ export const ProcurementsTab: React.FC<ProcurementsTabProps> = ({
           <TableBody>
             {isLoading ? (
               <TableRow>
-                <TableCell colSpan={6} className="text-center py-10 text-xs text-zinc-500">
+                <TableCell colSpan={7} className="text-center py-10 text-xs text-zinc-500">
                   Memuat antrean pengadaan unit...
                 </TableCell>
               </TableRow>
             ) : items.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={6} className="text-center py-12 text-xs text-zinc-500">
+                <TableCell colSpan={7} className="text-center py-12 text-xs text-zinc-500">
                   Belum ada unit dalam antrean pengadaan staging.
                 </TableCell>
               </TableRow>
             ) : (
               items.map((item) => (
                 <TableRow key={item.id} className="hover:bg-zinc-50/50 dark:hover:bg-zinc-900/30">
+                  <TableCell className="text-center font-mono text-xs font-bold text-muted-foreground">
+                    #{item.id}
+                  </TableCell>
                   <TableCell>
                     <div className="font-mono text-xs font-bold text-zinc-900 dark:text-zinc-100">
                       {item.ticketNumber}

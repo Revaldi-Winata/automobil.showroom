@@ -65,6 +65,7 @@ export const MasterDataTab: React.FC<MasterDataTabProps> = ({ variants, brands }
         <Table>
           <TableHeader className="bg-zinc-50/75 dark:bg-zinc-900/50">
             <TableRow>
+              <TableHead className="w-14 text-xs font-semibold text-center">ID</TableHead>
               <TableHead className="text-xs font-semibold">Brand & Model</TableHead>
               <TableHead className="text-xs font-semibold">Nama Varian Teknis</TableHead>
               <TableHead className="text-xs font-semibold">Transmisi & Bahan Bakar</TableHead>
@@ -75,13 +76,16 @@ export const MasterDataTab: React.FC<MasterDataTabProps> = ({ variants, brands }
           <TableBody>
             {filtered.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={5} className="text-center py-10 text-xs text-zinc-500">
+                <TableCell colSpan={6} className="text-center py-10 text-xs text-zinc-500">
                   Tidak ada varian teknis yang sesuai pencarian.
                 </TableCell>
               </TableRow>
             ) : (
               filtered.map((v) => (
                 <TableRow key={v.id} className="hover:bg-zinc-50/50 dark:hover:bg-zinc-900/30">
+                  <TableCell className="text-center font-mono text-xs font-bold text-muted-foreground">
+                    #{v.id}
+                  </TableCell>
                   <TableCell>
                     <div className="font-semibold text-xs text-zinc-900 dark:text-zinc-100">
                       {v.model?.brand?.name} {v.model?.name}

@@ -176,6 +176,7 @@ export const FleetTab: React.FC<FleetTabProps> = ({
         <Table>
           <TableHeader className="bg-zinc-50/75 dark:bg-zinc-900/50">
             <TableRow>
+              <TableHead className="w-14 text-xs font-semibold text-center">ID</TableHead>
               <TableHead className="text-xs font-semibold">Mobil & Varian</TableHead>
               <TableHead className="text-xs font-semibold">Identitas & Plat</TableHead>
               <TableHead className="text-xs font-semibold">Legalitas BPKB & Pajak</TableHead>
@@ -188,19 +189,22 @@ export const FleetTab: React.FC<FleetTabProps> = ({
           <TableBody>
             {isLoading ? (
               <TableRow>
-                <TableCell colSpan={7} className="text-center py-10 text-xs text-zinc-500">
+                <TableCell colSpan={8} className="text-center py-10 text-xs text-zinc-500">
                   Memuat data inventaris showroom...
                 </TableCell>
               </TableRow>
             ) : vehicles.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={7} className="text-center py-12 text-xs text-zinc-500">
+                <TableCell colSpan={8} className="text-center py-12 text-xs text-zinc-500">
                   Tidak ada kendaraan yang sesuai dengan kriteria filter pencarian.
                 </TableCell>
               </TableRow>
             ) : (
               vehicles.map((v) => (
                 <TableRow key={v.id} className="hover:bg-zinc-50/50 dark:hover:bg-zinc-900/30">
+                  <TableCell className="text-center font-mono text-xs font-bold text-muted-foreground">
+                    #{v.id}
+                  </TableCell>
                   <TableCell>
                     <div className="flex items-center gap-3">
                       {v.primaryPhoto ? (
