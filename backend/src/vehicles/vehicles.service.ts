@@ -8,7 +8,13 @@ import { PrismaService } from '../database/prisma.service';
 import { CreateVehicleDto } from './dto/create-vehicle.dto';
 import { UpdateVehicleStatusDto } from './dto/update-vehicle-status.dto';
 import { VehicleQueryDto } from './dto/vehicle-query.dto';
-import { VehicleStatus, Prisma } from '@prisma/client';
+import {
+  VehicleStatus,
+  Prisma,
+  VehicleConditionType,
+  BpkbLegalStatus,
+  StnkStatus,
+} from '@prisma/client';
 
 /**
  * Service pengelola inventaris fisik kendaraan showroom AutoMobil IMS.
@@ -68,6 +74,17 @@ export class VehiclesService {
       where.price = {};
       if (query.minPrice !== undefined) where.price.gte = new Prisma.Decimal(query.minPrice);
       if (query.maxPrice !== undefined) where.price.lte = new Prisma.Decimal(query.maxPrice);
+    }
+
+    // 3.1. Filter atribut pasar lokal Indonesia
+    if (query.conditionType) {
+      where.conditionType = query.conditionType;
+    }
+    if (query.platePolicy) {
+      where.platePolicy = query.platePolicy;
+    }
+    if (query.bpkbStatus) {
+      where.bpkbStatus = query.bpkbStatus;
     }
 
     // 4. Filter teks pencarian (search keyword)
@@ -132,6 +149,14 @@ export class VehiclesService {
         manufactureYear: v.manufactureYear,
         price: Number(v.price),
         status: v.status,
+        conditionType: v.conditionType,
+        bpkbStatus: v.bpkbStatus,
+        stnkStatus: v.stnkStatus,
+        taxAnnualExpiryDate: v.taxAnnualExpiryDate,
+        taxFiveYearExpiryYear: v.taxFiveYearExpiryYear,
+        platePolicy: v.platePolicy,
+        yardSlotLocation: v.yardSlotLocation,
+        purchaseCost: isStaff ? (v.purchaseCost ? Number(v.purchaseCost) : null) : undefined,
         description: v.description,
         isTradeInStock: v.isTradeInStock,
         primaryPhoto,
@@ -220,6 +245,7 @@ export class VehiclesService {
       data: {
         ...vehicle,
         price: Number(vehicle.price),
+        purchaseCost: isStaff ? (vehicle.purchaseCost ? Number(vehicle.purchaseCost) : null) : undefined,
         variant: safeVariant,
       },
     };
@@ -280,6 +306,14 @@ export class VehiclesService {
           manufactureYear: dto.manufactureYear,
           price: dto.price,
           status: VehicleStatus.AVAILABLE,
+          conditionType: dto.conditionType || VehicleConditionType.BRAND_NEW,
+          bpkbStatus: dto.bpkbStatus || BpkbLegalStatus.IN_HAND,
+          stnkStatus: dto.stnkStatus || StnkStatus.ACTIVE,
+          taxAnnualExpiryDate: dto.taxAnnualExpiryDate ? new Date(dto.taxAnnualExpiryDate) : null,
+          taxFiveYearExpiryYear: dto.taxFiveYearExpiryYear || null,
+          platePolicy: dto.platePolicy || null,
+          yardSlotLocation: dto.yardSlotLocation || null,
+          purchaseCost: dto.purchaseCost ? new Prisma.Decimal(dto.purchaseCost) : null,
           description: dto.description || null,
           isTradeInStock: dto.isTradeInStock || false,
         },

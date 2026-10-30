@@ -252,14 +252,26 @@ export const DashboardLayout: React.FC = () => {
             children: [
               {
                 id: 'inv-fleet',
-                title: 'Daftar Armada Showroom',
-                href: '/dashboard/inventory',
+                title: 'Stok Mobil Showroom',
+                href: '/dashboard/inventory?tab=fleet',
+              },
+              {
+                id: 'inv-procurements',
+                title: 'Pengadaan Unit (Two-Man Rule)',
+                href: '/dashboard/inventory?tab=procurements',
+                allowedRoles: ['ADMIN', 'INVENTORY_STAFF', 'WORKSHOP_STAFF', 'MANAGEMENT'],
               },
               {
                 id: 'inv-add',
-                title: 'Tambah Unit Mobil Baru',
+                title: 'Daftarkan Manifes Baru',
                 href: '/dashboard/inventory?action=add',
                 allowedRoles: ['ADMIN', 'INVENTORY_STAFF'],
+              },
+              {
+                id: 'inv-master',
+                title: 'Master Model & Varian',
+                href: '/dashboard/inventory?tab=master',
+                allowedRoles: ['ADMIN', 'INVENTORY_STAFF', 'MANAGEMENT'],
               },
             ],
           },

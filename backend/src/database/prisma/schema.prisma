@@ -42,6 +42,11 @@ model User {
   assignedWorkOrders   WorkOrder[]          @relation("MechanicAssignedWorkOrders")
   statusHistories      VehicleStatusHistory[]
   auditLogs            AuditLog[]
+  procurementsCreated  VehicleInboundProcurement[]  @relation("ProcurementOfficeStaff")
+  procurementsApproved VehicleInboundProcurement[]  @relation("ProcurementManagerApprover")
+  inspectionsAssigned  VehicleInspectionOrder[]     @relation("InspectionAssignedInspector")
+  adminAuditsPerformed VehicleAdministrativeAudit[] @relation("AdminAuditorStaff")
+  inboundPhotosUploaded VehicleInboundPhoto[]       @relation("InboundPhotoUploader")
 
   @@index([role])
   @@index([email])
@@ -121,6 +126,7 @@ model VehicleVariant {
   seatCapacity   Int             @default(5)
   basePrice      Decimal         @db.Decimal(15, 2)
   vehicles       Vehicle[]
+  inboundProcurements VehicleInboundProcurement[]
   createdAt      DateTime        @default(now())
 
   @@index([modelId])
@@ -140,6 +146,15 @@ model Vehicle {
   status          VehicleStatus   @default(AVAILABLE)
   description     String?         @db.Text
   isTradeInStock  Boolean         @default(false)
+  conditionType   VehicleConditionType @default(BRAND_NEW)
+  bpkbStatus      BpkbLegalStatus @default(IN_HAND)
+  stnkStatus      StnkStatus      @default(ACTIVE)
+  taxAnnualExpiryDate DateTime?
+  taxFiveYearExpiryYear Int?
+  platePolicy     String?         @db.VarChar(10)
+  yardSlotLocation String?        @db.VarChar(50)
+  purchaseCost    Decimal?        @db.Decimal(15, 2)
+  inboundProcurement VehicleInboundProcurement?
   createdAt       DateTime        @default(now())
   updatedAt       DateTime        @updatedAt
 
@@ -737,4 +752,211 @@ model AIChatMessage {
   createdAt    DateTime      @default(now())
 
   @@index([sessionId])
+}
+
+
+// ==========================================
+// 2.1 INBOUND PROCUREMENT & INSPECTION (MODUL 01)
+// ==========================================
+
+enum ProcurementType {
+  BRAND_NEW_FACTORY   // Mobil baru dari ATPM / Pabrikan resmi
+  USED_DIRECT_BUY     // Pembelian langsung mobil bekas dari konsumen
+  USED_TRADE_IN       // Mobil bekas dari transaksi tukar tambah
+  CONSIGNMENT         // Mobil bekas titip jual
+}
+
+enum ProcurementStage {
+  PRE_ADMIN_DRAFT     // Kantor sedang input data manifes & cek surat awal
+  PRE_ADMIN_VERIFIED  // Lolos Cek Administrasi Tahap 1, menunggu kedatangan
+  SCHEDULED_TOWING    // Jadwal towing aktif, armada lapangan bersiap
+  ARRIVED_IN_BAY      // Mobil tiba di showroom, turun dari towing
+  IN_INSPECTION       // Sedang diperiksa tim lapangan
+  INSPECTION_COMPLETE // Cek fisik selesai, menunggu review pasca-administrasi
+  POST_ADMIN_REVIEW   // Cek Administrasi Tahap 2 sedang berlangsung
+  PENDING_APPROVAL    // Masuk meja persetujuan Manajer (Waiting List)
+  APPROVED            // Disetujui resmi: Terbit ke tabel master Vehicle (AVAILABLE)
+  REJECTED            // Ditolak resmi: Retur / Batalkan pembelian
+  CANCELLED           // Batal pra-kedatangan
+}
+
+enum AdminCheckStage {
+  STAGE_1_PRE_ARRIVAL // Verifikasi sebelum kedatangan fisik
+  STAGE_2_POST_ARRIVE // Verifikasi setelah fisik tiba & diinspeksi
+}
+
+enum AdminCheckResult {
+  PASSED
+  CONDITIONAL_HOLD   // Ada berkas kurang (misal BPKB menyusul 2 hari)
+  FAILED_REJECTED    // Berkas palsu / nopol terblokir kejahatan
+}
+
+enum VehicleConditionType {
+  BRAND_NEW
+  USED_CERTIFIED
+}
+
+enum BpkbLegalStatus {
+  IN_HAND
+  LEASING_COLLATERAL
+  IN_PROCESS
+}
+
+enum StnkStatus {
+  ACTIVE
+  EXPIRED
+  BLOCKED
+}
+
+enum InspectionCategory {
+  CHASSIS_VIN_STAMP
+  BODY_EXTERIOR
+  INTERIOR_CABIN
+  ENGINE_BAY
+  SUSPENSION_BRAKE
+  ELECTRICAL_KEYS
+}
+
+enum CheckResult {
+  PASS
+  ATTENTION_DEFECT
+  FAIL_CRITICAL
+}
+
+model VehicleInboundProcurement {
+  id                    Int                 @id @default(autoincrement())
+  ticketNumber          String              @unique @db.VarChar(50) // e.g. "PROC-2026-10-001"
+  procurementType       ProcurementType     @default(BRAND_NEW_FACTORY)
+  stage                 ProcurementStage    @default(PRE_ADMIN_DRAFT)
+  
+  // Data Sumber / Vendor Pengirim
+  vendorName            String              @db.VarChar(150) // Pabrikan atau Nama Konsumen Penjual
+  vendorContactPhone    String?             @db.VarChar(30)
+  towingExpeditionName  String?             @db.VarChar(100) // Nama Ekspedisi Derek
+  towingPlateNumber     String?             @db.VarChar(20)  // Plat Nomor Truk Towing
+  towingDriverName      String?             @db.VarChar(100)
+  towingDriverPhone     String?             @db.VarChar(30)
+  scheduledArrivalDate  DateTime            // Jadwal estimasi tiba untuk planning lapangan
+  actualArrivalDate     DateTime?           // Jam aktual saat mobil turun di bay
+  
+  // Spesifikasi Acuan Unit
+  variantId             Int
+  variant               VehicleVariant      @relation(fields: [variantId], references: [id], onDelete: Restrict)
+  vin                   String              @db.VarChar(50)  // Nomor Rangka
+  engineNumber          String              @db.VarChar(50)  // Nomor Mesin
+  color                 String              @db.VarChar(50)
+  manufactureYear       Int
+  plateNumber           String?             @db.VarChar(20)
+  conditionType         VehicleConditionType @default(BRAND_NEW)
+  expectedOdometer      Int                 @default(0)
+  actualOdometer        Int?                // Diisi orang lapangan
+  
+  // Data Finansial Dealer (Internal)
+  purchaseCost          Decimal             @db.Decimal(15, 2) // Modal beli bersih
+  estimatedRepairCost   Decimal             @default(0) @db.Decimal(15, 2) // Estimasi poles/perbaikan
+  targetSellingPrice    Decimal             @db.Decimal(15, 2) // Target OTR Showroom
+  
+  // Dokumen Legalitas Fisik
+  bpkbStatus            BpkbLegalStatus     @default(IN_HAND)
+  stnkStatus            StnkStatus          @default(ACTIVE)
+  taxExpiryDate         DateTime?
+  plateExpiryYear       Int?
+  hasFakturOriginal     Boolean             @default(true)
+  hasFormA              Boolean             @default(false) // Untuk mobil CBU impor
+  hasSpareKey           Boolean             @default(true)
+  hasServiceBook        Boolean             @default(true)
+  
+  // Audit Pelaku Kerja (Segregation of Duties)
+  officeStaffId         Int                 // Staf Kantor penginput manifes
+  officeStaff           User                @relation("ProcurementOfficeStaff", fields: [officeStaffId], references: [id])
+  managerApproverId     Int?                // Manajer pemutus persetujuan akhir
+  managerApprover       User?               @relation("ProcurementManagerApprover", fields: [managerApproverId], references: [id])
+  managerDecisionDate   DateTime?
+  managerNotes          String?             @db.Text
+  rejectionReason       String?             @db.Text
+  
+  // Relasi Sub-Aktivitas
+  adminChecks           VehicleAdministrativeAudit[]
+  inspectionOrder       VehicleInspectionOrder?
+  photos                VehicleInboundPhoto[]
+  
+  // Tautan saat sudah disetujui resmi menjadi Vehicle aktif
+  createdVehicleId      Int?                @unique
+  createdVehicle        Vehicle?            @relation(fields: [createdVehicleId], references: [id])
+  
+  createdAt             DateTime            @default(now())
+  updatedAt             DateTime            @updatedAt
+
+  @@index([stage])
+  @@index([vin])
+  @@index([officeStaffId])
+}
+
+// Rekam Audit Verifikasi Administrasi 2 Tahap
+model VehicleAdministrativeAudit {
+  id              Int                        @id @default(autoincrement())
+  procurementId   Int
+  procurement     VehicleInboundProcurement  @relation(fields: [procurementId], references: [id], onDelete: Cascade)
+  checkStage      AdminCheckStage
+  result          AdminCheckResult           @default(PASSED)
+  verifiedById    Int                        // Staf kantor yang memeriksa
+  verifiedBy      User                       @relation("AdminAuditorStaff", fields: [verifiedById], references: [id])
+  notes           String                     @db.Text // Rincian pengecekan berkas
+  documentUrls    String?                    @db.Text // JSON string link berkas scan surat
+  checkedAt       DateTime                   @default(now())
+
+  @@index([procurementId])
+  @@index([verifiedById])
+}
+
+// Surat Perintah Kerja Inspeksi Lapangan
+model VehicleInspectionOrder {
+  id              Int                        @id @default(autoincrement())
+  procurementId   Int                        @unique
+  procurement     VehicleInboundProcurement  @relation(fields: [procurementId], references: [id], onDelete: Cascade)
+  inspectorId     Int                        // Petugas Inspeksi Lapangan
+  inspector       User                       @relation("InspectionAssignedInspector", fields: [inspectorId], references: [id])
+  startedAt       DateTime?
+  completedAt     DateTime?
+  overallGrade    String?                    @db.VarChar(10) // "GRADE_A", "GRADE_B", "GRADE_C"
+  isAccidentFree  Boolean                    @default(true)
+  isFloodFree     Boolean                    @default(true)
+  generalNotes    String?                    @db.Text
+  
+  items           VehicleInspectionChecklistItem[]
+
+  @@index([inspectorId])
+}
+
+// Butir-Butir Checklist Inspeksi Fisik Lapangan
+model VehicleInspectionChecklistItem {
+  id              Int                        @id @default(autoincrement())
+  orderId         Int
+  order           VehicleInspectionOrder     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  category        InspectionCategory
+  title           String                     @db.VarChar(150)
+  result          CheckResult                @default(PASS)
+  defectNotes     String?                    @db.VarChar(255)
+  defectPhotoUrl  String?                    @db.VarChar(255) // Foto fisik cacat jika ada
+
+  @@index([orderId])
+}
+
+// Berkas Unggahan Foto Fisik Nyata (Multipart Upload)
+model VehicleInboundPhoto {
+  id              Int                        @id @default(autoincrement())
+  procurementId   Int
+  procurement     VehicleInboundProcurement  @relation(fields: [procurementId], references: [id], onDelete: Cascade)
+  photoUrl        String                     @db.VarChar(255) // Path lokal server
+  fileName        String                     @db.VarChar(150)
+  fileSize        Int                        // dalam Bytes
+  mimeType        String                     @db.VarChar(50)
+  isPrimary       Boolean                    @default(false)
+  photoAngle      String?                    @db.VarChar(50) // "FRONT", "REAR", "INTERIOR", "ENGINE", "VIN_STAMP"
+  uploadedById    Int
+  uploadedBy      User                       @relation("InboundPhotoUploader", fields: [uploadedById], references: [id])
+  createdAt       DateTime                   @default(now())
+
+  @@index([procurementId])
+  @@index([uploadedById])
 }

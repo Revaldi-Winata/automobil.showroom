@@ -1,7 +1,13 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { IsEnum, IsInt, IsOptional, IsString } from 'class-validator';
 import { Type } from 'class-transformer';
-import { TransmissionType, FuelType, VehicleStatus } from '@prisma/client';
+import {
+  TransmissionType,
+  FuelType,
+  VehicleStatus,
+  VehicleConditionType,
+  BpkbLegalStatus,
+} from '@prisma/client';
 
 export class VehicleQueryDto {
   @ApiPropertyOptional({ description: 'Filter ID Brand / Merek' })
@@ -39,6 +45,29 @@ export class VehicleQueryDto {
   @IsOptional()
   status?: VehicleStatus;
 
+  @ApiPropertyOptional({
+    enum: VehicleConditionType,
+    description: 'Filter Kategori Kondisi (BRAND_NEW atau USED_CERTIFIED)',
+  })
+  @IsEnum(VehicleConditionType)
+  @IsOptional()
+  conditionType?: VehicleConditionType;
+
+  @ApiPropertyOptional({
+    description: 'Filter Klasifikasi Plat Ganjil / Genap (ODD / EVEN)',
+  })
+  @IsString()
+  @IsOptional()
+  platePolicy?: string;
+
+  @ApiPropertyOptional({
+    enum: BpkbLegalStatus,
+    description: 'Filter Status Buku BPKB',
+  })
+  @IsEnum(BpkbLegalStatus)
+  @IsOptional()
+  bpkbStatus?: BpkbLegalStatus;
+
   @ApiPropertyOptional({ description: 'Filter Rentang Harga Minimum (IDR)' })
   @Type(() => Number)
   @IsOptional()
@@ -49,7 +78,7 @@ export class VehicleQueryDto {
   @IsOptional()
   maxPrice?: number;
 
-  @ApiPropertyOptional({ description: 'Kata kunci pencarian (Model, Brand, Warna, atau VIN)' })
+  @ApiPropertyOptional({ description: 'Kata kunci pencarian (Model, Brand, Warna, Plat, atau VIN)' })
   @IsString()
   @IsOptional()
   search?: string;

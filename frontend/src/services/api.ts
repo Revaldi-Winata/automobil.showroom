@@ -106,6 +106,100 @@ export const vehicleApi = {
   },
 };
 
+// ================= VEHICLE PROCUREMENT & STAGING API (MODUL 01) =================
+export const procurementApi = {
+  getProcurements: async (params?: {
+    stage?: string;
+    procurementType?: string;
+    conditionType?: string;
+    search?: string;
+    page?: number;
+    limit?: number;
+  }) => {
+    const res = await api.get('/vehicles/procurements', { params });
+    return res.data;
+  },
+  getProcurementById: async (id: number) => {
+    const res = await api.get(`/vehicles/procurements/${id}`);
+    return res.data;
+  },
+  createProcurement: async (payload: any) => {
+    const res = await api.post('/vehicles/procurements', payload);
+    return res.data;
+  },
+  submitAdminAudit: async (
+    id: number,
+    payload: {
+      checkStage: string;
+      result: string;
+      notes: string;
+      documentUrls?: string;
+    },
+  ) => {
+    const res = await api.post(`/vehicles/procurements/${id}/admin-audit`, payload);
+    return res.data;
+  },
+  submitInspection: async (
+    id: number,
+    payload: {
+      overallGrade?: string;
+      isAccidentFree: boolean;
+      isFloodFree: boolean;
+      actualOdometer?: number;
+      generalNotes?: string;
+      items: Array<{
+        category: string;
+        title: string;
+        result: string;
+        defectNotes?: string;
+        defectPhotoUrl?: string;
+      }>;
+    },
+  ) => {
+    const res = await api.post(`/vehicles/procurements/${id}/inspection`, payload);
+    return res.data;
+  },
+  addPhoto: async (
+    id: number,
+    payload: {
+      photoUrl: string;
+      fileName: string;
+      fileSize: number;
+      mimeType: string;
+      photoAngle?: string;
+      isPrimary?: boolean;
+    },
+  ) => {
+    const res = await api.post(`/vehicles/procurements/${id}/photos`, payload);
+    return res.data;
+  },
+  approveProcurement: async (
+    id: number,
+    payload: {
+      sellingPrice?: number;
+      yardSlotLocation?: string;
+      status?: string;
+      approvalNotes?: string;
+    },
+  ) => {
+    const res = await api.patch(`/vehicles/procurements/${id}/approve`, payload);
+    return res.data;
+  },
+  rejectProcurement: async (
+    id: number,
+    payload: {
+      rejectionReason: string;
+    },
+  ) => {
+    const res = await api.patch(`/vehicles/procurements/${id}/reject`, payload);
+    return res.data;
+  },
+  getInspectionTemplate: async () => {
+    const res = await api.get('/vehicles/procurements/inspection-template');
+    return res.data;
+  },
+};
+
 // ================= USERS API =================
 export const userApi = {
   getUsers: async (params?: { search?: string; role?: string; page?: number; limit?: number }) => {

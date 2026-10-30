@@ -2,12 +2,18 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   IsArray,
   IsBoolean,
+  IsEnum,
   IsInt,
   IsNotEmpty,
   IsNumber,
   IsOptional,
   IsString,
 } from 'class-validator';
+import {
+  VehicleConditionType,
+  BpkbLegalStatus,
+  StnkStatus,
+} from '@prisma/client';
 
 export class CreateVehicleDto {
   @ApiProperty({ example: 1, description: 'ID Varian spesifikasi teknis kendaraan' })
@@ -40,7 +46,7 @@ export class CreateVehicleDto {
   @IsOptional()
   odometer?: number;
 
-  @ApiProperty({ example: 2024, description: 'Tahun pembuatan unit fisik' })
+  @ApiProperty({ example: 2026, description: 'Tahun pembuatan unit fisik' })
   @IsInt()
   @IsNotEmpty()
   manufactureYear: number;
@@ -49,6 +55,70 @@ export class CreateVehicleDto {
   @IsNumber()
   @IsNotEmpty()
   price: number;
+
+  @ApiPropertyOptional({ example: 580000000, description: 'Biaya pembelian riil / HPP unit' })
+  @IsNumber()
+  @IsOptional()
+  purchaseCost?: number;
+
+  @ApiPropertyOptional({
+    enum: VehicleConditionType,
+    example: VehicleConditionType.BRAND_NEW,
+    description: 'Kategori kondisi kendaraan (BRAND_NEW atau USED_CERTIFIED)',
+  })
+  @IsEnum(VehicleConditionType)
+  @IsOptional()
+  conditionType?: VehicleConditionType;
+
+  @ApiPropertyOptional({
+    enum: BpkbLegalStatus,
+    example: BpkbLegalStatus.IN_HAND,
+    description: 'Status fisik BPKB',
+  })
+  @IsEnum(BpkbLegalStatus)
+  @IsOptional()
+  bpkbStatus?: BpkbLegalStatus;
+
+  @ApiPropertyOptional({
+    enum: StnkStatus,
+    example: StnkStatus.ACTIVE,
+    description: 'Status keabsahan STNK',
+  })
+  @IsEnum(StnkStatus)
+  @IsOptional()
+  stnkStatus?: StnkStatus;
+
+  @ApiPropertyOptional({
+    example: '2027-05-10',
+    description: 'Tanggal jatuh tempo PKB tahunan',
+  })
+  @IsString()
+  @IsOptional()
+  taxAnnualExpiryDate?: string;
+
+  @ApiPropertyOptional({
+    example: 2031,
+    description: 'Tahun jatuh tempo plat kaleng 5-tahunan',
+  })
+  @IsInt()
+  @IsOptional()
+  taxFiveYearExpiryYear?: number;
+
+  @ApiPropertyOptional({
+    example: 'EVEN',
+    description: 'Kebijakan plat ganjil/genap (ODD / EVEN)',
+  })
+  @IsString()
+  @IsOptional()
+  platePolicy?: string;
+
+  @ApiPropertyOptional({
+    example: 'Hall A1 - Slot 04',
+    description: 'Lokasi slot fisik parkir/display showroom',
+  })
+  @IsString()
+  @IsOptional()
+  yardSlotLocation?: string;
 
   @ApiPropertyOptional({ example: 'Unit showroom ready condition', description: 'Catatan kondisi unit' })
   @IsString()
