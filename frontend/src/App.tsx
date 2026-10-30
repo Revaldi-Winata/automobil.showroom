@@ -13,8 +13,6 @@ import { AuthLayout } from './layouts/AuthLayout';
 import { DashboardLayout } from './layouts/DashboardLayout';
 
 // Public Pages
-import { CatalogPage } from './pages/public/CatalogPage';
-import { VehicleDetailPage } from './pages/public/VehicleDetailPage';
 import { TermsPage } from './pages/public/TermsPage';
 import { PrivacyPolicyPage } from './pages/public/PrivacyPolicyPage';
 
@@ -82,9 +80,8 @@ export const App: React.FC = () => {
                   <Routes>
                     {/* 1. Public Facing Routes */}
                     <Route element={<PublicLayout />}>
-                      <Route path="/" element={<Navigate to="/vehicles" replace />} />
-                      <Route path="/vehicles" element={<CatalogPage />} />
-                      <Route path="/vehicles/:id" element={<VehicleDetailPage />} />
+                      <Route path="/" element={<Navigate to="/dashboard" replace />} />
+                      <Route path="/vehicles" element={<Navigate to="/dashboard/inventory/stock" replace />} />
                       <Route path="/terms" element={<TermsPage />} />
                       <Route path="/syarat-ketentuan" element={<TermsPage />} />
                       <Route path="/privacy" element={<PrivacyPolicyPage />} />

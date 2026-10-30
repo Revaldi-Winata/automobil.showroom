@@ -10,12 +10,19 @@ import { Badge } from '../../../components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../components/ui/select';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '../../../components/ui/table';
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '../../../components/ui/dropdown-menu';
+import {
   ShieldCheck,
   Search,
   CheckCircle2,
   XCircle,
   Clock,
   FileCheck2,
+  MoreHorizontal,
 } from 'lucide-react';
 
 export const ApprovalsPage: React.FC = () => {
@@ -94,10 +101,10 @@ export const ApprovalsPage: React.FC = () => {
 
       {/* 3 Focused KPI Metric Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-        <div className="p-4 rounded-[18px] bg-card border border-border/70 shadow-xs">
+        <div className="p-4 rounded-[16px] bg-card border border-border/70 shadow-xs">
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-muted-foreground">Menunggu Keputusan Manajer</span>
-            <div className="h-8 w-8 rounded-[10px] bg-amber-500/10 text-amber-600 flex items-center justify-center">
+            <div className="h-8 w-8 rounded-[8px] bg-amber-500/10 text-amber-600 flex items-center justify-center">
               <Clock className="h-4 w-4" />
             </div>
           </div>
@@ -105,10 +112,10 @@ export const ApprovalsPage: React.FC = () => {
           <span className="text-[11px] text-amber-600 font-medium">Dokumen & fisik lengkap siap disahkan</span>
         </div>
 
-        <div className="p-4 rounded-[18px] bg-card border border-border/70 shadow-xs">
+        <div className="p-4 rounded-[16px] bg-card border border-border/70 shadow-xs">
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-muted-foreground">Disetujui Masuk Stok</span>
-            <div className="h-8 w-8 rounded-[10px] bg-emerald-500/10 text-emerald-600 flex items-center justify-center">
+            <div className="h-8 w-8 rounded-[8px] bg-emerald-500/10 text-emerald-600 flex items-center justify-center">
               <CheckCircle2 className="h-4 w-4" />
             </div>
           </div>
@@ -116,10 +123,10 @@ export const ApprovalsPage: React.FC = () => {
           <span className="text-[11px] text-emerald-600 font-medium">Telah terbit ke katalog showroom</span>
         </div>
 
-        <div className="p-4 rounded-[18px] bg-card border border-border/70 shadow-xs">
+        <div className="p-4 rounded-[16px] bg-card border border-border/70 shadow-xs">
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-muted-foreground">Ditolak / Retur Unit</span>
-            <div className="h-8 w-8 rounded-[10px] bg-rose-500/10 text-rose-600 flex items-center justify-center">
+            <div className="h-8 w-8 rounded-[8px] bg-rose-500/10 text-rose-600 flex items-center justify-center">
               <XCircle className="h-4 w-4" />
             </div>
           </div>
@@ -129,7 +136,7 @@ export const ApprovalsPage: React.FC = () => {
       </div>
 
       {/* Filter Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 bg-card p-4 rounded-[18px] border border-border/70">
+      <div className="flex flex-wrap items-center justify-between gap-3 bg-card p-3.5 rounded-[14px] border border-border/70">
         <div className="flex flex-wrap items-center gap-2 flex-1">
           <div className="relative min-w-[200px] max-w-xs flex-1">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
@@ -137,12 +144,12 @@ export const ApprovalsPage: React.FC = () => {
               placeholder="Cari nomor tiket, VIN, atau merk..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="pl-9 h-9 text-xs rounded-[10px] bg-background border-border/70"
+              className="pl-9 h-9 text-xs rounded-[8px] bg-background border-border/70"
             />
           </div>
 
           <Select value={decisionFilter} onValueChange={setDecisionFilter}>
-            <SelectTrigger className="w-[180px] h-9 text-xs rounded-[10px] bg-background border-border/70">
+            <SelectTrigger className="w-[180px] h-9 text-xs rounded-[8px] bg-background border-border/70">
               <SelectValue placeholder="Status Persetujuan" />
             </SelectTrigger>
             <SelectContent>
@@ -153,25 +160,21 @@ export const ApprovalsPage: React.FC = () => {
             </SelectContent>
           </Select>
         </div>
-
-        <div className="text-xs text-muted-foreground font-mono">
-          Total Antrean: <span className="font-bold text-foreground">{items.length}</span>
-        </div>
       </div>
 
       {/* Approvals Table */}
-      <div className="bg-card rounded-[20px] border border-border/70 overflow-hidden shadow-xs">
+      <div className="bg-card rounded-[16px] border border-border/70 overflow-hidden shadow-xs">
         <Table>
           <TableHeader className="bg-muted/40">
             <TableRow>
               <TableHead className="w-14 text-xs font-semibold text-center">ID</TableHead>
-              <TableHead className="text-xs font-semibold">Tiket & Mobil</TableHead>
-              <TableHead className="text-xs font-semibold">Identitas & Plat</TableHead>
-              <TableHead className="text-xs font-semibold">Audit Legalitas Kantor</TableHead>
-              <TableHead className="text-xs font-semibold">Uji Fisik Lapangan</TableHead>
-              <TableHead className="text-xs font-semibold">Analisis Finansial</TableHead>
-              <TableHead className="text-xs font-semibold">Status Gate</TableHead>
-              <TableHead className="text-xs font-semibold text-right">Keputusan Manajer</TableHead>
+              <TableHead className="min-w-[190px] text-xs font-semibold">Tiket & Mobil</TableHead>
+              <TableHead className="min-w-[160px] text-xs font-semibold">Identitas & Plat</TableHead>
+              <TableHead className="min-w-[140px] text-xs font-semibold">Audit Legalitas</TableHead>
+              <TableHead className="min-w-[130px] text-xs font-semibold">Uji Fisik</TableHead>
+              <TableHead className="min-w-[160px] text-xs font-semibold whitespace-nowrap">Analisis Finansial</TableHead>
+              <TableHead className="min-w-[150px] text-xs font-semibold">Status Gate</TableHead>
+              <TableHead className="w-12 text-xs font-semibold text-center">Aksi</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -210,7 +213,7 @@ export const ApprovalsPage: React.FC = () => {
                       VIN: {item.vin}
                     </div>
                     {item.plateNumber ? (
-                      <Badge variant="outline" className="mt-1 text-[10px] font-mono">
+                      <Badge variant="outline" className="mt-1 text-[10px] font-mono rounded-[4px]">
                         {item.plateNumber}
                       </Badge>
                     ) : (
@@ -229,7 +232,7 @@ export const ApprovalsPage: React.FC = () => {
 
                   <TableCell>
                     {item.latestInspectionGrade ? (
-                      <Badge className="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 text-[10px] font-mono">
+                      <Badge className="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 text-[10px] font-mono rounded-[4px]">
                         {item.latestInspectionGrade}
                       </Badge>
                     ) : (
@@ -237,7 +240,7 @@ export const ApprovalsPage: React.FC = () => {
                     )}
                   </TableCell>
 
-                  <TableCell>
+                  <TableCell className="whitespace-nowrap">
                     <div className="font-mono text-xs font-bold text-foreground">
                       HPP: Rp {Number(item.purchaseCost || 0).toLocaleString('id-ID')}
                     </div>
@@ -250,17 +253,30 @@ export const ApprovalsPage: React.FC = () => {
                     {getStageBadge(item.stage)}
                   </TableCell>
 
-                  <TableCell className="text-right">
+                  <TableCell className="text-center w-12">
                     {(role === 'MANAGEMENT' || role === 'ADMIN') && (
-                      <Button
-                        size="sm"
-                        onClick={() => handleOpenApproval(item)}
-                        disabled={item.stage === 'APPROVED'}
-                        className="rounded-[10px] h-8 text-xs font-semibold gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
-                      >
-                        <FileCheck2 className="h-3.5 w-3.5" />
-                        <span>{item.stage === 'APPROVED' ? 'Sudah Disahkan' : 'Tinjau & Putuskan'}</span>
-                      </Button>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8 rounded-[8px] hover:bg-muted"
+                            title="Menu Aksi"
+                          >
+                            <MoreHorizontal className="h-4 w-4 text-muted-foreground" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="w-52 rounded-[12px]">
+                          <DropdownMenuItem
+                            onClick={() => handleOpenApproval(item)}
+                            disabled={item.stage === 'APPROVED'}
+                            className="text-xs cursor-pointer gap-2 py-2"
+                          >
+                            <FileCheck2 className="h-4 w-4 text-primary" />
+                            <span>{item.stage === 'APPROVED' ? 'Sudah Disahkan' : 'Tinjau & Putuskan'}</span>
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
                     )}
                   </TableCell>
                 </TableRow>

@@ -79,10 +79,10 @@ export const NewProcurementModal: React.FC<NewProcurementModalProps> = ({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto bg-[#FAFAFA] dark:bg-[#141517] border-zinc-200 dark:border-zinc-800 rounded-[24px] p-6 shadow-2xl">
+      <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto bg-[#FAFAFA] dark:bg-[#141517] border-zinc-200 dark:border-zinc-800 rounded-[20px] p-6 shadow-2xl">
         <DialogHeader>
           <div className="flex items-center gap-2 mb-1">
-            <Badge variant="outline" className="font-mono text-[10px] uppercase border-zinc-300 dark:border-zinc-700">
+            <Badge variant="outline" className="font-mono text-[10px] uppercase border-zinc-300 dark:border-zinc-700 rounded-[4px]">
               Two-Man Rule: Tahap 1 Pendaftaran Kantor
             </Badge>
           </div>
@@ -103,7 +103,7 @@ export const NewProcurementModal: React.FC<NewProcurementModalProps> = ({
           className="space-y-6 pt-2"
         >
           {/* Section 1: Sumber & Logistik Towing */}
-          <div className="bg-white dark:bg-[#18181B] p-4 rounded-[16px] border border-zinc-200/80 dark:border-zinc-800 space-y-4">
+          <div className="bg-white dark:bg-[#18181B] p-4 rounded-[14px] border border-zinc-200/80 dark:border-zinc-800 space-y-4">
             <div className="flex items-center gap-2 text-xs font-semibold text-zinc-900 dark:text-zinc-200">
               <Truck className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
               1. Asal Usul Pengadaan & Armada Towing
@@ -116,7 +116,7 @@ export const NewProcurementModal: React.FC<NewProcurementModalProps> = ({
                   value={formData.procurementType}
                   onValueChange={(val) => setFormData({ ...formData, procurementType: val as ProcurementType })}
                 >
-                  <SelectTrigger className="h-9 text-xs rounded-[10px] mt-1 bg-zinc-50 dark:bg-zinc-900">
+                  <SelectTrigger className="h-9 text-xs rounded-[8px] mt-1 bg-zinc-50 dark:bg-zinc-900">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -134,7 +134,7 @@ export const NewProcurementModal: React.FC<NewProcurementModalProps> = ({
                   value={formData.conditionType}
                   onValueChange={(val) => setFormData({ ...formData, conditionType: val as VehicleConditionType })}
                 >
-                  <SelectTrigger className="h-9 text-xs rounded-[10px] mt-1 bg-zinc-50 dark:bg-zinc-900">
+                  <SelectTrigger className="h-9 text-xs rounded-[8px] mt-1 bg-zinc-50 dark:bg-zinc-900">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -150,7 +150,7 @@ export const NewProcurementModal: React.FC<NewProcurementModalProps> = ({
                   type="datetime-local"
                   value={formData.scheduledArrivalDate}
                   onChange={(e) => setFormData({ ...formData, scheduledArrivalDate: e.target.value })}
-                  className="h-9 text-xs rounded-[10px] mt-1 bg-zinc-50 dark:bg-zinc-900"
+                  className="h-9 text-xs rounded-[8px] mt-1 bg-zinc-50 dark:bg-zinc-900"
                   required
                 />
               </div>
@@ -163,7 +163,7 @@ export const NewProcurementModal: React.FC<NewProcurementModalProps> = ({
                   placeholder="Contoh: PT Toyota Astra Motor / Bpk. Hendra"
                   value={formData.vendorName}
                   onChange={(e) => setFormData({ ...formData, vendorName: e.target.value })}
-                  className="h-9 text-xs rounded-[10px] mt-1 bg-zinc-50 dark:bg-zinc-900"
+                  className="h-9 text-xs rounded-[8px] mt-1 bg-zinc-50 dark:bg-zinc-900"
                   required
                 />
               </div>
@@ -173,7 +173,7 @@ export const NewProcurementModal: React.FC<NewProcurementModalProps> = ({
                   placeholder="081234567890"
                   value={formData.vendorContactPhone}
                   onChange={(e) => setFormData({ ...formData, vendorContactPhone: e.target.value })}
-                  className="h-9 text-xs rounded-[10px] mt-1 bg-zinc-50 dark:bg-zinc-900"
+                  className="h-9 text-xs rounded-[8px] mt-1 bg-zinc-50 dark:bg-zinc-900"
                 />
               </div>
             </div>
@@ -185,7 +185,7 @@ export const NewProcurementModal: React.FC<NewProcurementModalProps> = ({
                   placeholder="PT Satria Derek / Agus"
                   value={formData.towingDriverName}
                   onChange={(e) => setFormData({ ...formData, towingDriverName: e.target.value })}
-                  className="h-9 text-xs rounded-[10px] mt-1 bg-zinc-50 dark:bg-zinc-900"
+                  className="h-9 text-xs rounded-[8px] mt-1 bg-zinc-50 dark:bg-zinc-900"
                 />
               </div>
               <div>
@@ -194,14 +194,14 @@ export const NewProcurementModal: React.FC<NewProcurementModalProps> = ({
                   placeholder="B 9876 TKL"
                   value={formData.towingPlateNumber}
                   onChange={(e) => setFormData({ ...formData, towingPlateNumber: e.target.value })}
-                  className="h-9 text-xs rounded-[10px] mt-1 bg-zinc-50 dark:bg-zinc-900"
+                  className="h-9 text-xs rounded-[8px] mt-1 bg-zinc-50 dark:bg-zinc-900"
                 />
               </div>
             </div>
           </div>
 
           {/* Section 2: Spesifikasi & Identitas Fisik */}
-          <div className="bg-white dark:bg-[#18181B] p-4 rounded-[16px] border border-zinc-200/80 dark:border-zinc-800 space-y-4">
+          <div className="bg-white dark:bg-[#18181B] p-4 rounded-[14px] border border-zinc-200/80 dark:border-zinc-800 space-y-4">
             <div className="flex items-center gap-2 text-xs font-semibold text-zinc-900 dark:text-zinc-200">
               <Car className="h-4 w-4 text-sky-600 dark:text-sky-400" />
               2. Spesifikasi Unit & Identitas Rangka
@@ -214,7 +214,7 @@ export const NewProcurementModal: React.FC<NewProcurementModalProps> = ({
                   value={String(formData.variantId)}
                   onValueChange={(val) => setFormData({ ...formData, variantId: Number(val) })}
                 >
-                  <SelectTrigger className="h-9 text-xs rounded-[10px] mt-1 bg-zinc-50 dark:bg-zinc-900">
+                  <SelectTrigger className="h-9 text-xs rounded-[8px] mt-1 bg-zinc-50 dark:bg-zinc-900">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -233,7 +233,7 @@ export const NewProcurementModal: React.FC<NewProcurementModalProps> = ({
                   placeholder="MHFK1234567890..."
                   value={formData.vin}
                   onChange={(e) => setFormData({ ...formData, vin: e.target.value.toUpperCase() })}
-                  className="h-9 text-xs font-mono uppercase rounded-[10px] mt-1 bg-zinc-50 dark:bg-zinc-900"
+                  className="h-9 text-xs font-mono uppercase rounded-[8px] mt-1 bg-zinc-50 dark:bg-zinc-900"
                   required
                 />
               </div>
@@ -244,7 +244,7 @@ export const NewProcurementModal: React.FC<NewProcurementModalProps> = ({
                   placeholder="2NR-FE-987654..."
                   value={formData.engineNumber}
                   onChange={(e) => setFormData({ ...formData, engineNumber: e.target.value.toUpperCase() })}
-                  className="h-9 text-xs font-mono uppercase rounded-[10px] mt-1 bg-zinc-50 dark:bg-zinc-900"
+                  className="h-9 text-xs font-mono uppercase rounded-[8px] mt-1 bg-zinc-50 dark:bg-zinc-900"
                   required
                 />
               </div>
@@ -255,7 +255,7 @@ export const NewProcurementModal: React.FC<NewProcurementModalProps> = ({
                   placeholder="Contoh: Attitude Black Mica"
                   value={formData.color}
                   onChange={(e) => setFormData({ ...formData, color: e.target.value })}
-                  className="h-9 text-xs rounded-[10px] mt-1 bg-zinc-50 dark:bg-zinc-900"
+                  className="h-9 text-xs rounded-[8px] mt-1 bg-zinc-50 dark:bg-zinc-900"
                   required
                 />
               </div>
@@ -268,7 +268,7 @@ export const NewProcurementModal: React.FC<NewProcurementModalProps> = ({
                   max="2030"
                   value={formData.manufactureYear}
                   onChange={(e) => setFormData({ ...formData, manufactureYear: Number(e.target.value) })}
-                  className="h-9 text-xs rounded-[10px] mt-1 bg-zinc-50 dark:bg-zinc-900"
+                  className="h-9 text-xs rounded-[8px] mt-1 bg-zinc-50 dark:bg-zinc-900"
                   required
                 />
               </div>
@@ -279,7 +279,7 @@ export const NewProcurementModal: React.FC<NewProcurementModalProps> = ({
                   placeholder="B 1234 AUT"
                   value={formData.plateNumber}
                   onChange={(e) => setFormData({ ...formData, plateNumber: e.target.value.toUpperCase() })}
-                  className="h-9 text-xs font-mono uppercase rounded-[10px] mt-1 bg-zinc-50 dark:bg-zinc-900"
+                  className="h-9 text-xs font-mono uppercase rounded-[8px] mt-1 bg-zinc-50 dark:bg-zinc-900"
                 />
               </div>
 
@@ -290,14 +290,14 @@ export const NewProcurementModal: React.FC<NewProcurementModalProps> = ({
                   min="0"
                   value={formData.expectedOdometer}
                   onChange={(e) => setFormData({ ...formData, expectedOdometer: Number(e.target.value) })}
-                  className="h-9 text-xs rounded-[10px] mt-1 bg-zinc-50 dark:bg-zinc-900"
+                  className="h-9 text-xs rounded-[8px] mt-1 bg-zinc-50 dark:bg-zinc-900"
                 />
               </div>
             </div>
           </div>
 
           {/* Section 3: Legalitas Dokumen & Pajak Indonesia */}
-          <div className="bg-white dark:bg-[#18181B] p-4 rounded-[16px] border border-zinc-200/80 dark:border-zinc-800 space-y-4">
+          <div className="bg-white dark:bg-[#18181B] p-4 rounded-[14px] border border-zinc-200/80 dark:border-zinc-800 space-y-4">
             <div className="flex items-center gap-2 text-xs font-semibold text-zinc-900 dark:text-zinc-200">
               <FileText className="h-4 w-4 text-amber-600 dark:text-amber-400" />
               3. Kelengkapan Berkas & Legalitas Pajak
@@ -310,7 +310,7 @@ export const NewProcurementModal: React.FC<NewProcurementModalProps> = ({
                   value={formData.bpkbStatus}
                   onValueChange={(val) => setFormData({ ...formData, bpkbStatus: val as BpkbLegalStatus })}
                 >
-                  <SelectTrigger className="h-9 text-xs rounded-[10px] mt-1 bg-zinc-50 dark:bg-zinc-900">
+                  <SelectTrigger className="h-9 text-xs rounded-[8px] mt-1 bg-zinc-50 dark:bg-zinc-900">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -327,7 +327,7 @@ export const NewProcurementModal: React.FC<NewProcurementModalProps> = ({
                   value={formData.stnkStatus}
                   onValueChange={(val) => setFormData({ ...formData, stnkStatus: val as StnkStatus })}
                 >
-                  <SelectTrigger className="h-9 text-xs rounded-[10px] mt-1 bg-zinc-50 dark:bg-zinc-900">
+                  <SelectTrigger className="h-9 text-xs rounded-[8px] mt-1 bg-zinc-50 dark:bg-zinc-900">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -345,7 +345,7 @@ export const NewProcurementModal: React.FC<NewProcurementModalProps> = ({
                   placeholder="2031"
                   value={formData.plateExpiryYear}
                   onChange={(e) => setFormData({ ...formData, plateExpiryYear: Number(e.target.value) })}
-                  className="h-9 text-xs rounded-[10px] mt-1 bg-zinc-50 dark:bg-zinc-900"
+                  className="h-9 text-xs rounded-[8px] mt-1 bg-zinc-50 dark:bg-zinc-900"
                 />
               </div>
             </div>
@@ -386,7 +386,7 @@ export const NewProcurementModal: React.FC<NewProcurementModalProps> = ({
           </div>
 
           {/* Section 4: Finansial & Target OTR */}
-          <div className="bg-white dark:bg-[#18181B] p-4 rounded-[16px] border border-zinc-200/80 dark:border-zinc-800 space-y-4">
+          <div className="bg-white dark:bg-[#18181B] p-4 rounded-[14px] border border-zinc-200/80 dark:border-zinc-800 space-y-4">
             <div className="flex items-center gap-2 text-xs font-semibold text-zinc-900 dark:text-zinc-200">
               <ShieldCheck className="h-4 w-4 text-purple-600 dark:text-purple-400" />
               4. Finansial HPP & Target Penawaran OTR
@@ -401,7 +401,7 @@ export const NewProcurementModal: React.FC<NewProcurementModalProps> = ({
                   step="1000000"
                   value={formData.purchaseCost}
                   onChange={(e) => setFormData({ ...formData, purchaseCost: Number(e.target.value) })}
-                  className="h-9 text-xs rounded-[10px] mt-1 bg-zinc-50 dark:bg-zinc-900 font-mono"
+                  className="h-9 text-xs rounded-[8px] mt-1 bg-zinc-50 dark:bg-zinc-900 font-mono"
                   required
                 />
               </div>
@@ -414,7 +414,7 @@ export const NewProcurementModal: React.FC<NewProcurementModalProps> = ({
                   step="500000"
                   value={formData.estimatedRepairCost}
                   onChange={(e) => setFormData({ ...formData, estimatedRepairCost: Number(e.target.value) })}
-                  className="h-9 text-xs rounded-[10px] mt-1 bg-zinc-50 dark:bg-zinc-900 font-mono"
+                  className="h-9 text-xs rounded-[8px] mt-1 bg-zinc-50 dark:bg-zinc-900 font-mono"
                 />
               </div>
 
@@ -426,7 +426,7 @@ export const NewProcurementModal: React.FC<NewProcurementModalProps> = ({
                   step="1000000"
                   value={formData.targetSellingPrice}
                   onChange={(e) => setFormData({ ...formData, targetSellingPrice: Number(e.target.value) })}
-                  className="h-9 text-xs rounded-[10px] mt-1 bg-zinc-50 dark:bg-zinc-900 font-mono font-semibold"
+                  className="h-9 text-xs rounded-[8px] mt-1 bg-zinc-50 dark:bg-zinc-900 font-mono font-semibold"
                   required
                 />
               </div>
@@ -438,14 +438,14 @@ export const NewProcurementModal: React.FC<NewProcurementModalProps> = ({
               type="button"
               variant="outline"
               onClick={() => onOpenChange(false)}
-              className="rounded-[12px] h-9 text-xs"
+              className="rounded-[8px] h-9 text-xs"
             >
               Batal
             </Button>
             <Button
               type="submit"
               disabled={mutation.isPending}
-              className="rounded-[12px] h-9 text-xs font-semibold bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 hover:bg-zinc-800"
+              className="rounded-[8px] h-9 text-xs font-semibold bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 hover:bg-zinc-800"
             >
               {mutation.isPending ? 'Mendaftarkan...' : 'Daftarkan ke Staging'}
             </Button>

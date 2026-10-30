@@ -115,10 +115,10 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-4xl max-h-[92vh] overflow-y-auto bg-[#FAFAFA] dark:bg-[#141517] border-zinc-200 dark:border-zinc-800 rounded-[24px] p-6 shadow-2xl">
+      <DialogContent className="max-w-4xl max-h-[92vh] overflow-y-auto bg-[#FAFAFA] dark:bg-[#141517] border-zinc-200 dark:border-zinc-800 rounded-[20px] p-6 shadow-2xl">
         <DialogHeader>
           <div className="flex items-center gap-2 mb-1">
-            <Badge variant="outline" className="font-mono text-[10px] uppercase border-zinc-300 dark:border-zinc-700">
+            <Badge variant="outline" className="font-mono text-[10px] uppercase border-zinc-300 dark:border-zinc-700 rounded-[4px]">
               Two-Man Rule: Tahap 2 Uji Fisik Lapangan
             </Badge>
           </div>
@@ -139,7 +139,7 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
           className="space-y-6 pt-2"
         >
           {/* Header Summary Form */}
-          <div className="bg-white dark:bg-[#18181B] p-4 rounded-[16px] border border-zinc-200/80 dark:border-zinc-800 space-y-4">
+          <div className="bg-white dark:bg-[#18181B] p-4 rounded-[14px] border border-zinc-200/80 dark:border-zinc-800 space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div>
                 <Label className="text-xs">Predikat Kelayakan Fisik</Label>
@@ -147,7 +147,7 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
                   value={overallGrade}
                   onValueChange={(val) => setOverallGrade(val as any)}
                 >
-                  <SelectTrigger className="h-9 text-xs rounded-[10px] mt-1 bg-zinc-50 dark:bg-zinc-900 font-semibold">
+                  <SelectTrigger className="h-9 text-xs rounded-[8px] mt-1 bg-zinc-50 dark:bg-zinc-900 font-semibold">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -165,7 +165,7 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
                   min="0"
                   value={actualOdometer}
                   onChange={(e) => setActualOdometer(Number(e.target.value))}
-                  className="h-9 text-xs rounded-[10px] mt-1 bg-zinc-50 dark:bg-zinc-900 font-mono"
+                  className="h-9 text-xs rounded-[8px] mt-1 bg-zinc-50 dark:bg-zinc-900 font-mono"
                   required
                 />
               </div>
@@ -195,13 +195,13 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
                 placeholder="Rangkuman kondisi bodi, mesin, sasis, ban, dan kelayakan jual showroom..."
                 value={generalNotes}
                 onChange={(e) => setGeneralNotes(e.target.value)}
-                className="text-xs rounded-[10px] mt-1 bg-zinc-50 dark:bg-zinc-900"
+                className="text-xs rounded-[8px] mt-1 bg-zinc-50 dark:bg-zinc-900"
               />
             </div>
           </div>
 
           {/* Interactive 150-Point Category Tabs */}
-          <div className="bg-white dark:bg-[#18181B] p-4 rounded-[16px] border border-zinc-200/80 dark:border-zinc-800 space-y-4">
+          <div className="bg-white dark:bg-[#18181B] p-4 rounded-[14px] border border-zinc-200/80 dark:border-zinc-800 space-y-4">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-200">
                 Checklist Item Uji Fisik
@@ -212,12 +212,12 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
             </div>
 
             <Tabs value={activeCategory} onValueChange={(val) => setActiveCategory(val as InspectionCategory)}>
-              <TabsList className="grid grid-cols-3 sm:grid-cols-6 h-auto p-1 bg-zinc-100 dark:bg-zinc-900 rounded-[12px]">
+              <TabsList className="grid grid-cols-3 sm:grid-cols-6 h-auto p-1 bg-zinc-100 dark:bg-zinc-900 rounded-[10px]">
                 {categories.map((c) => (
                   <TabsTrigger
                     key={c.key}
                     value={c.key}
-                    className="text-[11px] py-1.5 px-2 rounded-[8px] data-[state=active]:bg-white dark:data-[state=active]:bg-zinc-800 data-[state=active]:shadow-xs"
+                    className="text-[11px] py-1.5 px-2 rounded-[6px] data-[state=active]:bg-white dark:data-[state=active]:bg-zinc-800 data-[state=active]:shadow-xs"
                   >
                     {c.label}
                   </TabsTrigger>
@@ -232,7 +232,7 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
                     .map((item) => (
                       <div
                         key={item.originalIdx}
-                        className="p-3 rounded-[12px] border border-zinc-200/70 dark:border-zinc-800/80 bg-zinc-50/50 dark:bg-zinc-900/50 space-y-2"
+                        className="p-3 rounded-[10px] border border-zinc-200/70 dark:border-zinc-800/80 bg-zinc-50/50 dark:bg-zinc-900/50 space-y-2"
                       >
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                           <span className="text-xs font-medium text-zinc-800 dark:text-zinc-200">
@@ -245,7 +245,7 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
                               size="sm"
                               variant={item.result === 'PASS' ? 'default' : 'outline'}
                               onClick={() => updateItemResult(item.originalIdx, 'PASS')}
-                              className={`h-7 px-2.5 text-[11px] rounded-[8px] gap-1 ${
+                              className={`h-7 px-2.5 text-[11px] rounded-[6px] gap-1 ${
                                 item.result === 'PASS'
                                   ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
                                   : 'text-zinc-600 dark:text-zinc-400'
@@ -260,7 +260,7 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
                               size="sm"
                               variant={item.result === 'ATTENTION_DEFECT' ? 'default' : 'outline'}
                               onClick={() => updateItemResult(item.originalIdx, 'ATTENTION_DEFECT')}
-                              className={`h-7 px-2.5 text-[11px] rounded-[8px] gap-1 ${
+                              className={`h-7 px-2.5 text-[11px] rounded-[6px] gap-1 ${
                                 item.result === 'ATTENTION_DEFECT'
                                   ? 'bg-amber-600 hover:bg-amber-700 text-white'
                                   : 'text-zinc-600 dark:text-zinc-400'
@@ -275,7 +275,7 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
                               size="sm"
                               variant={item.result === 'FAIL_CRITICAL' ? 'default' : 'outline'}
                               onClick={() => updateItemResult(item.originalIdx, 'FAIL_CRITICAL')}
-                              className={`h-7 px-2.5 text-[11px] rounded-[8px] gap-1 ${
+                              className={`h-7 px-2.5 text-[11px] rounded-[6px] gap-1 ${
                                 item.result === 'FAIL_CRITICAL'
                                   ? 'bg-rose-600 hover:bg-rose-700 text-white'
                                   : 'text-zinc-600 dark:text-zinc-400'
@@ -307,14 +307,14 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
               type="button"
               variant="outline"
               onClick={() => onOpenChange(false)}
-              className="rounded-[12px] h-9 text-xs"
+              className="rounded-[8px] h-9 text-xs"
             >
               Batal
             </Button>
             <Button
               type="submit"
               disabled={mutation.isPending}
-              className="rounded-[12px] h-9 text-xs font-semibold bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 hover:bg-zinc-800"
+              className="rounded-[8px] h-9 text-xs font-semibold bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 hover:bg-zinc-800"
             >
               {mutation.isPending ? 'Menyerahkan...' : 'Serahkan Berita Acara Inspeksi'}
             </Button>

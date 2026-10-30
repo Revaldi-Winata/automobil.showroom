@@ -55,20 +55,20 @@ export const ProcurementPage: React.FC = () => {
           <Button
             onClick={() => setNewModalOpen(true)}
             size="sm"
-            className="rounded-[12px] h-9 text-xs font-semibold gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm"
+            className="rounded-[10px] h-9 text-xs font-semibold gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm"
           >
             <Plus className="h-4 w-4" />
-            <span>+ Daftarkan Manifes Pengadaan</span>
+            <span>Daftarkan Manifes Pengadaan</span>
           </Button>
         )}
       </div>
 
       {/* 3 Focused KPI Metric Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-        <div className="p-4 rounded-[18px] bg-card border border-border/70 shadow-xs">
+        <div className="p-4 rounded-[16px] bg-card border border-border/70 shadow-xs">
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-muted-foreground">Aktif di Alur Pengadaan</span>
-            <div className="h-8 w-8 rounded-[10px] bg-primary/10 text-primary flex items-center justify-center">
+            <div className="h-8 w-8 rounded-[8px] bg-primary/10 text-primary flex items-center justify-center">
               <Truck className="h-4 w-4" />
             </div>
           </div>
@@ -76,10 +76,10 @@ export const ProcurementPage: React.FC = () => {
           <span className="text-[11px] text-muted-foreground">Unit dalam proses intake & verifikasi</span>
         </div>
 
-        <div className="p-4 rounded-[18px] bg-card border border-border/70 shadow-xs">
+        <div className="p-4 rounded-[16px] bg-card border border-border/70 shadow-xs">
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-muted-foreground">Perlu Audit Dokumen Awal</span>
-            <div className="h-8 w-8 rounded-[10px] bg-amber-500/10 text-amber-600 flex items-center justify-center">
+            <div className="h-8 w-8 rounded-[8px] bg-amber-500/10 text-amber-600 flex items-center justify-center">
               <Clock className="h-4 w-4" />
             </div>
           </div>
@@ -87,10 +87,10 @@ export const ProcurementPage: React.FC = () => {
           <span className="text-[11px] text-amber-600 font-medium">Status PRE_ADMIN_DRAFT</span>
         </div>
 
-        <div className="p-4 rounded-[18px] bg-card border border-border/70 shadow-xs">
+        <div className="p-4 rounded-[16px] bg-card border border-border/70 shadow-xs">
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-muted-foreground">Dokumen Terverifikasi</span>
-            <div className="h-8 w-8 rounded-[10px] bg-emerald-500/10 text-emerald-600 flex items-center justify-center">
+            <div className="h-8 w-8 rounded-[8px] bg-emerald-500/10 text-emerald-600 flex items-center justify-center">
               <CheckCircle2 className="h-4 w-4" />
             </div>
           </div>

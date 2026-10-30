@@ -58,10 +58,10 @@ export const StockPage: React.FC = () => {
 
       {/* 4 Focused KPI Metric Cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5">
-        <div className="p-4 rounded-[18px] bg-card border border-border/70 shadow-xs">
+        <div className="p-4 rounded-[16px] bg-card border border-border/70 shadow-xs">
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-muted-foreground">Siap Jual (Available)</span>
-            <div className="h-8 w-8 rounded-[10px] bg-emerald-500/10 text-emerald-600 flex items-center justify-center">
+            <div className="h-8 w-8 rounded-[8px] bg-emerald-500/10 text-emerald-600 flex items-center justify-center">
               <CheckCircle2 className="h-4 w-4" />
             </div>
           </div>
@@ -69,10 +69,10 @@ export const StockPage: React.FC = () => {
           <span className="text-[11px] text-emerald-600 font-medium">Unit aktif di lantai showroom</span>
         </div>
 
-        <div className="p-4 rounded-[18px] bg-card border border-border/70 shadow-xs">
+        <div className="p-4 rounded-[16px] bg-card border border-border/70 shadow-xs">
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-muted-foreground">Ter-Booking (SPK)</span>
-            <div className="h-8 w-8 rounded-[10px] bg-amber-500/10 text-amber-600 flex items-center justify-center">
+            <div className="h-8 w-8 rounded-[8px] bg-amber-500/10 text-amber-600 flex items-center justify-center">
               <Clock className="h-4 w-4" />
             </div>
           </div>
@@ -80,10 +80,10 @@ export const StockPage: React.FC = () => {
           <span className="text-[11px] text-amber-600 font-medium">Terkunci tanda jadi konsumen</span>
         </div>
 
-        <div className="p-4 rounded-[18px] bg-card border border-border/70 shadow-xs">
+        <div className="p-4 rounded-[16px] bg-card border border-border/70 shadow-xs">
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-muted-foreground">Unit Terjual (Sold)</span>
-            <div className="h-8 w-8 rounded-[10px] bg-blue-500/10 text-blue-600 flex items-center justify-center">
+            <div className="h-8 w-8 rounded-[8px] bg-blue-500/10 text-blue-600 flex items-center justify-center">
               <DollarSign className="h-4 w-4" />
             </div>
           </div>
@@ -91,10 +91,10 @@ export const StockPage: React.FC = () => {
           <span className="text-[11px] text-muted-foreground">Menunggu proses serah terima</span>
         </div>
 
-        <div className="p-4 rounded-[18px] bg-card border border-border/70 shadow-xs">
+        <div className="p-4 rounded-[16px] bg-card border border-border/70 shadow-xs">
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-muted-foreground">Total Keseluruhan</span>
-            <div className="h-8 w-8 rounded-[10px] bg-primary/10 text-primary flex items-center justify-center">
+            <div className="h-8 w-8 rounded-[8px] bg-primary/10 text-primary flex items-center justify-center">
               <Car className="h-4 w-4" />
             </div>
           </div>

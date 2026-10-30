@@ -10,6 +10,12 @@ import { Badge } from '../../../components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../components/ui/select';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '../../../components/ui/table';
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '../../../components/ui/dropdown-menu';
+import {
   Wrench,
   Search,
   CheckCircle2,
@@ -17,6 +23,7 @@ import {
   AlertTriangle,
   ClipboardCheck,
   Truck,
+  MoreHorizontal,
 } from 'lucide-react';
 
 export const InspectionsPage: React.FC = () => {
@@ -96,10 +103,10 @@ export const InspectionsPage: React.FC = () => {
 
       {/* 4 Focused KPI Metric Cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5">
-        <div className="p-4 rounded-[18px] bg-card border border-border/70 shadow-xs">
+        <div className="p-4 rounded-[16px] bg-card border border-border/70 shadow-xs">
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-muted-foreground">Menunggu Uji Fisik</span>
-            <div className="h-8 w-8 rounded-[10px] bg-amber-500/10 text-amber-600 flex items-center justify-center">
+            <div className="h-8 w-8 rounded-[8px] bg-amber-500/10 text-amber-600 flex items-center justify-center">
               <Clock className="h-4 w-4" />
             </div>
           </div>
@@ -107,10 +114,10 @@ export const InspectionsPage: React.FC = () => {
           <span className="text-[11px] text-amber-600 font-medium">Antrean di yard / bay inspeksi</span>
         </div>
 
-        <div className="p-4 rounded-[18px] bg-card border border-border/70 shadow-xs">
+        <div className="p-4 rounded-[16px] bg-card border border-border/70 shadow-xs">
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-muted-foreground">Grade A (Prima)</span>
-            <div className="h-8 w-8 rounded-[10px] bg-emerald-500/10 text-emerald-600 flex items-center justify-center">
+            <div className="h-8 w-8 rounded-[8px] bg-emerald-500/10 text-emerald-600 flex items-center justify-center">
               <CheckCircle2 className="h-4 w-4" />
             </div>
           </div>
@@ -118,10 +125,10 @@ export const InspectionsPage: React.FC = () => {
           <span className="text-[11px] text-emerald-600 font-medium">Siap tayang tanpa poles</span>
         </div>
 
-        <div className="p-4 rounded-[18px] bg-card border border-border/70 shadow-xs">
+        <div className="p-4 rounded-[16px] bg-card border border-border/70 shadow-xs">
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-muted-foreground">Grade B (Normal Wear)</span>
-            <div className="h-8 w-8 rounded-[10px] bg-blue-500/10 text-blue-600 flex items-center justify-center">
+            <div className="h-8 w-8 rounded-[8px] bg-blue-500/10 text-blue-600 flex items-center justify-center">
               <ClipboardCheck className="h-4 w-4" />
             </div>
           </div>
@@ -129,10 +136,10 @@ export const InspectionsPage: React.FC = () => {
           <span className="text-[11px] text-muted-foreground">Baret halus pemakaian wajar</span>
         </div>
 
-        <div className="p-4 rounded-[18px] bg-card border border-border/70 shadow-xs">
+        <div className="p-4 rounded-[16px] bg-card border border-border/70 shadow-xs">
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-muted-foreground">Perlu Rekondisi</span>
-            <div className="h-8 w-8 rounded-[10px] bg-rose-500/10 text-rose-600 flex items-center justify-center">
+            <div className="h-8 w-8 rounded-[8px] bg-rose-500/10 text-rose-600 flex items-center justify-center">
               <AlertTriangle className="h-4 w-4" />
             </div>
           </div>
@@ -142,7 +149,7 @@ export const InspectionsPage: React.FC = () => {
       </div>
 
       {/* Filter Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 bg-card p-4 rounded-[18px] border border-border/70">
+      <div className="flex flex-wrap items-center justify-between gap-3 bg-card p-3.5 rounded-[14px] border border-border/70">
         <div className="flex flex-wrap items-center gap-2 flex-1">
           <div className="relative min-w-[200px] max-w-xs flex-1">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
@@ -150,12 +157,12 @@ export const InspectionsPage: React.FC = () => {
               placeholder="Cari nomor tiket, VIN, atau merk..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="pl-9 h-9 text-xs rounded-[10px] bg-background border-border/70"
+              className="pl-9 h-9 text-xs rounded-[8px] bg-background border-border/70"
             />
           </div>
 
           <Select value={gradeFilter} onValueChange={setGradeFilter}>
-            <SelectTrigger className="w-[180px] h-9 text-xs rounded-[10px] bg-background border-border/70">
+            <SelectTrigger className="w-[180px] h-9 text-xs rounded-[8px] bg-background border-border/70">
               <SelectValue placeholder="Predikat Grade" />
             </SelectTrigger>
             <SelectContent>
@@ -168,24 +175,20 @@ export const InspectionsPage: React.FC = () => {
             </SelectContent>
           </Select>
         </div>
-
-        <div className="text-xs text-muted-foreground font-mono">
-          Total Antrean: <span className="font-bold text-foreground">{items.length}</span>
-        </div>
       </div>
 
       {/* Inspections Table */}
-      <div className="bg-card rounded-[20px] border border-border/70 overflow-hidden shadow-xs">
+      <div className="bg-card rounded-[16px] border border-border/70 overflow-hidden shadow-xs">
         <Table>
           <TableHeader className="bg-muted/40">
             <TableRow>
               <TableHead className="w-14 text-xs font-semibold text-center">ID</TableHead>
-              <TableHead className="text-xs font-semibold">Tiket & Mobil</TableHead>
-              <TableHead className="text-xs font-semibold">Identitas VIN & Rangka</TableHead>
-              <TableHead className="text-xs font-semibold">Kedatangan Towing</TableHead>
-              <TableHead className="text-xs font-semibold">Odometer Aktual</TableHead>
-              <TableHead className="text-xs font-semibold">Predikat Kelayakan Fisik</TableHead>
-              <TableHead className="text-xs font-semibold text-right">Aksi Operasional</TableHead>
+              <TableHead className="min-w-[190px] text-xs font-semibold">Tiket & Mobil</TableHead>
+              <TableHead className="min-w-[170px] text-xs font-semibold">Identitas VIN & Rangka</TableHead>
+              <TableHead className="min-w-[140px] text-xs font-semibold whitespace-nowrap">Kedatangan Towing</TableHead>
+              <TableHead className="min-w-[130px] text-xs font-semibold whitespace-nowrap">Odometer Aktual</TableHead>
+              <TableHead className="min-w-[160px] text-xs font-semibold">Predikat Kelayakan Fisik</TableHead>
+              <TableHead className="w-12 text-xs font-semibold text-center">Aksi</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -227,13 +230,13 @@ export const InspectionsPage: React.FC = () => {
                       Mesin: {item.engineNumber}
                     </div>
                     {item.plateNumber && (
-                      <Badge variant="outline" className="mt-1 text-[10px] font-mono">
+                      <Badge variant="outline" className="mt-1 text-[10px] font-mono rounded-[4px]">
                         {item.plateNumber}
                       </Badge>
                     )}
                   </TableCell>
 
-                  <TableCell>
+                  <TableCell className="whitespace-nowrap">
                     <div className="text-xs font-medium text-foreground flex items-center gap-1.5">
                       <Truck className="h-3.5 w-3.5 text-muted-foreground" />
                       <span>{item.actualArrivalDate ? 'Sudah di Bay' : 'Estimasi Masuk'}</span>
@@ -243,7 +246,7 @@ export const InspectionsPage: React.FC = () => {
                     </div>
                   </TableCell>
 
-                  <TableCell>
+                  <TableCell className="whitespace-nowrap">
                     <div className="font-mono text-xs font-semibold text-foreground">
                       {item.actualOdometer != null ? `${Number(item.actualOdometer).toLocaleString('id-ID')} KM` : `${Number(item.expectedOdometer || 0).toLocaleString('id-ID')} KM (Est)`}
                     </div>
@@ -253,16 +256,29 @@ export const InspectionsPage: React.FC = () => {
                     {getGradeBadge(item.latestInspectionGrade)}
                   </TableCell>
 
-                  <TableCell className="text-right">
+                  <TableCell className="text-center w-12">
                     {(role === 'WORKSHOP_STAFF' || role === 'INVENTORY_STAFF' || role === 'ADMIN') && (
-                      <Button
-                        size="sm"
-                        onClick={() => handleOpenInspection(item)}
-                        className="rounded-[10px] h-8 text-xs font-semibold gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90"
-                      >
-                        <ClipboardCheck className="h-3.5 w-3.5" />
-                        <span>{item.latestInspectionGrade ? 'Ubah Cek Fisik' : 'Cek Fisik 150-Titik'}</span>
-                      </Button>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8 rounded-[8px] hover:bg-muted"
+                            title="Menu Aksi"
+                          >
+                            <MoreHorizontal className="h-4 w-4 text-muted-foreground" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="w-52 rounded-[12px]">
+                          <DropdownMenuItem
+                            onClick={() => handleOpenInspection(item)}
+                            className="text-xs cursor-pointer gap-2 py-2"
+                          >
+                            <ClipboardCheck className="h-4 w-4 text-primary" />
+                            <span>{item.latestInspectionGrade ? 'Ubah Cek Fisik' : 'Cek Fisik 150-Titik'}</span>
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
                     )}
                   </TableCell>
                 </TableRow>

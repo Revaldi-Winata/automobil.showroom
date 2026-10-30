@@ -85,7 +85,7 @@ export const AdminAuditModal: React.FC<AdminAuditModalProps> = ({
               value={result}
               onValueChange={(val) => setResult(val as AdminCheckResult)}
             >
-              <SelectTrigger className="h-9 text-xs rounded-[10px] mt-1 bg-white dark:bg-zinc-900">
+              <SelectTrigger className="h-9 text-xs rounded-[8px] mt-1 bg-white dark:bg-zinc-900">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -102,7 +102,7 @@ export const AdminAuditModal: React.FC<AdminAuditModalProps> = ({
               rows={4}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              className="text-xs rounded-[10px] mt-1 bg-white dark:bg-zinc-900"
+              className="text-xs rounded-[8px] mt-1 bg-white dark:bg-zinc-900"
               placeholder="Jelaskan kondisi berkas, status BPKB, masa pajak, dan keabsahan identitas..."
               required
             />
@@ -120,14 +120,14 @@ export const AdminAuditModal: React.FC<AdminAuditModalProps> = ({
               type="button"
               variant="outline"
               onClick={() => onOpenChange(false)}
-              className="rounded-[12px] h-9 text-xs"
+              className="rounded-[8px] h-9 text-xs"
             >
               Batal
             </Button>
             <Button
               type="submit"
               disabled={mutation.isPending}
-              className="rounded-[12px] h-9 text-xs font-semibold bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900"
+              className="rounded-[8px] h-9 text-xs font-semibold bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900"
             >
               {mutation.isPending ? 'Menyimpan...' : 'Simpan Hasil Audit'}
             </Button>

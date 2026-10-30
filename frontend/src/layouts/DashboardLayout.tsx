@@ -14,7 +14,6 @@ import {
   LayoutDashboard,
   Boxes,
   Users,
-  Compass,
   LogOut,
   ChevronRight,
   ChevronDown,
@@ -290,12 +289,6 @@ export const DashboardLayout: React.FC = () => {
                 allowedRoles: ['ADMIN', 'INVENTORY_STAFF', 'MANAGEMENT'],
               },
             ],
-          },
-          {
-            id: 'public-catalog',
-            title: 'Katalog Showroom Publik',
-            href: '/vehicles',
-            icon: Compass,
           },
         ],
       },
@@ -689,7 +682,7 @@ export const DashboardLayout: React.FC = () => {
 
                       {/* Nested Branch Submenu Tree */}
                       {hasChildren && isExpanded && (
-                        <div className="border-l-2 border-zinc-200 ml-5 pl-2.5 my-1 space-y-1">
+                        <div className="relative border-l border-border/70 ml-5 pl-2.5 my-1 space-y-1">
                           {item.children?.map((sub) => {
                             const subActive = isSubItemActive(sub);
                             return (
@@ -697,16 +690,22 @@ export const DashboardLayout: React.FC = () => {
                                 key={sub.id}
                                 to={sub.href}
                                 onClick={() => setMobileDrawerOpen(false)}
-                                className={`flex items-center gap-2 py-2 px-2.5 min-h-[38px] rounded-[10px] text-[11px] transition-all ${
+                                className={`group flex items-center gap-2 py-2 px-2.5 min-h-[36px] rounded-[8px] text-xs transition-all ${
                                   subActive
-                                    ? 'bg-zinc-900 text-white font-semibold shadow-xs'
-                                    : 'text-zinc-600 hover:text-zinc-900 hover:bg-zinc-100 font-medium'
+                                    ? 'bg-muted text-foreground font-semibold shadow-xs'
+                                    : 'text-muted-foreground hover:text-foreground hover:bg-muted/50 font-medium'
                                 }`}
                               >
-                                <CornerDownRight className={`h-3 w-3 shrink-0 ${subActive ? 'text-zinc-300' : 'text-zinc-400'}`} />
+                                <span
+                                  className={`h-1.5 w-1.5 rounded-full shrink-0 transition-all ${
+                                    subActive
+                                      ? 'bg-primary ring-2 ring-primary/20 scale-110'
+                                      : 'bg-muted-foreground/40 group-hover:bg-muted-foreground/70'
+                                  }`}
+                                />
                                 <span className="truncate">{sub.title}</span>
                                 {sub.badge && (
-                                  <span className="ml-auto text-[9px] font-mono px-1 rounded bg-muted">
+                                  <span className="ml-auto text-[9px] font-mono px-1 rounded bg-muted-foreground/10 text-muted-foreground">
                                     {sub.badge}
                                   </span>
                                 )}
@@ -936,21 +935,32 @@ export const DashboardLayout: React.FC = () => {
 
                           {/* Submenu Children */}
                           {hasChildren && isExpanded && (
-                            <div className="border-l border-zinc-200 ml-4 pl-2.5 my-1 space-y-0.5">
+                            <div className="relative border-l border-border/70 ml-5 pl-2.5 my-1 space-y-1">
                               {item.children?.map((sub) => {
                                 const subActive = isSubItemActive(sub);
                                 return (
                                   <Link
                                     key={sub.id}
                                     to={sub.href}
-                                    className={`flex items-center py-1.5 px-2 rounded-md text-xs transition-all ${
+                                    className={`group flex items-center py-1.5 px-2.5 rounded-[8px] text-xs transition-all ${
                                       subActive
-                                        ? 'font-semibold text-white bg-zinc-900 shadow-xs'
-                                        : 'text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100/70 font-medium'
+                                        ? 'font-semibold text-foreground bg-muted shadow-xs'
+                                        : 'text-muted-foreground hover:text-foreground hover:bg-muted/50 font-medium'
                                     }`}
                                   >
-                                    <CornerDownRight className={`h-3 w-3 mr-2 shrink-0 ${subActive ? 'text-zinc-300' : 'text-zinc-400'}`} />
+                                    <span
+                                      className={`h-1.5 w-1.5 rounded-full shrink-0 mr-2.5 transition-all ${
+                                        subActive
+                                          ? 'bg-primary ring-2 ring-primary/20 scale-110'
+                                          : 'bg-muted-foreground/40 group-hover:bg-muted-foreground/70'
+                                      }`}
+                                    />
                                     <span className="truncate">{sub.title}</span>
+                                    {sub.badge && (
+                                      <span className="ml-auto text-[9px] font-mono px-1 rounded bg-muted-foreground/10 text-muted-foreground">
+                                        {sub.badge}
+                                      </span>
+                                    )}
                                   </Link>
                                 );
                               })}
@@ -1202,24 +1212,25 @@ export const DashboardLayout: React.FC = () => {
               <Link to="/dashboard" className="hover:text-zinc-900 transition-colors">
                 Dashboard
               </Link>
-              {breadcrumbInfo.group && breadcrumbInfo.group !== 'Overview & Telemetri' && (
+              {/* Only show group if there is no sub-page and group is distinct */}
+              {!breadcrumbInfo.sub && breadcrumbInfo.group && breadcrumbInfo.group !== 'Overview & Telemetri' && breadcrumbInfo.group !== breadcrumbInfo.parent && (
                 <>
-                  <ChevronRight className="h-3.5 w-3.5 text-zinc-400 shrink-0" />
-                  <span className="text-zinc-500">{breadcrumbInfo.group}</span>
+                  <ChevronRight className="h-3.5 w-3.5 text-muted-foreground/60 shrink-0" />
+                  <span className="text-muted-foreground">{breadcrumbInfo.group}</span>
                 </>
               )}
               {breadcrumbInfo.parent && location.pathname !== '/dashboard' && (
                 <>
-                  <ChevronRight className="h-3.5 w-3.5 text-zinc-400 shrink-0" />
-                  <span className={breadcrumbInfo.sub ? 'text-zinc-500' : 'text-zinc-900 font-semibold'}>
+                  <ChevronRight className="h-3.5 w-3.5 text-muted-foreground/60 shrink-0" />
+                  <span className={breadcrumbInfo.sub ? 'text-muted-foreground' : 'text-foreground font-semibold'}>
                     {breadcrumbInfo.parent}
                   </span>
                 </>
               )}
               {breadcrumbInfo.sub && (
                 <>
-                  <ChevronRight className="h-3.5 w-3.5 text-zinc-400 shrink-0" />
-                  <span className="text-zinc-900 font-semibold">{breadcrumbInfo.sub}</span>
+                  <ChevronRight className="h-3.5 w-3.5 text-muted-foreground/60 shrink-0" />
+                  <span className="text-foreground font-semibold">{breadcrumbInfo.sub}</span>
                 </>
               )}
             </nav>
@@ -1230,7 +1241,7 @@ export const DashboardLayout: React.FC = () => {
 
       {/* Global Command Palette Dialog (Cmd + K / Ctrl + K) */}
       <Dialog open={isCommandOpen} onOpenChange={setIsCommandOpen}>
-        <DialogContent hideCloseButton className="max-w-xl rounded-2xl p-0 overflow-hidden border border-zinc-200/80 bg-white shadow-2xl">
+        <DialogContent className="max-w-xl rounded-2xl p-0 overflow-hidden border border-zinc-200/80 bg-white shadow-2xl">
           <DialogHeader className="p-0 border-b border-zinc-100">
             <DialogTitle className="sr-only">Navigasi Cepat & Modul</DialogTitle>
             <div className="flex items-center gap-3 px-4 py-3 bg-white">

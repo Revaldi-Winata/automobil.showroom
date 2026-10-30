@@ -82,10 +82,10 @@ export const GateApprovalModal: React.FC<GateApprovalModalProps> = ({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-xl bg-[#FAFAFA] dark:bg-[#141517] border-zinc-200 dark:border-zinc-800 rounded-[24px] p-6 shadow-2xl">
+      <DialogContent className="max-w-xl bg-[#FAFAFA] dark:bg-[#141517] border-zinc-200 dark:border-zinc-800 rounded-[20px] p-6 shadow-2xl">
         <DialogHeader>
           <div className="flex items-center gap-2 mb-1">
-            <Badge variant="outline" className="font-mono text-[10px] uppercase border-zinc-300 dark:border-zinc-700">
+            <Badge variant="outline" className="font-mono text-[10px] uppercase border-zinc-300 dark:border-zinc-700 rounded-[4px]">
               Two-Man Rule: Gerbang Persetujuan Akhir Manajer
             </Badge>
           </div>
@@ -100,7 +100,7 @@ export const GateApprovalModal: React.FC<GateApprovalModalProps> = ({
 
         {isRejectMode ? (
           <div className="space-y-4 pt-2">
-            <div className="p-3 bg-rose-500/10 border border-rose-500/20 rounded-[12px] text-xs text-rose-700 dark:text-rose-400 flex items-center gap-2">
+            <div className="p-3 bg-rose-500/10 border border-rose-500/20 rounded-[10px] text-xs text-rose-700 dark:text-rose-400 flex items-center gap-2">
               <XCircle className="h-4 w-4 shrink-0" />
               <span>Anda akan menolak pengadaan unit ini. Berkas akan ditandai REJECTED dan tidak diterbitkan ke inventaris showroom.</span>
             </div>
@@ -112,7 +112,7 @@ export const GateApprovalModal: React.FC<GateApprovalModalProps> = ({
                 placeholder="Jelaskan alasan penolakan (misal: cacat sasis tidak sesuai standar, indikasi BPKB sengketa, dsb)..."
                 value={rejectionReason}
                 onChange={(e) => setRejectionReason(e.target.value)}
-                className="text-xs rounded-[10px] mt-1 bg-white dark:bg-zinc-900"
+                className="text-xs rounded-[8px] mt-1 bg-white dark:bg-zinc-900"
                 required
               />
             </div>
@@ -122,7 +122,7 @@ export const GateApprovalModal: React.FC<GateApprovalModalProps> = ({
                 type="button"
                 variant="outline"
                 onClick={() => setIsRejectMode(false)}
-                className="rounded-[12px] h-9 text-xs"
+                className="rounded-[8px] h-9 text-xs"
               >
                 Kembali ke Form Persetujuan
               </Button>
@@ -130,7 +130,7 @@ export const GateApprovalModal: React.FC<GateApprovalModalProps> = ({
                 type="button"
                 onClick={() => rejectMutation.mutate()}
                 disabled={rejectMutation.isPending || !rejectionReason.trim()}
-                className="rounded-[12px] h-9 text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white"
+                className="rounded-[8px] h-9 text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white"
               >
                 {rejectMutation.isPending ? 'Memproses...' : 'Konfirmasi Tolak Pengadaan'}
               </Button>
@@ -145,7 +145,7 @@ export const GateApprovalModal: React.FC<GateApprovalModalProps> = ({
             className="space-y-4 pt-2"
           >
             {/* Quick Audit Summary Card */}
-            <div className="p-3 bg-white dark:bg-[#18181B] border border-zinc-200 dark:border-zinc-800 rounded-[14px] text-xs space-y-2">
+            <div className="p-3 bg-white dark:bg-[#18181B] border border-zinc-200 dark:border-zinc-800 rounded-[12px] text-xs space-y-2">
               <div className="flex justify-between items-center text-zinc-600 dark:text-zinc-400">
                 <span>Modal Beli Riil (HPP):</span>
                 <span className="font-mono font-bold text-zinc-900 dark:text-zinc-100">
@@ -160,7 +160,7 @@ export const GateApprovalModal: React.FC<GateApprovalModalProps> = ({
               </div>
               <div className="flex justify-between items-center text-zinc-600 dark:text-zinc-400">
                 <span>Predikat Uji Fisik Lapangan:</span>
-                <Badge variant="outline" className="font-mono text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
+                <Badge variant="outline" className="font-mono text-[10px] font-bold text-emerald-600 dark:text-emerald-400 rounded-[4px]">
                   {procurement.latestInspectionGrade || 'LULUS UJI'}
                 </Badge>
               </div>
@@ -175,7 +175,7 @@ export const GateApprovalModal: React.FC<GateApprovalModalProps> = ({
                   step="1000000"
                   value={sellingPrice}
                   onChange={(e) => setSellingPrice(Number(e.target.value))}
-                  className="h-9 text-xs rounded-[10px] mt-1 bg-white dark:bg-zinc-900 font-mono font-bold"
+                  className="h-9 text-xs rounded-[8px] mt-1 bg-white dark:bg-zinc-900 font-mono font-bold"
                   required
                 />
               </div>
@@ -186,7 +186,7 @@ export const GateApprovalModal: React.FC<GateApprovalModalProps> = ({
                   value={initialStatus}
                   onValueChange={(val) => setInitialStatus(val as VehicleStatus)}
                 >
-                  <SelectTrigger className="h-9 text-xs rounded-[10px] mt-1 bg-white dark:bg-zinc-900">
+                  <SelectTrigger className="h-9 text-xs rounded-[8px] mt-1 bg-white dark:bg-zinc-900">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -203,7 +203,7 @@ export const GateApprovalModal: React.FC<GateApprovalModalProps> = ({
                 placeholder="Contoh: Hall Utama - Slot Display B2"
                 value={yardSlotLocation}
                 onChange={(e) => setYardSlotLocation(e.target.value)}
-                className="h-9 text-xs rounded-[10px] mt-1 bg-white dark:bg-zinc-900"
+                className="h-9 text-xs rounded-[8px] mt-1 bg-white dark:bg-zinc-900"
                 required
               />
             </div>
@@ -214,7 +214,7 @@ export const GateApprovalModal: React.FC<GateApprovalModalProps> = ({
                 rows={2}
                 value={approvalNotes}
                 onChange={(e) => setApprovalNotes(e.target.value)}
-                className="text-xs rounded-[10px] mt-1 bg-white dark:bg-zinc-900"
+                className="text-xs rounded-[8px] mt-1 bg-white dark:bg-zinc-900"
               />
             </div>
 
@@ -223,7 +223,7 @@ export const GateApprovalModal: React.FC<GateApprovalModalProps> = ({
                 type="button"
                 variant="ghost"
                 onClick={() => setIsRejectMode(true)}
-                className="text-xs text-rose-600 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/20"
+                className="text-xs text-rose-600 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/20 rounded-[8px]"
               >
                 Tolak Pengadaan Unit
               </Button>
@@ -233,14 +233,14 @@ export const GateApprovalModal: React.FC<GateApprovalModalProps> = ({
                   type="button"
                   variant="outline"
                   onClick={() => onOpenChange(false)}
-                  className="rounded-[12px] h-9 text-xs"
+                  className="rounded-[8px] h-9 text-xs"
                 >
                   Batal
                 </Button>
                 <Button
                   type="submit"
                   disabled={approveMutation.isPending}
-                  className="rounded-[12px] h-9 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5"
+                  className="rounded-[8px] h-9 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5"
                 >
                   <CheckCircle2 className="h-4 w-4" />
                   {approveMutation.isPending ? 'Mengesahkan...' : 'Sahkan Masuk Inventaris'}
