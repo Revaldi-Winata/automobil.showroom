@@ -501,6 +501,11 @@ export class ProcurementsService {
   async addPhoto(procurementId: number, dto: AddInboundPhotoDto, staffId: number) {
     const procurement = await this.prisma.vehicleInboundProcurement.findUnique({
       where: { id: procurementId },
+      include: {
+        _count: {
+          select: { photos: true },
+        },
+      },
     });
 
     if (!procurement) {
@@ -510,11 +515,25 @@ export class ProcurementsService {
       });
     }
 
+    // Proteksi Kuota Foto: Maksimal 25 foto per berkas pengadaan untuk mencegah storage exhaustion (DoS)
+    const MAX_PHOTOS_PER_PROCUREMENT = 25;
+    if (procurement._count.photos >= MAX_PHOTOS_PER_PROCUREMENT) {
+      throw new BadRequestException({
+        code: 'MAX_PHOTO_QUOTA_EXCEEDED',
+        message: `Batas kuota foto tercapai. Maksimal ${MAX_PHOTOS_PER_PROCUREMENT} foto per tiket pengadaan.`,
+      });
+    }
+
+    // Sanitasi nama berkas (Path Traversal & Control Char stripping)
+    const sanitizedFileName = (dto.fileName || 'inbound-photo.jpg')
+      .replace(/[^a-zA-Z0-9._-]/g, '_')
+      .slice(0, 150);
+
     return this.prisma.vehicleInboundPhoto.create({
       data: {
         procurementId,
         photoUrl: dto.photoUrl,
-        fileName: dto.fileName,
+        fileName: sanitizedFileName,
         fileSize: dto.fileSize,
         mimeType: dto.mimeType,
         photoAngle: dto.photoAngle || 'FRONT',
@@ -558,6 +577,15 @@ export class ProcurementsService {
       });
     }
 
+    // Validasi Invariant Bisnis: Harga penawaran resmi tidak boleh lebih rendah dari modal beli riil (HPP)
+    const targetPrice = dto.sellingPrice ? new Prisma.Decimal(dto.sellingPrice) : procurement.targetSellingPrice;
+    if (targetPrice.lt(procurement.purchaseCost)) {
+      throw new BadRequestException({
+        code: 'SELLING_PRICE_BELOW_COST',
+        message: `Harga penawaran resmi (Rp ${Number(targetPrice).toLocaleString('id-ID')}) tidak boleh lebih rendah dari modal beli bersih / HPP (Rp ${Number(procurement.purchaseCost).toLocaleString('id-ID')}).`,
+      });
+    }
+
     // Eksekusi atomik dalam prisma.$transaction
     return this.prisma.$transaction(async (tx) => {
       // 1. Buat record entitas fisik Vehicle di tabel katalog utama
@@ -567,6 +595,17 @@ export class ProcurementsService {
 
       const sellingPrice = dto.sellingPrice || Number(procurement.targetSellingPrice);
       const initialStatus = dto.status || VehicleStatus.AVAILABLE;
+
+      // Hitung aturan ganjil-genap berdasarkan digit angka terakhir plat nomor
+      let calculatedPlatePolicy = 'EVEN';
+      const numberMatches = plateNumber.match(/\d+/g);
+      if (numberMatches && numberMatches.length > 0) {
+        const lastNumberGroup = numberMatches[numberMatches.length - 1];
+        const lastDigit = parseInt(lastNumberGroup.slice(-1), 10);
+        if (!isNaN(lastDigit)) {
+          calculatedPlatePolicy = lastDigit % 2 !== 0 ? 'ODD' : 'EVEN';
+        }
+      }
 
       const vehicle = await tx.vehicle.create({
         data: {
@@ -585,7 +624,7 @@ export class ProcurementsService {
           stnkStatus: procurement.stnkStatus,
           taxAnnualExpiryDate: procurement.taxExpiryDate,
           taxFiveYearExpiryYear: procurement.plateExpiryYear,
-          platePolicy: 'EVEN',
+          platePolicy: calculatedPlatePolicy,
           yardSlotLocation: dto.yardSlotLocation || 'Showroom Display Area A1',
           description: `${procurement.conditionType === 'BRAND_NEW' ? 'Unit Baru' : 'Unit Bekas Pilihan'} - Registrasi Pengadaan #${procurement.ticketNumber}. ${dto.approvalNotes || ''}`.trim(),
         },

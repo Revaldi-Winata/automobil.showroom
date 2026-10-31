@@ -963,6 +963,7 @@ model VehicleInboundProcurement {
   updatedAt             DateTime            @updatedAt
 
   @@index([stage])
+  @@index([stage, createdAt])
   @@index([vin])
   @@index([officeStaffId])
 }

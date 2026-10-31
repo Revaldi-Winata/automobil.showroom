@@ -143,22 +143,20 @@ export const NewProcurementPage: React.FC = () => {
               key={s.num}
               type="button"
               onClick={() => setStep(s.num)}
-              className={`flex items-center gap-2.5 p-2.5 rounded-[10px] text-left transition-all ${
-                isActive
-                  ? 'bg-primary text-primary-foreground font-semibold shadow-xs'
-                  : isDone
+              className={`flex items-center gap-2.5 p-2.5 rounded-[10px] text-left transition-all ${isActive
+                ? 'bg-primary text-primary-foreground font-semibold shadow-xs'
+                : isDone
                   ? 'text-foreground bg-muted/60 hover:bg-muted font-medium'
                   : 'text-muted-foreground hover:bg-muted/30'
-              }`}
+                }`}
             >
               <div
-                className={`h-7 w-7 rounded-[7px] flex items-center justify-center shrink-0 text-xs font-mono font-bold ${
-                  isActive
-                    ? 'bg-primary-foreground/20 text-primary-foreground'
-                    : isDone
+                className={`h-7 w-7 rounded-[7px] flex items-center justify-center shrink-0 text-xs font-mono font-bold ${isActive
+                  ? 'bg-primary-foreground/20 text-primary-foreground'
+                  : isDone
                     ? 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-400'
                     : 'bg-muted text-muted-foreground'
-                }`}
+                  }`}
               >
                 {isDone ? <CheckCircle2 className="h-4 w-4" /> : <StepIcon className="h-3.5 w-3.5" />}
               </div>

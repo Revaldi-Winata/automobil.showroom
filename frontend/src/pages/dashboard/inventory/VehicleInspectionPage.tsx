@@ -103,9 +103,32 @@ export const VehicleInspectionPage: React.FC = () => {
     { key: 'ELECTRICAL_KEYS', label: 'Kelistrikan & Kunci' },
   ];
 
-  // Initialize checklist template
+  // Key for local storage draft
+  const draftKey = `automobil_inspection_draft_${procurementId}`;
+  const [draftRestored, setDraftRestored] = useState<boolean>(false);
+
+  // Initialize checklist template or restore draft
   useEffect(() => {
     if (templateData && Array.isArray(templateData) && checklist.length === 0) {
+      try {
+        const savedDraft = localStorage.getItem(draftKey);
+        if (savedDraft) {
+          const parsed = JSON.parse(savedDraft);
+          if (parsed.checklist && parsed.checklist.length > 0) {
+            setChecklist(parsed.checklist);
+            if (parsed.overallGrade) setOverallGrade(parsed.overallGrade);
+            if (parsed.isAccidentFree !== undefined) setIsAccidentFree(parsed.isAccidentFree);
+            if (parsed.isFloodFree !== undefined) setIsFloodFree(parsed.isFloodFree);
+            if (parsed.actualOdometer !== undefined) setActualOdometer(parsed.actualOdometer);
+            if (parsed.generalNotes !== undefined) setGeneralNotes(parsed.generalNotes);
+            setDraftRestored(true);
+            return;
+          }
+        }
+      } catch (e) {
+        console.warn('Gagal membaca draf inspeksi lokal', e);
+      }
+
       setChecklist(
         templateData.map((item: any) => ({
           category: item.category,
@@ -115,7 +138,29 @@ export const VehicleInspectionPage: React.FC = () => {
         }))
       );
     }
-  }, [templateData, checklist.length]);
+  }, [templateData, checklist.length, draftKey]);
+
+  // Persist draft to localStorage on state changes
+  useEffect(() => {
+    if (checklist.length > 0 && procurementId) {
+      try {
+        localStorage.setItem(
+          draftKey,
+          JSON.stringify({
+            checklist,
+            overallGrade,
+            isAccidentFree,
+            isFloodFree,
+            actualOdometer,
+            generalNotes,
+            savedAt: new Date().toISOString(),
+          })
+        );
+      } catch (e) {
+        // storage quota exceeded or private browsing
+      }
+    }
+  }, [checklist, overallGrade, isAccidentFree, isFloodFree, actualOdometer, generalNotes, draftKey, procurementId]);
 
   // Initialize actual odometer from procurement
   useEffect(() => {
@@ -302,6 +347,11 @@ export const VehicleInspectionPage: React.FC = () => {
       }
     },
     onSuccess: () => {
+      try {
+        localStorage.removeItem(draftKey);
+      } catch (e) {
+        // ignore
+      }
       queryClient.invalidateQueries({ queryKey: ['inspections-list'] });
       queryClient.invalidateQueries({ queryKey: ['procurements-list'] });
       queryClient.invalidateQueries({ queryKey: ['procurement-detail', procurementId] });
@@ -376,6 +426,42 @@ export const VehicleInspectionPage: React.FC = () => {
           </Button>
         </div>
       </div>
+
+      {/* Draft Restored Banner */}
+      {draftRestored && (
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 bg-primary/10 border border-primary/20 rounded-[12px] text-xs text-primary">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="h-4 w-4 shrink-0" />
+            <span>Draf pengerjaan uji fisik berhasil dipulihkan otomatis dari memori lokal peramban Anda.</span>
+          </div>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              try {
+                localStorage.removeItem(draftKey);
+              } catch (e) {
+                // ignore
+              }
+              setDraftRestored(false);
+              if (templateData && Array.isArray(templateData)) {
+                setChecklist(
+                  templateData.map((item: any) => ({
+                    category: item.category,
+                    title: item.title,
+                    result: 'PASS' as CheckResult,
+                    defectNotes: '',
+                  }))
+                );
+              }
+            }}
+            className="text-xs h-7 px-2 text-muted-foreground hover:text-foreground self-start sm:self-auto"
+          >
+            Reset ke Draf Kosong
+          </Button>
+        </div>
+      )}
 
       {/* Vehicle Identity & Specification Card */}
       <div className="p-5 rounded-[16px] bg-card border border-border/70 shadow-xs space-y-4">
