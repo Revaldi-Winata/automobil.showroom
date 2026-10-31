@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { procurementApi, vehicleApi } from '../../../services/api';
 import {
@@ -287,7 +287,16 @@ export const NewProcurementPage: React.FC = () => {
             </div>
 
             <div>
-              <Label className="text-xs">Master Varian Kendaraan</Label>
+              <div className="flex items-center justify-between">
+                <Label className="text-xs font-semibold">Master Model & Varian Kendaraan *</Label>
+                <Link
+                  to="/dashboard/inventory/master-data"
+                  target="_blank"
+                  className="text-[11px] text-primary hover:underline font-medium"
+                >
+                  + Daftarkan Model / Varian Baru di Master ↗
+                </Link>
+              </div>
               <Select
                 value={String(formData.variantId)}
                 onValueChange={(val) => setFormData({ ...formData, variantId: Number(val) })}

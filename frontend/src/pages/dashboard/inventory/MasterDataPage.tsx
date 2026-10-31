@@ -20,8 +20,15 @@ export const MasterDataPage: React.FC = () => {
     queryFn: () => vehicleApi.getBrands(),
   });
 
+  // Fetch Models
+  const { data: modelsData } = useQuery({
+    queryKey: ['models-list'],
+    queryFn: () => vehicleApi.getModels(),
+  });
+
   const variants = variantsData?.data || [];
   const brands = brandsData?.data || [];
+  const models = modelsData?.data || [];
 
   // Telemetry Counts
   const totalBrands = brands.length;
@@ -67,7 +74,7 @@ export const MasterDataPage: React.FC = () => {
       </div>
 
       {/* Master Data Tab Component with explicit ID column */}
-      <MasterDataTab variants={variants} brands={brands} />
+      <MasterDataTab variants={variants} brands={brands} models={models} />
     </div>
   );
 };

@@ -113,6 +113,27 @@ export const vehicleApi = {
     const res = await api.get('/variants', { params: { modelId } });
     return res.data;
   },
+  createBrand: async (payload: { name: string; country?: string; logoUrl?: string }) => {
+    const res = await api.post('/brands', payload);
+    return res.data;
+  },
+  createModel: async (payload: { brandId: number; name: string; category: string; bodyType?: string }) => {
+    const res = await api.post('/models', payload);
+    return res.data;
+  },
+  createVariant: async (payload: {
+    modelId: number;
+    name: string;
+    year: number;
+    engineCapacity?: number;
+    transmission: string;
+    fuelType: string;
+    seatCapacity?: number;
+    basePrice: number;
+  }) => {
+    const res = await api.post('/variants', payload);
+    return res.data;
+  },
 };
 
 // ================= VEHICLE PROCUREMENT & STAGING API (MODUL 01) =================
