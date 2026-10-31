@@ -26,6 +26,7 @@ import { StockPage } from './pages/dashboard/inventory/StockPage';
 import { ProcurementPage } from './pages/dashboard/inventory/ProcurementPage';
 import { NewProcurementPage } from './pages/dashboard/inventory/NewProcurementPage';
 import { InspectionsPage } from './pages/dashboard/inventory/InspectionsPage';
+import { VehicleInspectionPage } from './pages/dashboard/inventory/VehicleInspectionPage';
 import { ApprovalsPage } from './pages/dashboard/inventory/ApprovalsPage';
 import { MasterDataPage } from './pages/dashboard/inventory/MasterDataPage';
 import { UsersManagementPage } from './pages/dashboard/UsersManagementPage';
@@ -114,6 +115,7 @@ export const App: React.FC = () => {
                       <Route path="/dashboard/inventory/procurement" element={<ProcurementPage />} />
                       <Route path="/dashboard/inventory/procurement/new" element={<NewProcurementPage />} />
                       <Route path="/dashboard/inventory/inspections" element={<InspectionsPage />} />
+                      <Route path="/dashboard/inventory/inspections/:id" element={<VehicleInspectionPage />} />
                       <Route path="/dashboard/inventory/approvals" element={<ApprovalsPage />} />
                       <Route path="/dashboard/inventory/master-data" element={<MasterDataPage />} />
                       <Route path="/dashboard/finance" element={<FinanceManagementPage />} />

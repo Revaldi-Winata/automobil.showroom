@@ -1022,7 +1022,7 @@ model VehicleInboundPhoto {
   id              Int                        @id @default(autoincrement())
   procurementId   Int
   procurement     VehicleInboundProcurement  @relation(fields: [procurementId], references: [id], onDelete: Cascade)
-  photoUrl        String                     @db.VarChar(255) // Path lokal server
+  photoUrl        String                     @db.LongText // Path lokal server atau Base64 Data URL
   fileName        String                     @db.VarChar(150)
   fileSize        Int                        // dalam Bytes
   mimeType        String                     @db.VarChar(50)

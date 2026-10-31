@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { procurementApi } from '../../../services/api';
 import { VehicleProcurementItem, VehicleVariant, ProcurementStage } from '../../../types/vehicle';
@@ -16,7 +17,6 @@ import {
   DropdownMenuTrigger,
 } from '../../../components/ui/dropdown-menu';
 import { AdminAuditModal } from './AdminAuditModal';
-import { InspectionModal } from './InspectionModal';
 import { GateApprovalModal } from './GateApprovalModal';
 import {
   Search,
@@ -37,6 +37,7 @@ export const ProcurementsTab: React.FC<ProcurementsTabProps> = ({
   role,
   onOpenNewModal: _onOpenNewModal,
 }) => {
+  const navigate = useNavigate();
   const [search, setSearch] = useState('');
   const [stageFilter, setStageFilter] = useState<string>('ALL');
 
@@ -44,7 +45,6 @@ export const ProcurementsTab: React.FC<ProcurementsTabProps> = ({
   const [selectedItem, setSelectedItem] = useState<VehicleProcurementItem | null>(null);
   const [auditModalOpen, setAuditModalOpen] = useState(false);
   const [auditStage, setAuditStage] = useState<'STAGE_1_PRE_ARRIVAL' | 'STAGE_2_POST_ARRIVE'>('STAGE_1_PRE_ARRIVAL');
-  const [inspectionModalOpen, setInspectionModalOpen] = useState(false);
   const [approvalModalOpen, setApprovalModalOpen] = useState(false);
 
   // Detail Drawer State
@@ -254,8 +254,7 @@ export const ProcurementsTab: React.FC<ProcurementsTabProps> = ({
                           item.stage !== 'REJECTED' && (
                             <DropdownMenuItem
                               onClick={() => {
-                                setSelectedItem(item);
-                                setInspectionModalOpen(true);
+                                navigate(`/dashboard/inventory/inspections/${item.id}`);
                               }}
                               className="text-xs cursor-pointer gap-2 py-2 text-amber-600 dark:text-amber-400"
                             >
@@ -308,12 +307,6 @@ export const ProcurementsTab: React.FC<ProcurementsTabProps> = ({
         onOpenChange={setAuditModalOpen}
         procurement={selectedItem}
         stage={auditStage}
-      />
-
-      <InspectionModal
-        open={inspectionModalOpen}
-        onOpenChange={setInspectionModalOpen}
-        procurement={selectedItem}
       />
 
       <GateApprovalModal

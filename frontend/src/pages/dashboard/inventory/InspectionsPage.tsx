@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { procurementApi } from '../../../services/api';
 import { VehicleProcurementItem } from '../../../types/vehicle';
 import { useAuth } from '../../../context/AuthContext';
-import { InspectionModal } from './InspectionModal';
 import { Input } from '../../../components/ui/input';
 import { Button } from '../../../components/ui/button';
 import { Badge } from '../../../components/ui/badge';
@@ -27,11 +27,10 @@ import {
 
 export const InspectionsPage: React.FC = () => {
   const { role } = useAuth();
+  const navigate = useNavigate();
 
   const [search, setSearch] = useState('');
   const [gradeFilter, setGradeFilter] = useState('ALL');
-  const [selectedItem, setSelectedItem] = useState<VehicleProcurementItem | null>(null);
-  const [inspectionModalOpen, setInspectionModalOpen] = useState(false);
 
   // Fetch Procurements
   const { data: procurementsData, isLoading } = useQuery({
@@ -66,8 +65,7 @@ export const InspectionsPage: React.FC = () => {
   const repairNeededCount = allItems.filter((i) => i.latestInspectionGrade === 'GRADE_C' || i.latestInspectionGrade === 'GRADE_D').length;
 
   const handleOpenInspection = (item: VehicleProcurementItem) => {
-    setSelectedItem(item);
-    setInspectionModalOpen(true);
+    navigate(`/dashboard/inventory/inspections/${item.id}`);
   };
 
   const getGradeBadge = (grade?: string | null) => {
@@ -285,13 +283,6 @@ export const InspectionsPage: React.FC = () => {
           </TableBody>
         </Table>
       </div>
-
-      {/* Inspection Modal Dialog */}
-      <InspectionModal
-        open={inspectionModalOpen}
-        onOpenChange={setInspectionModalOpen}
-        procurement={selectedItem}
-      />
     </div>
   );
 };

@@ -627,3 +627,4 @@ export const NewProcurementPage: React.FC = () => {
   );
 };
 export default NewProcurementPage;
+
