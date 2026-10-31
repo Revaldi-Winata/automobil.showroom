@@ -84,11 +84,6 @@ export const GateApprovalModal: React.FC<GateApprovalModalProps> = ({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-xl bg-[#FAFAFA] dark:bg-[#141517] border-zinc-200 dark:border-zinc-800 rounded-[20px] p-6 shadow-2xl">
         <DialogHeader>
-          <div className="flex items-center gap-2 mb-1">
-            <Badge variant="outline" className="font-mono text-[10px] uppercase border-zinc-300 dark:border-zinc-700 rounded-[4px]">
-              Two-Man Rule: Gerbang Persetujuan Akhir Manajer
-            </Badge>
-          </div>
           <DialogTitle className="text-xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50 flex items-center gap-2">
             <ShieldCheck className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
             Persetujuan Masuk Inventaris Showroom

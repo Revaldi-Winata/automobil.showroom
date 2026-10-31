@@ -1,12 +1,11 @@
-import React, { useState } from 'react';
+import React from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { procurementApi, vehicleApi } from '../../../services/api';
 import { useAuth } from '../../../context/AuthContext';
 import { ProcurementsTab } from './ProcurementsTab';
-import { NewProcurementModal } from './NewProcurementModal';
 import { Button } from '../../../components/ui/button';
 import {
-  FileText,
   Plus,
   Truck,
   CheckCircle2,
@@ -15,7 +14,7 @@ import {
 
 export const ProcurementPage: React.FC = () => {
   const { role } = useAuth();
-  const [newModalOpen, setNewModalOpen] = useState(false);
+  const navigate = useNavigate();
 
   // Fetch Procurements
   const { data: procurementsData } = useQuery({
@@ -42,9 +41,8 @@ export const ProcurementPage: React.FC = () => {
       {/* Header Bar */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl font-bold tracking-tight text-foreground flex items-center gap-2">
-            <FileText className="h-6 w-6 text-primary" />
-            <span>Pengadaan Unit (Inbound Procurement)</span>
+          <h1 className="text-xl font-bold tracking-tight text-foreground">
+            Pengadaan Unit
           </h1>
           <p className="text-xs text-muted-foreground mt-0.5">
             Ruang kerja administrasi kantor: pendaftaran DO unit baru pabrikan, intake mobil bekas, dan audit berkas legalitas awal.
@@ -53,7 +51,7 @@ export const ProcurementPage: React.FC = () => {
 
         {(role === 'ADMIN' || role === 'INVENTORY_STAFF') && (
           <Button
-            onClick={() => setNewModalOpen(true)}
+            onClick={() => navigate('/dashboard/inventory/procurement/new')}
             size="sm"
             className="rounded-[10px] h-9 text-xs font-semibold gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm"
           >
@@ -102,14 +100,6 @@ export const ProcurementPage: React.FC = () => {
       {/* Procurement Table Component */}
       <ProcurementsTab
         role={role}
-        variants={variants}
-        onOpenNewModal={() => setNewModalOpen(true)}
-      />
-
-      {/* New Procurement Modal Dialog */}
-      <NewProcurementModal
-        open={newModalOpen}
-        onOpenChange={setNewModalOpen}
         variants={variants}
       />
     </div>

@@ -72,27 +72,27 @@ export const ProcurementsTab: React.FC<ProcurementsTabProps> = ({
   const getStageBadge = (stage: ProcurementStage) => {
     switch (stage) {
       case 'PRE_ADMIN_DRAFT':
-        return <Badge variant="outline" className="text-zinc-600 bg-zinc-100 dark:bg-zinc-800 border-zinc-300 dark:border-zinc-700 font-mono text-[10px]">1. Draft Manifes</Badge>;
+        return <Badge variant="outline" className="text-zinc-600 bg-zinc-100 dark:bg-zinc-800 border-zinc-300 dark:border-zinc-700 font-mono text-[10px] rounded-[4px]">PRE_ADMIN_DRAFT</Badge>;
       case 'PRE_ADMIN_VERIFIED':
-        return <Badge variant="outline" className="text-sky-600 bg-sky-50 dark:bg-sky-950/30 border-sky-300 dark:border-sky-800 font-mono text-[10px]">2. Lolos Dokumen Tahap 1</Badge>;
+        return <Badge variant="outline" className="text-sky-600 bg-sky-50 dark:bg-sky-950/30 border-sky-300 dark:border-sky-800 font-mono text-[10px] rounded-[4px]">PRE_ADMIN_VERIFIED</Badge>;
       case 'SCHEDULED_TOWING':
-        return <Badge variant="outline" className="text-indigo-600 bg-indigo-50 dark:bg-indigo-950/30 border-indigo-300 font-mono text-[10px]">3. Towing Dijadwalkan</Badge>;
+        return <Badge variant="outline" className="text-indigo-600 bg-indigo-50 dark:bg-indigo-950/30 border-indigo-300 font-mono text-[10px] rounded-[4px]">SCHEDULED_TOWING</Badge>;
       case 'ARRIVED_IN_BAY':
-        return <Badge variant="outline" className="text-amber-600 bg-amber-50 dark:bg-amber-950/30 border-amber-300 font-mono text-[10px]">4. Tiba di Bay Showroom</Badge>;
+        return <Badge variant="outline" className="text-amber-600 bg-amber-50 dark:bg-amber-950/30 border-amber-300 font-mono text-[10px] rounded-[4px]">ARRIVED_IN_BAY</Badge>;
       case 'IN_INSPECTION':
-        return <Badge variant="outline" className="text-orange-600 bg-orange-50 dark:bg-orange-950/30 border-orange-300 font-mono text-[10px]">5. Sedang Uji Fisik</Badge>;
+        return <Badge variant="outline" className="text-orange-600 bg-orange-50 dark:bg-orange-950/30 border-orange-300 font-mono text-[10px] rounded-[4px]">IN_INSPECTION</Badge>;
       case 'INSPECTION_COMPLETE':
-        return <Badge variant="outline" className="text-blue-600 bg-blue-50 dark:bg-blue-950/30 border-blue-300 font-mono text-[10px]">6. Uji Fisik Selesai</Badge>;
+        return <Badge variant="outline" className="text-blue-600 bg-blue-50 dark:bg-blue-950/30 border-blue-300 font-mono text-[10px] rounded-[4px]">INSPECTION_COMPLETE</Badge>;
       case 'POST_ADMIN_REVIEW':
-        return <Badge variant="outline" className="text-purple-600 bg-purple-50 dark:bg-purple-950/30 border-purple-300 font-mono text-[10px]">7. Review Dokumen Tahap 2</Badge>;
+        return <Badge variant="outline" className="text-purple-600 bg-purple-50 dark:bg-purple-950/30 border-purple-300 font-mono text-[10px] rounded-[4px]">POST_ADMIN_REVIEW</Badge>;
       case 'PENDING_APPROVAL':
-        return <Badge variant="outline" className="text-amber-700 bg-amber-100 dark:bg-amber-950/50 border-amber-400 font-mono text-[10px] animate-pulse">Menunggu Persetujuan Manajer</Badge>;
+        return <Badge variant="outline" className="text-amber-700 bg-amber-100 dark:bg-amber-950/50 border-amber-400 font-mono text-[10px] rounded-[4px]">PENDING_APPROVAL</Badge>;
       case 'APPROVED':
-        return <Badge variant="outline" className="text-emerald-600 bg-emerald-50 dark:bg-emerald-950/30 border-emerald-300 font-mono text-[10px]">Disahkan Masuk Stok</Badge>;
+        return <Badge variant="outline" className="text-emerald-600 bg-emerald-50 dark:bg-emerald-950/30 border-emerald-300 font-mono text-[10px] rounded-[4px]">APPROVED</Badge>;
       case 'REJECTED':
-        return <Badge variant="outline" className="text-rose-600 bg-rose-50 dark:bg-rose-950/30 border-rose-300 font-mono text-[10px]">Ditolak</Badge>;
+        return <Badge variant="outline" className="text-rose-600 bg-rose-50 dark:bg-rose-950/30 border-rose-300 font-mono text-[10px] rounded-[4px]">REJECTED</Badge>;
       default:
-        return <Badge variant="outline">{stage}</Badge>;
+        return <Badge variant="outline" className="text-[10px] font-mono rounded-[4px]">{stage}</Badge>;
     }
   };
 
@@ -116,14 +116,14 @@ export const ProcurementsTab: React.FC<ProcurementsTabProps> = ({
               <SelectValue placeholder="Filter Tahapan" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="ALL">Semua Tahapan Staging</SelectItem>
-              <SelectItem value="PRE_ADMIN_DRAFT">1. Draft Manifes</SelectItem>
-              <SelectItem value="PRE_ADMIN_VERIFIED">2. Lolos Dokumen Tahap 1</SelectItem>
-              <SelectItem value="ARRIVED_IN_BAY">4. Tiba di Bay Showroom</SelectItem>
-              <SelectItem value="INSPECTION_COMPLETE">6. Uji Fisik Selesai</SelectItem>
-              <SelectItem value="PENDING_APPROVAL">Menunggu Persetujuan Manajer</SelectItem>
-              <SelectItem value="APPROVED">Disahkan Masuk Stok</SelectItem>
-              <SelectItem value="REJECTED">Ditolak</SelectItem>
+              <SelectItem value="ALL">Semua Tahapan</SelectItem>
+              <SelectItem value="PRE_ADMIN_DRAFT">PRE_ADMIN_DRAFT</SelectItem>
+              <SelectItem value="PRE_ADMIN_VERIFIED">PRE_ADMIN_VERIFIED</SelectItem>
+              <SelectItem value="ARRIVED_IN_BAY">ARRIVED_IN_BAY</SelectItem>
+              <SelectItem value="INSPECTION_COMPLETE">INSPECTION_COMPLETE</SelectItem>
+              <SelectItem value="PENDING_APPROVAL">PENDING_APPROVAL</SelectItem>
+              <SelectItem value="APPROVED">APPROVED</SelectItem>
+              <SelectItem value="REJECTED">REJECTED</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -139,7 +139,7 @@ export const ProcurementsTab: React.FC<ProcurementsTabProps> = ({
               <TableHead className="min-w-[140px] text-xs font-semibold">Kondisi & Sumber</TableHead>
               <TableHead className="min-w-[150px] text-xs font-semibold">Penjual / Vendor</TableHead>
               <TableHead className="min-w-[160px] text-xs font-semibold whitespace-nowrap">Modal Beli (HPP)</TableHead>
-              <TableHead className="min-w-[170px] text-xs font-semibold">Tahapan Two-Man Rule</TableHead>
+              <TableHead className="min-w-[170px] text-xs font-semibold">Tahapan Alur Staging</TableHead>
               <TableHead className="w-12 text-xs font-semibold text-center">Aksi</TableHead>
             </TableRow>
           </TableHeader>

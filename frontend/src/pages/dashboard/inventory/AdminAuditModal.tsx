@@ -111,7 +111,7 @@ export const AdminAuditModal: React.FC<AdminAuditModalProps> = ({
           <div className="p-3 rounded-[12px] bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-[11px] text-zinc-600 dark:text-zinc-400 flex items-start gap-2">
             <ShieldCheck className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
             <span>
-              Pencatatan ini terekam permanen dalam audit trail Two-Man Rule sistem dengan identitas akun Anda sebagai verifikator kantor.
+              Pencatatan ini terekam permanen dalam audit trail verifikasi sistem dengan identitas akun Anda sebagai verifikator kantor.
             </span>
           </div>
 

@@ -8,7 +8,6 @@ import {
   CheckCircle2,
   Clock,
   DollarSign,
-  Boxes,
 } from 'lucide-react';
 
 export const StockPage: React.FC = () => {
@@ -46,9 +45,8 @@ export const StockPage: React.FC = () => {
       {/* Header Bar */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl font-bold tracking-tight text-foreground flex items-center gap-2">
-            <Boxes className="h-6 w-6 text-primary" />
-            <span>Stok Mobil Showroom</span>
+          <h1 className="text-xl font-bold tracking-tight text-foreground">
+            Stok Mobil
           </h1>
           <p className="text-xs text-muted-foreground mt-0.5">
             Monitoring seluruh unit kendaraan fisik: siap jual (Available), ter-booking (Reserved), dan terjual (Sold).

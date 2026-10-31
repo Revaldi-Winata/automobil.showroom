@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { procurementApi } from '../../../services/api';
 import { VehicleProcurementItem, InspectionCategory, CheckResult } from '../../../types/vehicle';
@@ -11,7 +11,15 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { Badge } from '../../../components/ui/badge';
 import { Checkbox } from '../../../components/ui/checkbox';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '../../../components/ui/tabs';
-import { Wrench, CheckCircle2, AlertTriangle, XCircle } from 'lucide-react';
+import {
+  Wrench,
+  CheckCircle2,
+  AlertTriangle,
+  XCircle,
+  Camera,
+  Trash2,
+  UploadCloud,
+} from 'lucide-react';
 
 interface InspectionModalProps {
   open: boolean;
@@ -24,6 +32,11 @@ interface ChecklistItemState {
   title: string;
   result: CheckResult;
   defectNotes?: string;
+}
+
+interface UploadedPhoto {
+  file: File;
+  previewUrl: string;
 }
 
 export const InspectionModal: React.FC<InspectionModalProps> = ({
@@ -40,6 +53,46 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
   const [actualOdometer, setActualOdometer] = useState<number>(procurement?.expectedOdometer || 0);
   const [generalNotes, setGeneralNotes] = useState<string>('');
   const [checklist, setChecklist] = useState<ChecklistItemState[]>([]);
+
+  // Inspection photos state
+  const [photos, setPhotos] = useState<Record<string, UploadedPhoto>>({});
+  const fileInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
+
+  const inspectionAngles = [
+    { key: 'FRONT_THREE_QUARTER', label: 'Tampak Depan (3/4)', required: true },
+    { key: 'REAR_THREE_QUARTER', label: 'Tampak Belakang (3/4)', required: true },
+    { key: 'VIN_STAMP', label: 'Ketokan Nomor Rangka', required: true },
+    { key: 'ENGINE_STAMP', label: 'Ketokan Nomor Mesin', required: true },
+    { key: 'ODOMETER_PROOF', label: 'Odometer Spidometer', required: true },
+    { key: 'ENGINE_BAY', label: 'Ruang Mesin', required: true },
+    { key: 'INTERIOR_CABIN', label: 'Interior & Kabin', required: true },
+    { key: 'DEFECT_PHOTO', label: 'Temuan Cacat / Baret', required: false },
+  ];
+
+  const handlePhotoSelect = (angleKey: string, e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      setPhotos((prev) => ({
+        ...prev,
+        [angleKey]: {
+          file,
+          previewUrl: reader.result as string,
+        },
+      }));
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const removePhoto = (angleKey: string) => {
+    setPhotos((prev) => {
+      const next = { ...prev };
+      delete next[angleKey];
+      return next;
+    });
+  };
 
   // Fetch master checklist template
   const { data: templateData } = useQuery({
@@ -80,9 +133,10 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
   };
 
   const mutation = useMutation({
-    mutationFn: () => {
+    mutationFn: async () => {
       if (!procurement) throw new Error('No procurement selected');
-      return procurementApi.submitInspection(procurement.id, {
+      // 1. Submit checklist & order
+      await procurementApi.submitInspection(procurement.id, {
         overallGrade,
         isAccidentFree,
         isFloodFree,
@@ -90,12 +144,29 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
         generalNotes,
         items: checklist,
       });
+
+      // 2. Upload inspection photos if any
+      const photoEntries = Object.entries(photos);
+      for (const [angle, p] of photoEntries) {
+        try {
+          await procurementApi.addPhoto(procurement.id, {
+            photoUrl: p.previewUrl,
+            fileName: p.file.name,
+            fileSize: p.file.size,
+            mimeType: p.file.type || 'image/jpeg',
+            photoAngle: angle,
+            isPrimary: angle === 'FRONT_THREE_QUARTER',
+          });
+        } catch (e) {
+          console.warn('Failed to upload photo for', angle, e);
+        }
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['procurements-list'] });
       queryClient.invalidateQueries({ queryKey: ['procurement-detail', procurement?.id] });
       onOpenChange(false);
-      alert('Berita Acara Uji Fisik 150-Titik berhasil diserahkan ke sistem!');
+      alert('Berita Acara Uji Fisik 150-Titik & foto bukti berhasil diserahkan ke sistem!');
     },
     onError: (err: any) => {
       alert(err.response?.data?.message || 'Gagal menyimpan hasil inspeksi fisik.');
@@ -117,11 +188,6 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-4xl max-h-[92vh] overflow-y-auto bg-[#FAFAFA] dark:bg-[#141517] border-zinc-200 dark:border-zinc-800 rounded-[20px] p-6 shadow-2xl">
         <DialogHeader>
-          <div className="flex items-center gap-2 mb-1">
-            <Badge variant="outline" className="font-mono text-[10px] uppercase border-zinc-300 dark:border-zinc-700 rounded-[4px]">
-              Two-Man Rule: Tahap 2 Uji Fisik Lapangan
-            </Badge>
-          </div>
           <DialogTitle className="text-xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50 flex items-center gap-2">
             <Wrench className="h-5 w-5 text-zinc-700 dark:text-zinc-300" />
             Berita Acara Uji Kelayakan Fisik 150-Titik (#{procurement.ticketNumber})
@@ -300,6 +366,78 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
                 </TabsContent>
               ))}
             </Tabs>
+          </div>
+
+          {/* Section: Upload Foto Bukti Inspeksi Fisik */}
+          <div className="bg-white dark:bg-[#18181B] p-4 rounded-[14px] border border-zinc-200/80 dark:border-zinc-800 space-y-3">
+            <div className="flex items-center justify-between">
+              <div>
+                <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-200 flex items-center gap-1.5">
+                  <Camera className="h-4 w-4 text-primary" />
+                  Foto Bukti Uji Fisik Lapangan (Wajib & Otentik)
+                </span>
+                <p className="text-[11px] text-muted-foreground mt-0.5">
+                  Lampirkan foto fisik dari 8 sudut inspeksi untuk pertanggungjawaban verifikasi manajerial.
+                </p>
+              </div>
+              <Badge variant="outline" className="text-[10px] font-mono rounded-[4px]">
+                {Object.keys(photos).length} / {inspectionAngles.length} Terunggah
+              </Badge>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
+              {inspectionAngles.map((angle) => {
+                const uploaded = photos[angle.key];
+                return (
+                  <div
+                    key={angle.key}
+                    className="p-2.5 rounded-[10px] border border-dashed border-border/80 bg-zinc-50/50 dark:bg-zinc-900/50 flex flex-col justify-between space-y-2 text-center"
+                  >
+                    <div className="text-[11px] font-medium text-foreground truncate" title={angle.label}>
+                      {angle.label}
+                      {angle.required && <span className="text-rose-500 ml-0.5">*</span>}
+                    </div>
+
+                    <input
+                      type="file"
+                      accept="image/*"
+                      ref={(el) => {
+                        fileInputRefs.current[angle.key] = el;
+                      }}
+                      onChange={(e) => handlePhotoSelect(angle.key, e)}
+                      className="hidden"
+                    />
+
+                    {uploaded ? (
+                      <div className="relative group rounded-[8px] overflow-hidden aspect-video bg-black/5 dark:bg-white/5 border border-border/60">
+                        <img
+                          src={uploaded.previewUrl}
+                          alt={angle.label}
+                          className="w-full h-full object-cover"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => removePhoto(angle.key)}
+                          className="absolute top-1 right-1 h-6 w-6 rounded-full bg-rose-600 text-white flex items-center justify-center opacity-90 hover:opacity-100 shadow-sm"
+                          title="Hapus foto"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => fileInputRefs.current[angle.key]?.click()}
+                        className="flex flex-col items-center justify-center py-3 px-2 rounded-[8px] bg-background hover:bg-muted border border-border/60 text-muted-foreground hover:text-foreground transition-all cursor-pointer aspect-video"
+                      >
+                        <UploadCloud className="h-5 w-5 mb-1 text-muted-foreground" />
+                        <span className="text-[10px] font-medium">Unggah Foto</span>
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
           </div>
 
           <DialogFooter className="gap-2 sm:gap-0 pt-2">

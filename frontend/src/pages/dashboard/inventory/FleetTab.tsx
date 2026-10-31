@@ -17,6 +17,7 @@ import {
 } from '../../../components/ui/dropdown-menu';
 import { Label } from '../../../components/ui/label';
 import { Textarea } from '../../../components/ui/textarea';
+import { Checkbox } from '../../../components/ui/checkbox';
 import {
   Search,
   Car,
@@ -24,6 +25,10 @@ import {
   MapPin,
   Calendar,
   MoreHorizontal,
+  ArrowRight,
+  ShieldAlert,
+  FileCheck2,
+  Lock,
 } from 'lucide-react';
 
 interface FleetTabProps {
@@ -55,23 +60,31 @@ export const FleetTab: React.FC<FleetTabProps> = ({
 }) => {
   const queryClient = useQueryClient();
 
+  // Status Modal State
   const [selectedVehicle, setSelectedVehicle] = useState<VehicleListItem | null>(null);
   const [statusModalOpen, setStatusModalOpen] = useState(false);
   const [newStatus, setNewStatus] = useState<VehicleStatus>('AVAILABLE');
-  const [statusNotes, setStatusNotes] = useState('');
+  const [reasonCategory, setReasonCategory] = useState<string>('');
+  const [referenceNumber, setReferenceNumber] = useState<string>('');
+  const [statusNotes, setStatusNotes] = useState<string>('');
+  const [isAcknowledged, setIsAcknowledged] = useState<boolean>(false);
 
-  // Status mutation
+  // Status mutation with structured audit note
   const statusMutation = useMutation({
     mutationFn: () => {
       if (!selectedVehicle) throw new Error('No vehicle selected');
-      return vehicleApi.updateStatus(selectedVehicle.id, newStatus, statusNotes);
+      const compositeNotes = `[ALASAN: ${reasonCategory}] [REF: ${referenceNumber.trim()}] ${statusNotes.trim()}`;
+      return vehicleApi.updateStatus(selectedVehicle.id, newStatus, compositeNotes);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['admin-vehicles'] });
       setStatusModalOpen(false);
       setSelectedVehicle(null);
+      setReasonCategory('');
+      setReferenceNumber('');
       setStatusNotes('');
-      alert('Status operasional unit berhasil diperbarui!');
+      setIsAcknowledged(false);
+      alert('Mutasi status unit showroom berhasil dicatat dan diverifikasi!');
     },
     onError: (err: any) => {
       alert(err.response?.data?.message || 'Gagal memperbarui status unit.');
@@ -81,22 +94,45 @@ export const FleetTab: React.FC<FleetTabProps> = ({
   const openStatusModal = (vehicle: VehicleListItem) => {
     setSelectedVehicle(vehicle);
     setNewStatus(vehicle.status);
+    setReasonCategory('');
+    setReferenceNumber('');
     setStatusNotes('');
+    setIsAcknowledged(false);
     setStatusModalOpen(true);
   };
 
   const getStatusBadge = (status: VehicleStatus) => {
     switch (status) {
       case 'AVAILABLE':
-        return <Badge className="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 text-[10px] font-mono">AVAILABLE (Siap Jual)</Badge>;
+        return (
+          <Badge className="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 text-[10px] font-mono font-medium rounded-[6px]">
+            AVAILABLE
+          </Badge>
+        );
       case 'RESERVED':
-        return <Badge className="bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30 text-[10px] font-mono">RESERVED (Terkunci SPK)</Badge>;
+        return (
+          <Badge className="bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30 text-[10px] font-mono font-medium rounded-[6px]">
+            RESERVED
+          </Badge>
+        );
       case 'SOLD':
-        return <Badge className="bg-zinc-500/15 text-zinc-600 dark:text-zinc-400 border-zinc-500/30 text-[10px] font-mono">SOLD (Terjual)</Badge>;
+        return (
+          <Badge className="bg-zinc-500/15 text-zinc-600 dark:text-zinc-400 border-zinc-500/30 text-[10px] font-mono font-medium rounded-[6px]">
+            SOLD
+          </Badge>
+        );
       case 'INACTIVE':
-        return <Badge className="bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/30 text-[10px] font-mono">INACTIVE (Rekondisi)</Badge>;
+        return (
+          <Badge className="bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/30 text-[10px] font-mono font-medium rounded-[6px]">
+            INACTIVE
+          </Badge>
+        );
       default:
-        return <Badge variant="outline">{status}</Badge>;
+        return (
+          <Badge variant="outline" className="text-[10px] font-mono rounded-[6px]">
+            {status}
+          </Badge>
+        );
     }
   };
 
@@ -104,7 +140,7 @@ export const FleetTab: React.FC<FleetTabProps> = ({
   const getPlatePolicyBadge = (plate?: string, explicitPolicy?: string) => {
     if (explicitPolicy) {
       return (
-        <Badge variant="outline" className="text-[10px] font-mono bg-zinc-100 dark:bg-zinc-800 border-zinc-300 dark:border-zinc-700">
+        <Badge variant="outline" className="text-[10px] font-mono bg-muted/50 border-border/70 rounded-[4px]">
           {explicitPolicy === 'ODD' ? 'Ganjil' : 'Genap'}
         </Badge>
       );
@@ -115,11 +151,68 @@ export const FleetTab: React.FC<FleetTabProps> = ({
     const num = parseInt(match[0].slice(-1), 10);
     const isEven = num % 2 === 0;
     return (
-      <Badge variant="outline" className="text-[10px] font-mono bg-zinc-100 dark:bg-zinc-800 border-zinc-300 dark:border-zinc-700">
+      <Badge variant="outline" className="text-[10px] font-mono bg-muted/50 border-border/70 rounded-[4px]">
         {isEven ? 'Genap' : 'Ganjil'}
       </Badge>
     );
   };
+
+  // Dynamic reason options depending on target status
+  const getReasonOptions = (status: VehicleStatus) => {
+    switch (status) {
+      case 'RESERVED':
+        return [
+          { value: 'SPK_BOOKING_DP', label: 'SPK Baru Diterbitkan & Down Payment (DP) Dikonfirmasi' },
+          { value: 'MANAGEMENT_EVENT_HOLD', label: 'Hold Khusus Event Pameran Showroom / Direksi' },
+          { value: 'TRADE_IN_CONTINGENCY', label: 'Penahanan Unit Terkait Transaksi Tukar Tambah' },
+        ];
+      case 'INACTIVE':
+        return [
+          { value: 'WORKSHOP_RECONDITIONING', label: 'Masuk Bengkel Rekondisi / Pengecatan Bodi' },
+          { value: 'SHOWROOM_DETAILING', label: 'Masuk Salon Mobil & Coating Showroom' },
+          { value: 'SAMSAT_LEGAL_HOLD', label: 'Pengurusan Berkas BPKB / STNK / Mutasi Samsat' },
+          { value: 'QUARANTINE_DEFECT', label: 'Karantina Internal atas Temuan Cacat Fisik' },
+        ];
+      case 'AVAILABLE':
+        return [
+          { value: 'WORKSHOP_QC_PASSED', label: 'Rekondisi / Perawatan Selesai & Lulus QC Bengkel' },
+          { value: 'SPK_CANCELLED_RETURN', label: 'Pembatalan SPK Konsumen (Unit Kembali ke Display)' },
+          { value: 'ROUTINE_AUDIT_RELEASE', label: 'Pemeriksaan Audit Stok Rutin Selesai' },
+        ];
+      case 'SOLD':
+        return [
+          { value: 'CUSTOMER_HANDOVER_BASTK', label: 'Serah Terima Unit ke Konsumen Akhir (BASTK Terbit)' },
+          { value: 'B2B_FLEET_DISPATCH', label: 'Pengiriman Armada Penjualan Korporat / B2B' },
+        ];
+      default:
+        return [];
+    }
+  };
+
+  // Operational impact description
+  const getImpactDescription = (target: VehicleStatus) => {
+    switch (target) {
+      case 'RESERVED':
+        return 'Unit dikunci dari katalog publik & etalase penjualan. Wiraniaga tidak dapat menjadwalkan test drive atau menautkan unit ini ke SPK konsumen lain.';
+      case 'INACTIVE':
+        return 'Unit dinonaktifkan dari inventaris siap jual showroom dan ditandai sedang dalam pengerjaan bengkel atau karantina legalitas.';
+      case 'AVAILABLE':
+        return 'Unit dipulihkan ke stok display aktif siap jual, dapat dipilih dalam simulasi kredit, pemesanan SPK, dan sesi test drive.';
+      case 'SOLD':
+        return 'PERHATIAN: Status SOLD bersifat terminal & permanen. Unit akan diarsipkan dari perputaran stok aktif showroom dan mengunci riwayat penjualan.';
+      default:
+        return '';
+    }
+  };
+
+  const isFormValid =
+    selectedVehicle &&
+    newStatus !== selectedVehicle.status &&
+    reasonCategory.trim().length > 0 &&
+    referenceNumber.trim().length >= 3 &&
+    statusNotes.trim().length >= 15 &&
+    isAcknowledged &&
+    selectedVehicle.status !== 'SOLD';
 
   return (
     <div className="space-y-4">
@@ -142,9 +235,9 @@ export const FleetTab: React.FC<FleetTabProps> = ({
             </SelectTrigger>
             <SelectContent className="rounded-[10px]">
               <SelectItem value="ALL">Semua Status</SelectItem>
-              <SelectItem value="AVAILABLE">AVAILABLE (Siap Jual)</SelectItem>
-              <SelectItem value="RESERVED">RESERVED (Booking)</SelectItem>
-              <SelectItem value="SOLD">SOLD (Terjual)</SelectItem>
+              <SelectItem value="AVAILABLE">AVAILABLE</SelectItem>
+              <SelectItem value="RESERVED">RESERVED</SelectItem>
+              <SelectItem value="SOLD">SOLD</SelectItem>
               <SelectItem value="INACTIVE">INACTIVE</SelectItem>
             </SelectContent>
           </Select>
@@ -278,7 +371,7 @@ export const FleetTab: React.FC<FleetTabProps> = ({
                     </div>
                     {v.purchaseCost != null && (role === 'ADMIN' || role === 'INVENTORY_STAFF' || role === 'MANAGEMENT') && (
                       <div className="font-mono text-[10px] text-muted-foreground whitespace-nowrap">
-                        HPP: Rp {Number(v.purchaseCost).toLocaleString('id-ID')}
+                        HPP: Rp {Number(v.purchaseCost || 0).toLocaleString('id-ID')}
                       </div>
                     )}
                   </TableCell>
@@ -298,10 +391,10 @@ export const FleetTab: React.FC<FleetTabProps> = ({
                             <span className="sr-only">Buka Menu Aksi</span>
                           </Button>
                         </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="w-44 rounded-[10px]">
+                        <DropdownMenuContent align="end" className="w-48 rounded-[12px] p-1.5 shadow-lg border border-border/80">
                           <DropdownMenuItem
                             onClick={() => openStatusModal(v)}
-                            className="text-xs cursor-pointer flex items-center gap-2"
+                            className="text-xs cursor-pointer flex items-center gap-2 py-2 rounded-[8px]"
                           >
                             <RotateCcw className="h-3.5 w-3.5 text-muted-foreground" />
                             <span>Mutasi Status Unit</span>
@@ -319,68 +412,190 @@ export const FleetTab: React.FC<FleetTabProps> = ({
         </Table>
       </div>
 
-      {/* Status Update Modal */}
+      {/* Audit-Grade Status Mutation Dialog */}
       <Dialog open={statusModalOpen} onOpenChange={setStatusModalOpen}>
-        <DialogContent className="max-w-md bg-[#FAFAFA] dark:bg-[#141517] border-zinc-200 dark:border-zinc-800 rounded-[20px] p-6 shadow-xl">
+        <DialogContent className="max-w-xl bg-card border border-border/80 rounded-[20px] p-6 shadow-2xl">
           <DialogHeader>
-            <DialogTitle className="text-lg font-bold text-zinc-900 dark:text-zinc-50">
-              Mutasi Status Unit Showroom
+            <DialogTitle className="text-lg font-bold text-foreground flex items-center gap-2">
+              <RotateCcw className="h-5 w-5 text-primary" />
+              Mutasi Status Kendaraan Showroom
             </DialogTitle>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400">
-              Ubah status operasional kendaraan #{selectedVehicle?.id} ({selectedVehicle?.brand} {selectedVehicle?.model})
+            <p className="text-xs text-muted-foreground">
+              Perubahan status unit fisik showroom wajib memiliki dasar operasional yang jelas, nomor acuan berkas, serta verifikasi fisik riil.
             </p>
           </DialogHeader>
 
-          <div className="space-y-4 pt-2">
-            <div>
-              <Label className="text-xs">Status Baru</Label>
-              <Select
-                value={newStatus}
-                onValueChange={(val) => setNewStatus(val as VehicleStatus)}
-              >
-                <SelectTrigger className="h-9 text-xs rounded-[8px] mt-1 bg-white dark:bg-zinc-900">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="AVAILABLE">AVAILABLE (Tersedia / Siap Jual)</SelectItem>
-                  <SelectItem value="RESERVED">RESERVED (Terkunci Booking / SPK)</SelectItem>
-                  <SelectItem value="SOLD">SOLD (Telah Terjual & Serah Terima)</SelectItem>
-                  <SelectItem value="INACTIVE">INACTIVE (Masuk Bengkel Rekondisi / Non-aktif)</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
+          {selectedVehicle && (
+            <div className="space-y-4 pt-1">
+              {/* Vehicle Context Card */}
+              <div className="p-3.5 bg-muted/40 rounded-[14px] border border-border/70 flex items-center justify-between gap-3">
+                <div className="space-y-0.5">
+                  <div className="font-semibold text-xs text-foreground">
+                    {selectedVehicle.brand} {selectedVehicle.model} {selectedVehicle.variant}
+                  </div>
+                  <div className="text-[11px] text-muted-foreground font-mono">
+                    VIN: {selectedVehicle.vin} • Plat: {selectedVehicle.plateNumber || 'Belum Ada Plat'}
+                  </div>
+                </div>
+                <div className="shrink-0 text-right">
+                  <span className="text-[10px] uppercase font-semibold text-muted-foreground block mb-1">Status Saat Ini</span>
+                  {getStatusBadge(selectedVehicle.status)}
+                </div>
+              </div>
 
-            <div>
-              <Label className="text-xs">Alasan / Catatan Riwayat Mutasi</Label>
-              <Textarea
-                rows={3}
-                placeholder="Catat alasan pemindahan status unit (misal: masuk bengkel detailing, booking DP konsumen, dsb)..."
-                value={statusNotes}
-                onChange={(e) => setStatusNotes(e.target.value)}
-                className="text-xs rounded-[8px] mt-1 bg-white dark:bg-zinc-900"
-                required
-              />
-            </div>
+              {selectedVehicle.status === 'SOLD' ? (
+                /* Terminal Status Notice */
+                <div className="p-4 rounded-[14px] bg-rose-500/10 border border-rose-500/30 text-rose-700 dark:text-rose-300 space-y-2">
+                  <div className="flex items-center gap-2 font-semibold text-xs">
+                    <Lock className="h-4 w-4" />
+                    <span>Unit Berstatus Terminal SOLD (Terjual)</span>
+                  </div>
+                  <p className="text-xs leading-relaxed text-muted-foreground">
+                    Unit kendaraan ini telah diserahterimakan kepada pembeli dan diarsipkan secara permanen. Status tidak dapat dimutasi kembali secara sepihak untuk menjaga audit trail kepatuhan penjualan, perpajakan, dan pembukuan dealer.
+                  </p>
+                  <div className="pt-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => setStatusModalOpen(false)}
+                      className="rounded-[8px] h-8 text-xs font-semibold"
+                    >
+                      Tutup
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                /* Structured Mutation Form */
+                <div className="space-y-4">
+                  {/* Step 1: Status Target & State Transition Preview */}
+                  <div className="space-y-2">
+                    <Label className="text-xs font-semibold text-foreground">1. Pilih Status Target</Label>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <Select
+                        value={newStatus}
+                        onValueChange={(val) => {
+                          setNewStatus(val as VehicleStatus);
+                          setReasonCategory('');
+                        }}
+                      >
+                        <SelectTrigger className="h-9 text-xs rounded-[8px] bg-background border-border/70">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent className="rounded-[10px]">
+                          <SelectItem value="AVAILABLE">AVAILABLE</SelectItem>
+                          <SelectItem value="RESERVED">RESERVED</SelectItem>
+                          <SelectItem value="SOLD">SOLD</SelectItem>
+                          <SelectItem value="INACTIVE">INACTIVE</SelectItem>
+                        </SelectContent>
+                      </Select>
 
-            <DialogFooter className="gap-2 sm:gap-0 pt-2">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setStatusModalOpen(false)}
-                className="rounded-[8px] h-9 text-xs"
-              >
-                Batal
-              </Button>
-              <Button
-                type="button"
-                onClick={() => statusMutation.mutate()}
-                disabled={statusMutation.isPending || !statusNotes.trim()}
-                className="rounded-[8px] h-9 text-xs font-semibold bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900"
-              >
-                {statusMutation.isPending ? 'Menyimpan...' : 'Simpan Mutasi Status'}
-              </Button>
-            </DialogFooter>
-          </div>
+                      <div className="h-9 px-3 rounded-[8px] bg-muted/30 border border-border/60 flex items-center justify-between text-xs font-mono">
+                        <span className="text-muted-foreground">{selectedVehicle.status}</span>
+                        <ArrowRight className="h-3.5 w-3.5 text-muted-foreground" />
+                        <span className="font-bold text-foreground">{newStatus}</span>
+                      </div>
+                    </div>
+
+                    {/* Operational Impact Notice */}
+                    {newStatus !== selectedVehicle.status && (
+                      <div className="p-2.5 rounded-[10px] bg-primary/5 border border-primary/20 text-foreground text-xs leading-relaxed flex items-start gap-2">
+                        <ShieldAlert className="h-4 w-4 text-primary shrink-0 mt-0.5" />
+                        <span>{getImpactDescription(newStatus)}</span>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Step 2: Reason Category & Reference Document */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="space-y-1">
+                      <Label className="text-xs font-semibold text-foreground">2. Kategori Alasan Operasional *</Label>
+                      <Select
+                        value={reasonCategory}
+                        onValueChange={setReasonCategory}
+                      >
+                        <SelectTrigger className="h-9 text-xs rounded-[8px] bg-background border-border/70">
+                          <SelectValue placeholder="Pilih Dasar Alasan..." />
+                        </SelectTrigger>
+                        <SelectContent className="rounded-[10px]">
+                          {getReasonOptions(newStatus).map((opt) => (
+                            <SelectItem key={opt.value} value={opt.value} className="text-xs">
+                              {opt.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    <div className="space-y-1">
+                      <Label className="text-xs font-semibold text-foreground">Nomor Dokumen Acuan *</Label>
+                      <Input
+                        placeholder="Contoh: SPK-202610-0012 / WO-089"
+                        value={referenceNumber}
+                        onChange={(e) => setReferenceNumber(e.target.value)}
+                        className="h-9 text-xs rounded-[8px] bg-background border-border/70 font-mono"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Step 3: Justification Notes */}
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <Label className="text-xs font-semibold text-foreground">3. Uraian Catatan Audit (Min. 15 Karakter) *</Label>
+                      <span className="text-[10px] font-mono text-muted-foreground">
+                        {statusNotes.trim().length} / 15 Karakter
+                      </span>
+                    </div>
+                    <Textarea
+                      rows={2}
+                      placeholder="Jelaskan dasar teknis atau kesepakatan transaksi yang mendasari pemindahan status ini..."
+                      value={statusNotes}
+                      onChange={(e) => setStatusNotes(e.target.value)}
+                      className="text-xs rounded-[8px] bg-background border-border/70 resize-none"
+                    />
+                  </div>
+
+                  {/* Step 4: Responsibility Checkbox */}
+                  <div className="p-3 rounded-[12px] bg-muted/30 border border-border/60">
+                    <div className="flex items-start gap-2.5">
+                      <Checkbox
+                        id="acknowledge-status"
+                        checked={isAcknowledged}
+                        onCheckedChange={(checked) => setIsAcknowledged(Boolean(checked))}
+                        className="rounded-[4px] mt-0.5"
+                      />
+                      <label
+                        htmlFor="acknowledge-status"
+                        className="text-[11px] leading-relaxed text-muted-foreground cursor-pointer select-none"
+                      >
+                        Saya mengonfirmasi bahwa mutasi status ini sah, telah diverifikasi secara fisik terhadap unit riil di showroom/bengkel, dan didukung oleh dokumen acuan yang valid.
+                      </label>
+                    </div>
+                  </div>
+
+                  {/* Footer Buttons */}
+                  <DialogFooter className="gap-2 sm:gap-0 pt-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => setStatusModalOpen(false)}
+                      className="rounded-[8px] h-9 text-xs"
+                    >
+                      Batal
+                    </Button>
+                    <Button
+                      type="button"
+                      onClick={() => statusMutation.mutate()}
+                      disabled={statusMutation.isPending || !isFormValid}
+                      className="rounded-[8px] h-9 text-xs font-semibold bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm gap-1.5"
+                    >
+                      <FileCheck2 className="h-4 w-4" />
+                      <span>{statusMutation.isPending ? 'Memproses Audit...' : 'Simpan Mutasi Status'}</span>
+                    </Button>
+                  </DialogFooter>
+                </div>
+              )}
+            </div>
+          )}
         </DialogContent>
       </Dialog>
     </div>

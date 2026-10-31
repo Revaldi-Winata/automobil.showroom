@@ -3,7 +3,6 @@ import { useQuery } from '@tanstack/react-query';
 import { vehicleApi } from '../../../services/api';
 import { MasterDataTab } from './MasterDataTab';
 import {
-  Layers,
   Cpu,
   Car,
 } from 'lucide-react';
@@ -33,9 +32,8 @@ export const MasterDataPage: React.FC = () => {
       {/* Header Bar */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl font-bold tracking-tight text-foreground flex items-center gap-2">
-            <Layers className="h-6 w-6 text-primary" />
-            <span>Master Data Mobil & Spesifikasi</span>
+          <h1 className="text-xl font-bold tracking-tight text-foreground">
+            Master Mobil
           </h1>
           <p className="text-xs text-muted-foreground mt-0.5">
             Data acuan dasar katalog otomotif: Merek Pabrikan (Brand), Model Seri, dan Varian spesifikasi mesin serta transmisi.

@@ -16,7 +16,6 @@ import {
   DropdownMenuTrigger,
 } from '../../../components/ui/dropdown-menu';
 import {
-  ShieldCheck,
   Search,
   CheckCircle2,
   XCircle,
@@ -74,11 +73,11 @@ export const ApprovalsPage: React.FC = () => {
   const getStageBadge = (stage: string) => {
     switch (stage) {
       case 'PENDING_APPROVAL':
-        return <Badge className="bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30 text-[10px] font-mono">MENUNGGU MANAJER</Badge>;
+        return <Badge className="bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30 text-[10px] font-mono font-medium">PENDING_APPROVAL</Badge>;
       case 'APPROVED':
-        return <Badge className="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 text-[10px] font-mono">DISETUJUI MASUK STOK</Badge>;
+        return <Badge className="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 text-[10px] font-mono font-medium">APPROVED</Badge>;
       case 'REJECTED':
-        return <Badge className="bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/30 text-[10px] font-mono">DITOLAK / RETUR</Badge>;
+        return <Badge className="bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/30 text-[10px] font-mono font-medium">REJECTED</Badge>;
       default:
         return <Badge variant="outline" className="text-[10px] font-mono">{stage}</Badge>;
     }
@@ -89,9 +88,8 @@ export const ApprovalsPage: React.FC = () => {
       {/* Header Bar */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl font-bold tracking-tight text-foreground flex items-center gap-2">
-            <ShieldCheck className="h-6 w-6 text-primary" />
-            <span>Persetujuan Masuk Stok (Gatekeeper Approval)</span>
+          <h1 className="text-xl font-bold tracking-tight text-foreground">
+            Persetujuan Masuk
           </h1>
           <p className="text-xs text-muted-foreground mt-0.5">
             Meja kerja manajer & direksi: validasi akhir rekonsiliasi dokumen legalitas kantor vs uji fisik lapangan sebelum unit mobil resmi tayang ke inventaris showroom.
