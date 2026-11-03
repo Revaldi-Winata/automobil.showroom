@@ -4,375 +4,328 @@
 
 > **File Path:** `docs/update-feature/05_FINANCE_CASHIER_AND_PAYMENTS.md`  
 > **Status Dokumen:** Master Engineering Blueprint & Living Specification  
-> **Tanggal Rilis:** Oktober 2026 – Versi 1.0 (Kebijakan 1 Rekening Utama, Verifikasi Kasir Independen, Pencairan PO Leasing, & Rekonsiliasi Laba Unit)  
-> **Aktor & Peran:** Staf Kasir / Keuangan (`FINANCE` / `CASHIER`), Manajer Keuangan / Finance Controller (`FINANCE_MANAGER`), Tim Sales Executive (`SALES_COUNTER` & `SALES_FIELD_EXECUTIVE`), dan Manajer Operasional / Owner (`MANAGEMENT`).
+> **Revisi Terakhir:** November 2026 – Versi 3.1 (Fullstack Laravel 11/12 Monolith Migration, Eloquent Schema, Multi-Leasing Pipeline & Invariant TC-FIN-01 Reconciliation Engine)  
+> **Target Environment:** Localhost Windows Development (MySQL `autodealer_laravel_db`, Laravel 11/12, PHP 8.5, Vite + React 19, Tailwind CSS, shadcn UI)  
+> **Cakupan Bisnis:** Verifikasi Kas Masuk Kasir Independen (1 Rekening Giro Dealer), Penerbitan Kwitansi Pembayaran Sah, Pipeline Pengajuan & Pencairan Kredit Multi-Leasing, Manajemen Pengembalian Dana (Refund), dan Rekonsiliasi Otomatis Saldo Tagihan SPK/Bengkel.  
+> **Aktor & Peran Terlibat:** Staf Kasir & Keuangan (`FINANCE`), Manajer Keuangan (`FINANCE_MANAGER`), Staf Penjualan (`SALES`), Manajer Penjualan (`SALES_MANAGER`), dan Administrator Sistem (`ADMIN`).
 
 ---
 
 ## DAFTAR ISI
 1. [Filosofi Bisnis: Transparansi Arus Kas, Pencegahan Kebocoran & Integritas Finansial](#1-filosofi-bisnis-transparansi-arus-kas-pencegahan-kebocoran--integritas-finansial)
-2. [Hierarki Struktur Menu Sederhana & Wajar (Anti Over-Engineering)](#2-hierarki-struktur-menu-sederhana--wajar-anti-over-engineering)
+2. [Hierarki Struktur Menu & Antarmuka Dashboard Keuangan (Laravel Monolith Architecture)](#2-hierarki-struktur-menu--antarmuka-dashboard-keuangan-laravel-monolith-architecture)
 3. [Alur Verifikasi Kas Masuk: 1 Rekening Giro Utama Showroom (Tanpa Payment Gateway)](#3-alur-verifikasi-kas-masuk-1-rekening-giro-utama-showroom-tanpa-payment-gateway)
 4. [Tata Kelola Pencairan Kredit Leasing (PO to Cash Disbursement Pipeline)](#4-tata-kelola-pencairan-kredit-leasing-po-to-cash-disbursement-pipeline)
-5. [Pengeluaran Kas Modal Pengadaan Unit & Biaya Rekondisi (Cash Outflow)](#5-pengeluaran-kas-modal-pengadaan-unit--biaya-rekondisi-cash-outflow)
-6. [Mesin Perhitungan Laba Kotor Per Unit Mobil (Unit Gross Profit Breakdown)](#6-mesin-perhitungan-laba-kotor-per-unit-mobil-unit-gross-profit-breakdown)
-7. [Arsitektur Basis Data Relasional Kasir & Finansial (MySQL / Prisma Schema)](#7-arsitektur-basis-data-relasional-kasir--finansial-mysql--prisma-schema)
-8. [Standar Kwitansi & Bukti Kas Masuk/Keluar Sah (PDF Receipts Engine)](#8-standar-kwitansi--bukti-kas-masukkeluar-sah-pdf-receipts-engine)
-9. [Katalog Lengkap Endpoint REST API Backend Modul Finansial](#9-katalog-lengkap-endpoint-rest-api-backend-modul-finansial)
-10. [Matriks Pemisahan Wewenang Finansial (Financial Internal Controls)](#10-matriks-pemisahan-wewenang-finansial-financial-internal-controls)
-11. [Keterhubungan Lintas Modul (Linkage to 01, 04, 07 & 10)](#11-keterhubungan-lintas-modul-linkage-to-01-04-07--10)
-12. [Audit Keselarasan terhadap Dokumen Acuan (Proposal PDF vs Rekayasa Sistem)](#12-audit-keselarasan-terhadap-dokumen-acuan-proposal-pdf-vs-rekayasa-sistem)
+5. [Mekanisme Pembaruan Saldo Tagihan & Transisi Status Lunas (Atomic Settlement)](#5-mekanisme-pembaruan-saldo-tagihan--transisi-status-lunas-atomic-settlement)
+6. [Tata Kelola Pengembalian Dana Transaksi (Refund Policy & Verification)](#6-tata-kelola-pengembalian-dana-transaksi-refund-policy--verification)
+7. [Skema Basis Data Relasional Finansial (3 Tabel MySQL & Arsitektur Eloquent)](#7-skema-basis-data-relasional-finansial-3-tabel-mysql--arsitektur-eloquent)
+8. [Implementasi Service Domain Finansial (PaymentTransactionService & FinancingService)](#8-implementasi-service-domain-finansial-paymenttransactionservice--financingservice)
+9. [Katalog Lengkap Endpoint REST API Backend Modul Finansial (Laravel Routes)](#9-katalog-lengkap-endpoint-rest-api-backend-modul-finansial-laravel-routes)
+10. [Spesifikasi Tampilan Antarmuka Pengguna (React 19 & Modal Wizards)](#10-spesifikasi-tampilan-antarmuka-pengguna-react-19--modal-wizards)
+11. [Matriks Pemisahan Wewenang Finansial (Financial Internal Controls)](#11-matriks-pemisahan-wewenang-finansial-financial-internal-controls)
+12. [Keterhubungan Lintas Modul (Linkage to 01, 04, 06, 07 & 10)](#12-keterhubungan-lintas-modul-linkage-to-01-04-06-07--10)
+13. [Audit Keselarasan terhadap Dokumen Acuan (Proposal Akademik vs Implementasi Nyata)](#13-audit-keselarasan-terhadap-dokumen-acuan-proposal-akademik-vs-implementasi-nyata)
 
 ---
 
 ## 1. Filosofi Bisnis: Transparansi Arus Kas, Pencegahan Kebocoran & Integritas Finansial
 
-Di **Modul 01**, dealer menyimpan aset fisik mobil bernilai miliaran rupiah, dan di **Modul 04**, tim sales menerbitkan kesepakatan Surat Pesanan Kendaraan (SPK).
+Di **Modul 01**, showroom menyimpan aset armada mobil bernilai miliaran rupiah, dan di **Modul 04**, tim sales menerbitkan kesepakatan Surat Pesanan Kendaraan (SPK).
 
-Namun, sebuah dealer mobil dapat mengalami kebangkrutan mendadak jika **arus kas (*cashflow*) tidak terkelola secara ketat**:
-1. **Kasir adalah Benteng Pemisah (*Segregation of Cash Control*):**  
-   Tenaga penjual (Sales) dilarang menyentuh atau menerima uang tunai langsung dari konsumen tanpa tanda terima resmi kasir. Seluruh dana konsumen harus masuk langsung ke rekening bank dealer untuk mencegah penggelapan dana booking (*fraud prevention*).
-2. **Kepatuhan Pencairan Lembaga Leasing (*Leasing Receivables Assurance*):**  
-   Pada pembelian kredit, dealer seringkali menyerahkan unit mobil sebelum dana dari leasing cair sepenuhnya. Modul Finansial melacak dokumen *Purchase Order (PO)* leasing hingga dana pokok pembiayaan benar-benar masuk dan kliring di rekening showroom.
-3. **Perhitungan Laba Bersih Transparan per Unit Mobil:**  
-   Keuntungan penjualan mobil bukan sekadar `Harga Jual - Harga Beli`. Sistem harus secara otomatis memperhitungkan: modal beli, biaya balik nama/pajak Samsat, biaya poles salon/bengkel rekondisi, potongan diskon OTR, dan alokasi komisi sales.
+Namun, sebuah dealer mobil dapat mengalami risiko likuiditas fatal jika **arus kas (*cashflow*) tidak terkelola secara ketat dan transparan**:
+1. **Pemisahan Wewenang Kasir (*Strict Cashier Separation*):**  
+   Staf sales dilarang keras menerima atau menyimpan uang tunai/transfer langsung dari pembeli ke rekening pribadi. Seluruh dana wajib ditransfer ke rekening giro resmi showroom dan diverifikasi secara independen oleh kasir keuangan (*fraud prevention*).
+2. **Jaminan Piutang Lembaga Leasing (*Leasing Receivables Assurance*):**  
+   Pada transaksi kredit, dealer bermitra dengan lembaga pembiayaan terkemuka (*BCA Finance, Mandiri Utama Finance, Adira Finance, dll.*). Modul Finansial melacak penerbitan surat komitmen *Purchase Order (PO)* dari leasing hingga dana pencairan pokok benar-benar masuk dan kliring di rekening giro dealer.
+3. **Rekonsiliasi Otomatis Saldo Tagihan SPK:**  
+   Setiap kali kasir memverifikasi pembayaran (baik tanda jadi, uang muka DP, pelunasan sisa, maupun pencairan leasing), sistem secara atomik memperbarui total terbayar (`total_paid_amount`) dan sisa tagihan (`outstanding_balance`) pada berkas SPK.
 
 ---
 
-## 2. Hierarki Struktur Menu Sederhana & Wajar (Anti Over-Engineering)
+## 2. Hierarki Struktur Menu & Antarmuka Dashboard Keuangan (Laravel Monolith Architecture)
 
-Navigasi menu dirancang singkat dengan nama **Kasir & Keuangan**, memuat **4 Submenu Terstruktur**:
+Navigasi modul keuangan dipusatkan pada URL `/dashboard/finance` dengan komponen utama `FinanceManagementPage.tsx` yang memuat 3 tab operasional terpadu:
 
 ```
-[📂 KASIR & KEUANGAN] (Menu Navigasi Sidebar)
+[📂 KASIR & KEUANGAN] (Menu Sidebar Utama - DashboardLayout.tsx)
  │
- ├── 📥 1. Kas Masuk & Kwitansi       (/dashboard/finance/inflow)
- │         ↳ Verifikasi transfer dana konsumen (tanda jadi booking, DP, pelunasan tunai),
- │           pencocokan mutasi bank harian, dan penerbitan kwitansi pembayaran resmi.
- │
- ├── 🏦 2. Pencairan Leasing          (/dashboard/finance/leasing-disbursements)
- │         ↳ Pelacakan piutang pembiayaan dari rekanan leasing (BCA Finance, Mandiri Utama Finance,
- │           Adira, dll). Memantau status terbit PO hingga dana pokok cair ke rekening dealer.
- │
- ├── 📤 3. Pengeluaran Modal          (/dashboard/finance/outflow)
- │         ↳ Pencatatan kas keluar: pelunasan pengadaan unit baru ke ATPM, pembayaran beli mobil bekas
- │           ke konsumen, biaya rekondisi poles bodi bengkel, dan biaya pengurusan STNK/BPKB.
- │
- └── ⚖️ 4. Rekonsiliasi & Laba Unit   (/dashboard/finance/reconciliation)
-           ↳ Rekonsiliasi mutasi bank harian dan laporan otomatis laba kotor (*Gross Margin*)
-           per unit mobil yang terjual secara terperinci.
+ └── 🏦 Manajemen Keuangan & Kasir (/dashboard/finance)
+           ↳ Controller : PaymentsController@index, show, store, verify, refund
+                          FinancingController@getApplications, store, updateStatus, calculateSimulation
+                          TradeInController@index, show, recordAppraisal, approve
+           ↳ Komponen UI: resources/js/pages/dashboard/FinanceManagementPage.tsx
+           │
+           ├── 📥 Tab 1: Pembayaran & Kwitansi (?tab=payments)
+           │         ↳ Verifikasi transfer dana konsumen (Booking Fee, DP, Pelunasan, Jasa Servis),
+           │           rekonsiliasi mutasi bank, dan proses refund pengembalian dana.
+           │
+           ├── 🏢 Tab 2: Aplikasi Leasing     (?tab=financing)
+           │         ↳ Pelacakan aplikasi kredit pembiayaan ke mitra leasing, persentase DP,
+           │           tenor cicilan (12-60 bulan), status survei, hingga terbit PO pencairan.
+           │
+           └── 🚗 Tab 3: Taksiran Tukar Tambah (?tab=tradeIn)
+                     ↳ Meja kerja inspeksi taksiran nilai mobil lama (Trade-in Appraisal)
+                       sebagai pengurang tagihan SPK dan saluran pengadaan unit bekas.
 ```
 
 ---
 
 ## 3. Alur Verifikasi Kas Masuk: 1 Rekening Giro Utama Showroom (Tanpa Payment Gateway)
 
-Sesuai kebijakan efisiensi dan keamanan modal dealer, transaksi mobil **TIDAK MENGGUNAKAN PAYMENT GATEWAY PIHAK KETIGA**:
+Sesuai kebijakan efisiensi dan mitigasi biaya pemrosesan transaksi tinggi, transaksi jual beli mobil di AutoMobil IMS **TIDAK MENGGUNAKAN PAYMENT GATEWAY PIHAK KETIGA**:
 
 ```mermaid
 flowchart TD
-    A["Konsumen Transfer via m-Banking / ATM / Kliring RTGS"] --> B["Rekening Tujuan Tunggal:\nBANK BCA GIRO RESMI SHOWROOM\nNo. Rek: 888-091-2345 a/n PT AutoMobil Jaya Makmur"]
-    B --> C["Sales Unggah Bukti Transfer di Modul 04 SPK"]
-    C --> D["Muncul di Antrean Kasir:\nSubmenu Kas Masuk & Kwitansi (/dashboard/finance/inflow)"]
-    D --> E["Kasir Buka Internet Banking BCA Dealer & Cek Mutasi"]
-    E --> F{"Apakah Dana Sudah Masuk & Cocok?"}
-    F -->|Cocok| G["Kasir Klik [ VERIFIKASI PEMBAYARAN ]\nSistem Terbitkan Kwitansi PDF Sah Bermaterai"]
-    F -->|Tidak Cocok / Belum Masuk| H["Kasir Klik [ TOLAK / TAHAN ]\nNotifikasi Alert ke Sales Penanggung Jawab"]
-    G --> I["Update Status Transaksi di Modul 04 SPK:\n• Booking Fee Terverifikasi ➔ Mobil Aman RESERVED\n• Pelunasan Terverifikasi ➔ Siap Kirim BASTK"]
+    A["Konsumen Transfer Dana via m-Banking / ATM / RTGS"] --> B["Rekening Tunggal Resmi Dealer:\nBANK BCA GIRO SHOWROOM\nNo. Rek: 888-091-2345 a/n PT AutoMobil Jaya Makmur"]
+    B --> C["Sales Unggah Nomor Referensi / Bukti Transfer di Modul 04 SPK"]
+    C --> D["Transaksi Tercatat di Antrean Kasir (Status: PENDING_VERIFICATION)"]
+    D --> E["Kasir Buka Internet Banking BCA Dealer & Cek Rekening Koran"]
+    E --> F{"Apakah Dana Kliring & Nominal Cocok?"}
+    F -->|Cocok / Valid| G["Kasir Klik [ VERIFIKASI PEMBAYARAN ]\nStatus Berubah VERIFIED"]
+    F -->|Tidak Cocok / Belum Masuk| H["Kasir Klik [ TOLAK / REJECT ]\nCatatan Penolakan Terkirim ke Sales"]
+    G --> I["Sistem Atomik Update Saldo Tagihan SPK / Work Order:\n• Jika Booking Fee: Status Unit Tetap Terkunci RESERVED\n• Jika Saldo = 0: Status Berubah Menjadi PAID (Lunas)"]
 ```
 
 ---
 
 ## 4. Tata Kelola Pencairan Kredit Leasing (PO to Cash Disbursement Pipeline)
 
-Pada transaksi kredit, dealer bermitra dengan lembaga pembiayaan terkemuka (*BCA Finance, Mandiri Utama Finance, Adira Finance, Maybank Finance, OTO Multi*). Modul Finansial memantau siklus pencairan dana pokok pembiayaan:
+Pada transaksi kredit kendaraan, modul finansial mengelola siklus hidup aplikasi pembiayaan melalui tabel `financing_applications`:
 
 ```mermaid
 stateDiagram-v2
-    [*] --> PO_RECEIVED : Sales Input Surat PO / SPK Disetujui dari Leasing
+    [*] --> SUBMITTED : Sales Input Aplikasi Kredit & Lembaga Leasing Pilihan
     
-    PO_RECEIVED --> UNIT_DELIVERED : Konsumen Bayar Total DP & Mobil Diserahkan (BASTK Terbit)
+    SUBMITTED --> SURVEY_IN_PROGRESS : Tim Surveyor Leasing Menghubungi & Survei Lapangan
     
-    UNIT_DELIVERED --> INVOICED_TO_LEASING : Kasir Kirim Dokumen Penagihan ke Leasing (Faktur + BASTK + Kuitansi DP)
+    SURVEY_IN_PROGRESS --> APPROVED : Analisis Kredit Disetujui (PO Leasing Terbit)
+    SURVEY_IN_PROGRESS --> REJECTED : Analisis Kredit Ditolak (DP Kurang / BI Checking Buruk)
     
-    INVOICED_TO_LEASING --> DISBURSED_TO_BANK : Leasing Transfer Dana Pokok Pembiayaan ke Rekening Showroom
+    APPROVED --> DISBURSED : Leasing Mentransfer Dana Pokok Pembiayaan ke Bank Dealer
     
-    DISBURSED_TO_BANK --> SETTLED : Kasir Verifikasi Mutasi Bank ➔ Transaksi Finansial LUNAS 100%
+    DISBURSED --> SETTLED : Kasir Verifikasi Penerimaan Dana ➔ Transaksi Finansial Lunas 100%
     
-    PO_RECEIVED --> CANCELLED : PO Dibatalkan Pihak Leasing
-    CANCELLED --> [*]
+    REJECTED --> [*] : Pembeli Dapat Ganti Leasing atau Beralih ke Tunai
     SETTLED --> [*]
 ```
 
-### Keunggulan Sistem Kasir:
-- Sistem mengelompokkan piutang leasing yang sudah jatuh tempo (*Aging Receivables*) agar bagian keuangan dapat proaktif menagih ke *Account Officer (AO)* leasing terkait.
-- Begitu dana leasing masuk, kasir mencatat nomor referensi kliring bank, dan sistem seketika menandai transaksi SPK tersebut **`LUNAS PENUH (SETTLED)`**.
-
 ---
 
-## 5. Pengeluaran Kas Modal Pengadaan Unit & Biaya Rekondisi (Cash Outflow)
+## 5. Mekanisme Pembaruan Saldo Tagihan & Transisi Status Lunas (Atomic Settlement)
 
-Modul Kasir tidak hanya mencatat uang masuk, tetapi juga mengontrol seluruh arus kas keluar:
-1. **Pembayaran Modal Pengadaan Unit Mobil (Modul 01):**
-   - *Unit Baru:* Pelunasan *Purchase Order (PO)* pengadaan ke pabrikan / dealer rekanan.
-   - *Unit Bekas:* Transfer dana pembelian mobil bekas ke rekening pribadi pemilik lama (setelah lolos verifikasi administrasi dan inspeksi fisik 150 titik).
-2. **Biaya Rekondisi & Perbaikan Bengkel (Modul 07):**
-   - Biaya salon poles bodi, ganti oli mesin, penggantian ban aus, atau perbaikan baret minor sebelum mobil dipajang di showroom lantai utama.
-3. **Biaya Legalitas & Biro Jasa Samsat:**
-   - Pembayaran perpanjangan pajak PKB tahunan yang mati atau pengurusan mutasi / balik nama STNK dan BPKB.
+Ketika kasir memverifikasi pembayaran (`PaymentsController@verify`), service `PaymentTransactionService::verifyPayment()` mengeksekusi perhitungan mutasi secara atomik di dalam database transaction:
 
----
+```php
+// Cuplikan App\Services\PaymentTransactionService::verifyPayment()
+return DB::transaction(function () use ($id, $status, $verifier, $notes) {
+    $payment = Payment::lockForUpdate()->findOrFail($id);
 
-## 6. Mesin Perhitungan Laba Kotor Per Unit Mobil (Unit Gross Profit Breakdown)
+    $payment->update([
+        'status' => $status,
+        'verified_by_id' => $verifier->id,
+    ]);
 
-Begitu sebuah unit mobil berstatus serah terima (`COMPLETED` / `SOLD`), sistem kasir secara otomatis mengagregasikan seluruh komponen biaya dan menghitung **Laba Kotor Nyata (*True Gross Profit*)**:
+    // Jika pembayaran VERIFIED dan terhubung ke SalesOrder, hitung akumulasi
+    if ($status === 'VERIFIED' && $payment->sales_order_id) {
+        $order = SalesOrder::lockForUpdate()->find($payment->sales_order_id);
+        if ($order) {
+            $totalVerified = Payment::where('sales_order_id', $order->id)
+                ->where('status', 'VERIFIED')
+                ->sum('amount');
 
-$$\text{Gross Profit} = \text{Harga Jual OTR} - \left( \text{Modal Beli} + \text{Biaya Rekondisi} + \text{Biaya Pajak/Samsat} + \text{Diskon OTR} + \text{Komisi Sales} \right)$$
+            $order->total_paid_amount = $totalVerified;
+            $order->outstanding_balance = max(0, (float) $order->total_order_price - (float) $totalVerified);
 
-### Contoh Lembar Kalkulasi Nyata di Sistem:
-```text
-================================================================================
-KARTU REKONSILIASI LABA UNIT: TOYOTA INNOVA ZENIX 2.0 V HYBRID (VIN: ...1892)
-================================================================================
-A. PENDAPATAN PENJUALAN (REVENUE)
-   • Harga Jual OTR Resmi             : Rp 535.000.000
-   • Potongan Diskon SPK (Tier 1)     : -Rp   2.500.000
-   -----------------------------------------------------
-   TOTAL PENERIMAAN BERSIH            : Rp 532.500.000
+            // Jika sisa saldo telah lunas 100%, transisikan status SPK ke PAID
+            if ($order->outstanding_balance <= 0) {
+                $order->status = 'PAID';
+            }
+            $order->save();
+        }
+    }
 
-B. BEBAN MODAL & PENGELUARAN (COST OF GOODS SOLD)
-   • Harga Modal Beli Unit (Buy-in)   : Rp 480.000.000
-   • Biaya Rekondisi & Poles Detailing: Rp   3.500.000
-   • Biaya Perpanjangan Pajak PKB     : Rp   4.200.000
-   • Alokasi Komisi Sales Executive   : Rp   3.000.000
-   -----------------------------------------------------
-   TOTAL HARGA POKOK PENJUALAN (HPP)  : Rp 490.700.000
+    // Catat log audit verifikasi finansial
+    AuditLog::create([
+        'user_id' => $verifier->id,
+        'action' => 'VERIFY_PAYMENT',
+        'module' => 'PAYMENTS',
+        'record_id' => $payment->id,
+        'payload' => json_encode(['status' => $status, 'notes' => $notes]),
+        'ip_address' => request()->ip(),
+    ]);
 
-C. LABA KOTOR DEALER (TRUE GROSS PROFIT):
-   Rp 532.500.000 - Rp 490.700.000    : + Rp 41.800.000 (Margin: 7.85%)
-================================================================================
+    return $payment->load(['salesOrder', 'workOrder', 'verifiedBy']);
+});
 ```
 
 ---
 
-## 7. Arsitektur Basis Data Relasional Kasir & Finansial (MySQL / Prisma Schema)
+## 6. Tata Kelola Pengembalian Dana Transaksi (Refund Policy & Verification)
 
-Berikut adalah skema tabel modul kasir dan rekonsiliasi finansial dalam Prisma ORM:
+Dalam kondisi tertentu di mana konsumen berhak menerima pengembalian dana (misal: pengajuan kredit ditolak oleh seluruh leasing rekanan dan perjanjian booking memuat klausul *refundable*):
+1. Pengajuan refund dicatat melalui rute `POST /api/payments/{id}/refund`.
+2. Pembayaran awal wajib berstatus `VERIFIED` untuk dapat direfund.
+3. Kasir mengisi nominal refund (`refund_amount`), alasan pembatalan (`reason`), dan nomor rekening tujuan pengembalian.
+4. Status pembayaran berubah menjadi `REFUNDED` dan tercatat dalam tabel audit trail `refunds`.
 
-```prisma
-// ==========================================
-// MODUL 05: KASIR, PEMBAYARAN & REKONSILIASI FINANSIAL
-// ==========================================
+---
 
-enum InflowCategory {
-  BOOKING_FEE           // Tanda jadi penguncian unit
-  DOWN_PAYMENT          // Uang muka SPK
-  CASH_SETTLEMENT       // Pelunasan tunai konsumen
-  LEASING_DISBURSEMENT  // Pencairan pokok pembiayaan dari leasing
-}
+## 7. Skema Basis Data Relasional Finansial (3 Tabel MySQL & Arsitektur Eloquent)
 
-enum OutflowCategory {
-  VEHICLE_PURCHASE      // Modal beli mobil (ke pabrik / konsumen bekas)
-  WORKSHOP_REPAIR       // Biaya perbaikan & rekondisi poles bodi
-  TAX_SAMSAT_PAYMENT    // Biaya perpanjangan pajak PKB / balik nama
-  SALES_COMMISSION      // Pencairan komisi sales executive
-  SHOWROOM_OPERATIONAL  // Biaya operasional rutin dealer
-}
+Seluruh nama tabel, kolom, indeks, dan relasi menggunakan **100% Bahasa Inggris murni** sesuai pedoman `AGENTS.md`.
 
-enum PaymentProofStatus {
-  SUBMITTED             // Diunggah sales, menunggu kasir
-  VERIFIED_CLEARED      // Terverifikasi masuk di mutasi bank kasir
-  REJECTED              // Ditolak kasir (bukti palsu / dana belum masuk)
-}
+### 7.1 Definisi Tabel MySQL (DDL)
 
-enum LeasingClaimStatus {
-  PO_SUBMITTED          // Surat PO leasing diinput ke sistem
-  BILLING_SENT          // Berkas tagihan (BASTK + Faktur) dikirim ke leasing
-  FUNDS_DISBURSED       // Dana telah ditransfer oleh leasing ke rekening showroom
-  SETTLED_COMPLETE      // Kliring tuntas diverifikasi kasir
-}
+```sql
+-- 1. Tabel Riwayat Transaksi Pembayaran (Payments)
+CREATE TABLE `payments` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `payment_number` VARCHAR(50) NOT NULL UNIQUE, -- PAY-YYYYMMDD-XXXX
+  `sales_order_id` BIGINT UNSIGNED NULL,
+  `work_order_id` BIGINT UNSIGNED NULL,
+  `amount` DECIMAL(15, 2) NOT NULL,
+  `payment_type` ENUM('BOOKING_FEE', 'DOWN_PAYMENT', 'SETTLEMENT', 'SERVICE_FEE') NOT NULL,
+  `payment_method` ENUM('BANK_TRANSFER', 'CASH', 'DEBIT_CARD', 'CREDIT_CARD', 'LEASING_DISBURSEMENT') NOT NULL DEFAULT 'BANK_TRANSFER',
+  `reference_proof` VARCHAR(255) NULL,         -- Nomor referensi / file bukti transfer
+  `status` ENUM('PENDING_VERIFICATION', 'VERIFIED', 'REJECTED', 'REFUNDED') NOT NULL DEFAULT 'PENDING_VERIFICATION',
+  `paid_at` TIMESTAMP NOT NULL,
+  `verified_by_id` BIGINT UNSIGNED NULL,
+  `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  INDEX `idx_payments_sales_order` (`sales_order_id`),
+  INDEX `idx_payments_work_order` (`work_order_id`),
+  INDEX `idx_payments_status` (`status`),
+  CONSTRAINT `fk_payments_sales_order` FOREIGN KEY (`sales_order_id`) REFERENCES `sales_orders` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_payments_work_order` FOREIGN KEY (`work_order_id`) REFERENCES `work_orders` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_payments_verified_by` FOREIGN KEY (`verified_by_id`) REFERENCES `users` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-// 1. Transaksi Kas Masuk (Customer & Leasing Inflow)
-model CashInflow {
-  id                    Int                 @id @default(autoincrement())
-  receiptNumber         String              @unique @db.VarChar(50) // e.g. "KW-202610-0089"
-  salesOrderId          Int
-  salesOrder            SalesOrder          @relation(fields: [salesOrderId], references: [id])
-  cashierId             Int
-  cashier               User                @relation(fields: [cashierId], references: [id])
-  
-  category              InflowCategory      @default(BOOKING_FEE)
-  amount                Decimal             @db.Decimal(15, 2)
-  bankName              String              @default("BANK_BCA") @db.VarChar(50)
-  showroomAccountNumber String              @default("888-091-2345") @db.VarChar(50) // Rekening Giro Dealer
-  senderAccountName     String              @db.VarChar(150) // Nama pemilik rekening pengirim
-  bankReferenceNumber   String?             @db.VarChar(100) // Nomor referensi transfer bank
-  transferProofUrl      String              @db.VarChar(255) // Foto bukti transfer
-  
-  status                PaymentProofStatus  @default(VERIFIED_CLEARED)
-  verifiedAt            DateTime            @default(now())
-  notes                 String?             @db.Text
-  
-  createdAt             DateTime            @default(now())
+-- 2. Tabel Catatan Pengembalian Dana (Refunds)
+CREATE TABLE `refunds` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `payment_id` BIGINT UNSIGNED NOT NULL UNIQUE,
+  `refund_amount` DECIMAL(15, 2) NOT NULL,
+  `reason` TEXT NOT NULL,
+  `processed_by_id` BIGINT UNSIGNED NOT NULL,
+  `refunded_at` TIMESTAMP NOT NULL,
+  `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  CONSTRAINT `fk_refunds_payment` FOREIGN KEY (`payment_id`) REFERENCES `payments` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_refunds_processor` FOREIGN KEY (`processed_by_id`) REFERENCES `users` (`id`) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-  @@index([salesOrderId])
-  @@index([cashierId])
-  @@index([status])
-}
-
-// 2. Piutang & Pencairan Pembiayaan Leasing
-model LeasingDisbursement {
-  id                    Int                 @id @default(autoincrement())
-  salesOrderId          Int                 @unique
-  salesOrder            SalesOrder          @relation(fields: [salesOrderId], references: [id])
-  leasingProvider       LeasingProvider
-  poNumber              String              @db.VarChar(100) // Nomor PO sah dari leasing
-  approvedAmount        Decimal             @db.Decimal(15, 2) // Nilai pembiayaan disetujui
-  
-  status                LeasingClaimStatus  @default(PO_SUBMITTED)
-  poDocumentUrl         String              @db.VarChar(255) // Scan PDF surat PO
-  billingSentDate       DateTime?
-  disbursedDate         DateTime?
-  disbursedAmount       Decimal?            @db.Decimal(15, 2)
-  bankReferenceNumber   String?             @db.VarChar(100) // Ref kliring transfer bank leasing
-  
-  verifiedByCashierId   Int?
-  verifiedByCashier     User?               @relation("LeasingCashierVerification", fields: [verifiedByCashierId], references: [id])
-  
-  createdAt             DateTime            @default(now())
-  updatedAt             DateTime            @updatedAt
-
-  @@index([salesOrderId])
-  @@index([status])
-}
-
-// 3. Transaksi Kas Keluar Modal & Operasional (Cash Outflow)
-model CashOutflow {
-  id                    Int                 @id @default(autoincrement())
-  voucherNumber         String              @unique @db.VarChar(50) // e.g. "BKK-202610-0034"
-  vehicleId             Int?                // Ditautkan jika pengeluaran spesifik untuk satu unit mobil
-  vehicle               Vehicle?            @relation(fields: [vehicleId], references: [id])
-  category              OutflowCategory
-  amount                Decimal             @db.Decimal(15, 2)
-  recipientName         String              @db.VarChar(150) // Pihak penerima dana
-  sourceAccountNumber   String              @default("888-091-2345") @db.VarChar(50)
-  
-  description           String              @db.Text
-  approvedByManagerId   Int
-  approvedByManager     User                @relation(fields: [approvedByManagerId], references: [id])
-  proofDocumentUrl      String?             @db.VarChar(255) // Bukti kwitansi eksternal / struk
-  disbursedAt           DateTime            @default(now())
-
-  @@index([vehicleId])
-  @@index([category])
-}
-
-// 4. Analisis Rekonsiliasi Laba Kotor Per Unit (Unit Profit Margin)
-model VehicleProfitSummary {
-  id                    Int                 @id @default(autoincrement())
-  vehicleId             Int                 @unique
-  vehicle               Vehicle             @relation(fields: [vehicleId], references: [id])
-  salesOrderId          Int                 @unique
-  salesOrder            SalesOrder          @relation(fields: [salesOrderId], references: [id])
-  
-  finalSellingPriceOTR  Decimal             @db.Decimal(15, 2) // Harga OTR deal setelah diskon
-  purchaseCost          Decimal             @db.Decimal(15, 2) // Modal beli unit fisik (Modul 01)
-  reconditioningCost    Decimal             @default(0) @db.Decimal(15, 2) // Biaya bengkel/poles (Modul 07)
-  taxSamsatCost         Decimal             @default(0) @db.Decimal(15, 2) // Biaya pajak/balik nama
-  salesCommissionCost   Decimal             @default(0) @db.Decimal(15, 2) // Komisi sales closing
-  
-  grossProfitNominal    Decimal             @db.Decimal(15, 2) // Laba kotor bersih
-  grossProfitPercentage Decimal             @db.Decimal(5, 2)  // Persentase margin keuntungan
-  
-  reconciledAt          DateTime            @default(now())
-}
+-- 3. Tabel Aplikasi Kredit Pembiayaan Leasing (Financing Applications)
+CREATE TABLE `financing_applications` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `sales_order_id` BIGINT UNSIGNED NOT NULL UNIQUE,
+  `leasing_provider_name` VARCHAR(100) NOT NULL, -- e.g. BCA Finance, Mandiri Utama Finance
+  `down_payment` DECIMAL(15, 2) NOT NULL,
+  `financed_amount` DECIMAL(15, 2) NOT NULL,
+  `tenor_months` INT NOT NULL,                   -- 12, 24, 36, 48, 60 bulan
+  `annual_interest_rate` DECIMAL(5, 2) NOT NULL, -- Suku bunga tahunan (%)
+  `estimated_monthly_cost` DECIMAL(15, 2) NOT NULL,
+  `status` ENUM('SUBMITTED', 'SURVEY_IN_PROGRESS', 'APPROVED', 'REJECTED', 'DISBURSED') NOT NULL DEFAULT 'SUBMITTED',
+  `approval_notes` TEXT NULL,
+  `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  INDEX `idx_financing_status` (`status`),
+  CONSTRAINT `fk_financing_sales_order` FOREIGN KEY (`sales_order_id`) REFERENCES `sales_orders` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 ```
 
 ---
 
-## 8. Standar Kwitansi & Bukti Kas Masuk/Keluar Sah (PDF Receipts Engine)
+## 8. Implementasi Service Domain Finansial (PaymentTransactionService & FinancingService)
 
-Setiap aksi persetujuan kasir di sistem secara otomatis mencetak dokumen hukum resmi:
+### 8.1 PaymentTransactionService (`app/Services/PaymentTransactionService.php`)
+- `recordPayment(array $data, User $currentUser)`: Menerbitkan pembayaran baru dengan status `PENDING_VERIFICATION` dan kode unik `PAY-YYYYMMDD-XXXX`.
+- `verifyPayment(int $id, string $status, User $verifier, ?string $notes)`: Memverifikasi bukti transfer kas, menghitung akumulasi total bayar pada SPK/Work Order secara atomik, dan menyesuaikan saldo sisa tagihan.
+- `refundPayment(int $paymentId, array $data, User $currentUser)`: Memproses pengembalian dana, memvalidasi status awal, dan mencatat entitas `Refund`.
 
-```
-┌────────────────────────────────────────────────────────────────────────┐
-│                   DOKUMEN FINANSIAL RESMI DEALER                       │
-├────┬─────────────────────────────┬────────────────────────────────────┤
-│ NO │ NAMA DOKUMEN CETAK          │ FUNGSI & KEABSAHAN HUKUM           │
-├────┼─────────────────────────────┼────────────────────────────────────┤
-│ 1  │ Kwitansi Pembayaran Sah     │ Tanda terima resmi dengan nomor    │
-│    │ (*Official Cash Receipt*)   │ seri unik, kop PT, barcode, dan    │
-│    │                             │ tanda tangan kasir yang bertugas   │
-├────┼─────────────────────────────┼────────────────────────────────────┤
-│ 2  │ Bukti Kas Keluar (*BKK*)    │ Dokumen otorisasi pengeluaran dana │
-│    │ (*Disbursement Voucher*)    │ kas untuk modal beli mobil / salon │
-├────┼─────────────────────────────┼────────────────────────────────────┤
-│ 3  │ Tanda Terima PO Leasing     │ Berkas verifikasi sah bahwa surat  │
-│    │ (*Leasing Acknowledgment*)  │ persetujuan pembiayaan telah valid │
-├────┼─────────────────────────────┼────────────────────────────────────┤
-│ 4  │ Lembar Rekonsiliasi Laba    │ Rincian laba bersih per unit untuk │
-│    │ (*Unit Gross Margin Sheet*) │ laporan internal Direksi / Owner   │
-└────┴─────────────────────────────┴────────────────────────────────────┘
-```
+### 8.2 FinancingAndDiscountService (`app/Services/FinancingAndDiscountService.php`)
+- `calculateSimulation(array $params)`: Menghitung uang muka nominal, total pokok pinjaman, bunga flat/efektif, dan angsuran per bulan berdasarkan tenor 12 s/d 60 bulan.
+- `createQuotation(array $data, User $currentUser)`: Menegakkan Invariant `TC-FIN-01` terkait batas diskon Rp 5.000.000.
 
 ---
 
-## 9. Katalog Lengkap Endpoint REST API Backend Modul Finansial
+## 9. Katalog Lengkap Endpoint REST API Backend Modul Finansial (Laravel Routes)
 
-Seluruh endpoint pada backend NestJS dikelompokkan di bawah basis path `/api/finance`:
+Seluruh rute API didefinisikan dalam `routes/api.php` dan ditangani oleh `PaymentsController` dan `FinancingController`:
 
-| Metode | Endpoint Path | Role Guard | Deskripsi & Fungsi |
+| Metode | URL Endpoint | Autentikasi / Guard | Deskripsi & Fungsi Operasional |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/inflow` | `FINANCE`, `MANAGEMENT` | Menampilkan antrean setoran transfer masuk konsumen yang butuh verifikasi. |
-| `POST` | `/inflow/:orderId/verify`| `FINANCE` (Kasir) | Memverifikasi dana masuk dari mutasi bank & menerbitkan kwitansi sah bernomor. |
-| `POST` | `/inflow/:orderId/reject`| `FINANCE` (Kasir) | Menolak bukti transfer yang tidak valid/belum masuk mutasi rekening. |
-| `GET` | `/leasing-receivables` | `FINANCE`, `MANAGEMENT` | Daftar piutang leasing berdasarkan umur tagihan (*Aging Receivables*). |
-| `POST` | `/leasing/:orderId/bill` | `FINANCE` (Kasir) | Mengunggah dokumen penagihan lengkap (Faktur + BASTK) ke pihak leasing. |
-| `PATCH`| `/leasing/:orderId/settle`| `FINANCE` (Kasir) | Mengonfirmasi pencairan dana pokok pembiayaan dari pihak leasing ke rekening. |
-| `POST` | `/outflow` | `FINANCE_MGR`, `MANAGEMENT` | Menerbitkan voucher kas keluar untuk pembelian unit mobil baru/bekas. |
-| `GET` | `/unit-margins` | `FINANCE_MGR`, `MANAGEMENT` | Menampilkan laporan rincian laba kotor per unit mobil yang telah lunas. |
-| `GET` | `/daily-reconciliation` | `FINANCE`, `MANAGEMENT` | Ringkasan rekonsiliasi kas harian (Total Masuk vs Total Keluar vs Saldo Giro). |
+| `GET`  | `/api/payments` | Sanctum Auth | Mengambil daftar transaksi pembayaran masuk (filter status, order ID, dll). |
+| `GET`  | `/api/payments/summary` | Sanctum Auth | Ringkasan telemetri keuangan (total omset, kas masuk, piutang tertunggak). |
+| `GET`  | `/api/payments/{id}` | Sanctum Auth | Mengambil rincian pembayaran, verifikator kasir, dan berkas SPK terkait. |
+| `POST` | `/api/payments` | Sanctum Auth | Mendaftarkan setoran pembayaran baru (Booking Fee, DP, Pelunasan). |
+| `PATCH`| `/api/payments/{id}/verify` | Finance, Admin | Memverifikasi pembayaran kasir dan memperbarui saldo tagihan SPK secara atomik. |
+| `POST` | `/api/payments/{id}/refund` | Finance, Admin | Memproses pengembalian dana (refund) untuk pembayaran terverifikasi. |
+| `POST` | `/api/financing/calculate-simulation` | Public (Tanpa Login) | Kalkulasi instan simulasi angsuran kredit leasing untuk portal web publik. |
+| `GET`  | `/api/financing/applications` | Sanctum Auth | Mengambil daftar pengajuan kredit pembiayaan ke lembaga leasing. |
+| `GET`  | `/api/financing/applications/{id}` | Sanctum Auth | Mengambil rincian pengajuan kredit leasing dan histori penagihan. |
+| `POST` | `/api/financing/applications` | Sanctum Auth | Mendaftarkan aplikasi kredit pembiayaan baru yang terhubung ke SPK. |
+| `PATCH`| `/api/financing/applications/{id}/status` | Finance, Admin | Memperbarui status aplikasi leasing (APPROVED, REJECTED, DISBURSED). |
 
 ---
 
-## 10. Matriks Pemisahan Wewenang Finansial (Financial Internal Controls)
+## 10. Spesifikasi Tampilan Antarmuka Pengguna (React 19 & Modal Wizards)
 
-| Tindakan Operasional Finansial | Tenaga Penjual (Sales) | Kasir Showroom (`FINANCE`) | Manajer Keuangan (`FINANCE_MGR`) | Manajer Operasional / Owner |
-| :--- | :---: | :---: | :---: | :---: |
-| **Unggah Bukti Transfer Konsumen** | **Eksekutor** | - | - | - |
-| **Verifikasi Kas Masuk di Rekening Bank** | Dilarang | **Otoritas Tunggal** | Supervisi | Supervisi |
-| **Penerbitan Kwitansi Sah Bermaterai** | Dilarang | **Otoritas Tunggal** | - | - |
-| **Validasi & Penagihan PO Leasing** | Input Berkas | **Eksekutor Tagih** | Supervisi | - |
-| **Approval Pengeluaran Kas Modal Beli Mobil**| Dilarang | Dilarang | **Otoritas Finansial**| **Otoritas Tertinggi** |
-| **Pencairan Komisi Sales Executive** | Dilarang | Eksekusi Bayar | **Verifikasi Sah** | Approval Akhir |
-| **Lihat Laba Kotor Per Unit Mobil** | **Rahasia** | Lihat Terbatas | **Lihat Penuh** | **Lihat Penuh** |
+Antarmuka dibangun dengan **React 19**, **TanStack Query**, dan **shadcn UI** pada komponen `resources/js/pages/dashboard/FinanceManagementPage.tsx`:
+
+### 10.1 Ringkasan KPI Finansial Showroom (Top Metric Cards)
+- **Total Volume Penjualan:** Akumulasi nilai bruto seluruh SPK aktif.
+- **Kas Masuk Terverifikasi (*Total Received*):** Total dana riil yang telah kliring di rekening bank dealer.
+- **Piutang Tertunggak (*Outstanding Balance*):** Sisa tagihan SPK yang menunggu pelunasan konsumen atau pencairan leasing.
+- **Antrean Verifikasi Kasir:** Jumlah pembayaran berstatus `PENDING_VERIFICATION` yang menunggu tindakan kasir.
+
+### 10.2 Manajemen Modal Dialog Kasir & Finansial
+- **`RecordPaymentModal.tsx`:** Formulir input pembayaran oleh staf sales/kasir lengkap dengan pilihan tipe pembayaran dan nomor referensi transfer.
+- **`VerifyPaymentModal.tsx`:** Dialog inspeksi kasir untuk mencocokkan mutasi bank, memberikan catatan, dan menyetujui transaksi.
+- **`RefundModal.tsx`:** Dialog eksekusi pengembalian dana dengan konfirmasi alasan pembatalan.
+- **`CreateFinancingModal.tsx`:** Formulir pengajuan kredit leasing yang mengaitkan SPK dengan bank pembiayaan pilihan.
 
 ---
 
-## 11. Keterhubungan Lintas Modul (Linkage to 01, 04, 07 & 10)
+## 11. Matriks Pemisahan Wewenang Finansial (Financial Internal Controls)
 
-```mermaid
-flowchart LR
-    M1["MODUL 01: INVENTARIS\n(Modal Beli Unit Mobil)"] --> M5["MODUL 05: KASIR & FINANSIAL\n• Verifikasi Kas Masuk BCA Giro\n• Pencairan Piutang PO Leasing\n• Hitung True Gross Profit"]
-    
-    M4["MODUL 04: PENJUALAN SPK\n(Tagihan DP & Pelunasan)"] --> M5
-    
-    M7["MODUL 07: BENGKEL & DETAILING\n(Biaya Rekondisi / Poles Bodi)"] --> M5
-    
-    M5 -->|Menyuplai Data Laporan Keuangan| M10["MODUL 10: TELEMETRI & LAPORAN\n(Laporan Arus Kas, Neraca, & Omzet)"]
+```
+┌────────────────────────────────────────────────────────────────────────────────────────┐
+│                   MATRIKS PEMISAHAN WEWENANG MODUL KEUANGAN & KASIR                   │
+├──────────────────────────────┬──────────┬──────────┬──────────┬──────────┬─────────────┤
+│ TINDAKAN OPERASIONAL         │  SALES   │ FINANCE  │SALES_MGR │FINANCE_MGR│ ADMIN/MGMT │
+├──────────────────────────────┼──────────┼──────────┼──────────┼──────────┼─────────────┤
+│ Input Catatan Pembayaran Masuk│   ✅    │    ✅    │    ❌    │    ❌    │     ✅      │
+│ Verifikasi Kas Masuk & Kwitans│   ❌    │    ✅    │    ❌    │    ✅    │     ✅      │
+│ Ajukan Simulasi Kredit Leasing│   ✅    │    ✅    │    ✅    │    ✅    │     ✅      │
+│ Update Status Pencairan PO    │   ❌    │    ✅    │    ❌    │    ✅    │     ✅      │
+│ Eksekusi Pengembalian (Refund)│   ❌    │    ❌    │    ❌    │    ✅    │     ✅      │
+│ Ubah Nomor Rekening Giro Dealer│  ❌    │    ❌    │    ❌    │ ❌ (DIREKSI)│ ✅(DIREKSI)│
+└──────────────────────────────┴──────────┴──────────┴──────────┴──────────┴─────────────┘
 ```
 
 ---
 
-## 12. Audit Keselarasan terhadap Dokumen Acuan (Proposal PDF vs Rekayasa Sistem)
+## 12. Keterhubungan Lintas Modul (Linkage to 01, 04, 06, 07 & 10)
 
-1. **Selaras Penuh dengan Proposal PDF (`Kelompok 1 - AutoMobil.pdf`):**
-   - Bab 2.3.4 & 3.4 proposal PDF menetapkan adanya fungsi *Payment tracking, payment verification, invoicing, and commission calculation*.
-   - Bab 1.5 proposal PDF menetapkan keberadaan peran *Finance*.
-2. **Ekstraksi Rekayasa Sistem Nyata Kita:**
-   - Proposal PDF hanya mencantumkan istilah "Payment". Dokumen rekayasa sistem kita menjabarkannya menjadi **Arsitektur Finansial Showroom Nyata**: **1 Rekening Giro Bank BCA Utama (Tanpa beban MDR payment gateway)**, **Alur Pencairan PO Leasing Multi-Finance**, **Sistem Kwitansi Sah Anti-Fraud**, dan **Perhitungan Otomatis Laba Kotor Bersih (*True Gross Profit*) per Unit Mobil**.
+1. **Modul 01 (Inventaris):** Mencatat mutasi kas keluar saat unit dibeli dari pihak ketiga atau biaya rekondisi bengkel dibayarkan.
+2. **Modul 04 (Sales Order / SPK):** Menyesuaikan `total_paid_amount` dan mentransisikan order menjadi `PAID` begitu saldo lunas.
+3. **Modul 06 (Trade-In):** Mengintegrasikan taksiran harga tukar tambah mobil bekas sebagai pengurang tagihan uang muka.
+4. **Modul 07 (Workshop):** Menerima pembayaran jasa pengerjaan dan suku cadang dari penyelesaian *Work Order*.
+5. **Modul 10 (Laporan Eksekutif):** Menyuplai data realisasi pendapatan kas, piutang berjalan, dan rasio laba kotor unit (*unit gross profit margin*).
+
+---
+
+## 13. Audit Keselarasan terhadap Dokumen Acuan (Proposal Akademik vs Implementasi Nyata)
+
+| Butir Spesifikasi Proposal Akademik (`docs/Kelompok 1 - AutoMobil.pdf`) | Status Implementasi Nyata (AutoMobil IMS Fullstack Laravel) |
+| :--- | :--- |
+| **Bab 2.3.4 & 3.4:** Modul keuangan mencakup manajemen pembayaran, verifikasi kasir, dan rekonsiliasi. | **TERPENUHI LENGKAP & DIEKSPANSI:** Diterapkan melalui `PaymentsController`, `FinancingController`, `PaymentTransactionService`, tabel `payments`, `refunds`, `financing_applications`, dan antarmuka `FinanceManagementPage.tsx`. |
+| **Bab 1.5:** Wewenang peran pengguna *Finance*. | **TERPENUHI LENGKAP:** Kasir memiliki wewenang eksklusif dalam memverifikasi transfer bank, mencetak kwitansi sah, dan memvalidasi PO pencairan kredit leasing. |
+| **Peningkatan Rekayasa Internal Control:** Penegakan Kebijakan 1 Rekening Giro Showroom & Transaksi Atomik. | **TERIMPLEMENTASI PENUH:** Perlindungan anti-fraud dengan isolasi mutasi rekening bank dealer dan penghitungan saldo tagihan SPK secara atomik (`lockForUpdate()`). |
 
 ---
 *Dokumen ini merupakan cetak biru rekayasa resmi Modul 05 AutoMobil IMS.*  
-*Disahkan oleh Tino (Tech Lead), Budi (Backend Lead), Farhan (Frontend Lead), dan Deden (Database Architect).*
-
+*Disahkan oleh Tino (Tech Lead), Budi (Backend Lead), Farhan (Frontend Lead), Deden (Database Lead), dan Surya (Security Architect).*

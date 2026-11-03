@@ -4,24 +4,26 @@
 
 > **File Path:** `docs/update-feature/03_TEST_DRIVE_MANAGEMENT.md`  
 > **Status Dokumen:** Master Engineering Blueprint & Living Specification  
-> **Tanggal Rilis:** Oktober 2026 – Versi 1.0 (Penjadwalan Kalender, Validasi SIM A, Buffer 2 Jam, & Konversi ke SPK)  
-> **Aktor & Peran:** Sales Executive (`SALES_COUNTER` & `SALES_FIELD_EXECUTIVE`), Admin Digital / CRM (`CRM_DIGITAL_ADMIN`), Petugas Armada / Parkir (`INVENTORY_YARD_CONTROLLER`), Manajer Operasional Dealer (`MANAGEMENT` / `ADMIN`), dan Konsumen (`CUSTOMER`).
+> **Revisi Terakhir:** November 2026 – Versi 3.1 (Fullstack Laravel 11/12 Monolith Migration, Eloquent Models, Invariant TC-DRV-01 2-Hour Buffer Engine, & React 19 Integration)  
+> **Target Environment:** Localhost Windows Development (MySQL `autodealer_laravel_db`, Laravel 11/12, PHP 8.5, Vite + React 19, Tailwind CSS, shadcn UI)  
+> **Cakupan Bisnis:** Penjadwalan Kalender Uji Kendara Terpadu, Penegakan Invariant Keselamatan TC-DRV-01 (Buffer 2 Jam & SIM A Legalitas), Manajemen Sesi Lapangan, dan Konversi Hasil Ulasan ke SPK/Booking.  
+> **Aktor & Peran Terlibat:** Sales Executive Lantai Showroom (`SALES`), Sales Digital / CRM (`CRM_DIGITAL_ADMIN`), Pengendali Armada Parkir (`INVENTORY_STAFF`), Manajer Penjualan (`SALES_MANAGER`), Administrator Sistem (`ADMIN`), dan Konsumen (`CUSTOMER`).
 
 ---
 
 ## DAFTAR ISI
 1. [Filosofi Bisnis: Pengalaman Kemudi Nyata Sebagai Pemicu Closing Penjualan](#1-filosofi-bisnis-pengalaman-kemudi-nyata-sebagai-pemicu-closing-penjualan)
-2. [Hierarki Struktur Menu Sederhana & Wajar (Anti Over-Engineering)](#2-hierarki-struktur-menu-sederhana--wajar-anti-over-engineering)
+2. [Hierarki Struktur Menu & Antarmuka Dashboard Uji Kendara](#2-hierarki-struktur-menu--antarmuka-dashboard-uji-kendara)
 3. [Aturan Invariant Kritis & Keselamatan Operasional (Invariant TC-DRV-01)](#3-aturan-invariant-kritis--keselamatan-operasional-invariant-tc-drv-01)
-4. [Dua Metode Uji Kendara: Di Showroom vs Antar ke Rumah Konsumen](#4-dua-metode-uji-kendara-di-showroom-vs-antar-ke-rumah-konsumen)
-5. [Siklus Hidup 5 Tahapan Sesi Uji Kendara (State Machine Test Drive)](#5-siklus-hidup-5-tahapan-sesi-uji-kendara-state-machine-test-drive)
-6. [Arsitektur Basis Data Relasional Uji Kendara (MySQL / Prisma Schema)](#6-arsitektur-basis-data-relasional-uji-kendara-mysql--prisma-schema)
-7. [Protokol Keberangkatan & Kepulangan Unit (Check-in/Check-out Telemetri)](#7-protokol-keberangkatan--kepulangan-unit-check-incheck-out-telemetri)
-8. [Formulir Ulasan & Penilaian Rasa Berkendara (Post-Drive Feedback)](#8-formulir-ulasan--penilaian-rasa-berkendara-post-drive-feedback)
-9. [Katalog Lengkap Endpoint REST API Backend Modul Test Drive](#9-katalog-lengkap-endpoint-rest-api-backend-modul-test-drive)
-10. [Matriks Pemisahan Wewenang (Segregation of Duties Lintas Peran)](#10-matriks-pemisahan-wewenang-segregation-of-duties-lintas-peran)
-11. [Keterhubungan Lintas Modul (Jembatan dari Modul 01, 02 menuju Modul 04)](#11-keterhubungan-lintas-modul-jembatan-dari-modul-01-02-menuju-modul-04)
-12. [Audit Keselarasan terhadap Dokumen Acuan (Proposal PDF vs Rekayasa Sistem)](#12-audit-keselarasan-terhadap-dokumen-acuan-proposal-pdf-vs-rekayasa-sistem)
+4. [Dua Metode Uji Kendara: Showroom Loop vs Home/Office Visit Drive](#4-dua-metode-uji-kendara-showroom-loop-vs-homeoffice-visit-drive)
+5. [Mesin Status Siklus Hidup Uji Kendara (State Machine Test Drive)](#5-mesin-status-siklus-hidup-uji-kendara-state-machine-test-drive)
+6. [Skema Basis Data Relasional Uji Kendara (MySQL Table & Model Eloquent)](#6-skema-basis-data-relasional-uji-kendara-mysql-table--model-eloquent)
+7. [Implementasi Service Domain & Logika Buffer 2 Jam (TestDriveScheduleService)](#7-implementasi-service-domain--logika-buffer-2-jam-testdrivescheduleservice)
+8. [Katalog Lengkap Endpoint REST API Backend Modul Test Drive (Laravel Routes)](#8-katalog-lengkap-endpoint-rest-api-backend-modul-test-drive-laravel-routes)
+9. [Spesifikasi Tampilan Antarmuka Pengguna (React 19 & Modal Dialogs)](#9-spesifikasi-tampilan-antarmuka-pengguna-react-19--modal-dialogs)
+10. [Matriks Pemisahan Wewenang (RBAC Governance & Segregation of Duties)](#10-matriks-pemisahan-wewenang-rbac-governance--segregation-of-duties)
+11. [Keterhubungan Lintas Modul (Jembatan Modul 01, 02 menuju Modul 04 SPK)](#11-keterhubungan-lintas-modul-jembatan-modul-01-02-menuju-modul-04-spk)
+12. [Audit Keselarasan terhadap Dokumen Acuan (Proposal Akademik vs Implementasi Nyata)](#12-audit-keselarasan-terhadap-dokumen-acuan-proposal-akademik-vs-implementasi-nyata)
 
 ---
 
@@ -29,368 +31,424 @@
 
 Membeli mobil adalah keputusan bernilai tinggi yang melibatkan evaluasi sensorik mendalam. Konsumen tidak dapat mengambil keputusan hanya berdasarkan lembar brosur spesifikasi atau foto katalog di website. 
 
-Konsumen ingin merasakan secara nyata:
-- **Respon & Akselerasi:** Performa tarikan mesin dan perpindahan transmisi matik.
-- **Kenyamanan Suspensi & Kabin:** Keheningan kabin (*NVH - Noise, Vibration, Harshness*) saat melewati jalan bergelombang.
-- **Rasa Berkendara (*Driving Ergonomics*):** Posisi visibilitas duduk, bobot putaran kemudi (*power steering*), dan kemudahan manuver putar balik (*turning radius*).
+Konsumen ingin membuktikan secara nyata:
+- **Respon & Akselerasi:** Performa tarikan mesin, kehalusan perpindahan transmisi matik, dan torsi di tanjakan.
+- **Kenyamanan Suspensi & Kabin:** Keheningan kabin (*NVH - Noise, Vibration, Harshness*) saat melintasi jalan bergelombang dan polisi tidur.
+- **Rasa Berkendara (*Driving Ergonomics*):** Posisi visibilitas pilar A, bobot putaran roda kemudi (*electric power steering*), dan radius putar (*turning radius*).
 
-Dalam sales pipeline showroom, **Test Drive adalah Titik Penentu (*The Tipping Point*)**. Calon pembeli yang sudah mencoba mobil memiliki rasio konversi closing hingga **$3\times$ lipat lebih tinggi** untuk langsung masuk ke tahap negosiasi harga dan booking SPK di Modul 04.
+Dalam pipeline penjualan dealer, **Test Drive adalah Titik Penentu (*The Tipping Point*)**. Calon pembeli yang telah merasakan langsung sensasi kemudi memiliki rasio konversi closing hingga **$3\times$ lipat lebih tinggi** untuk langsung masuk ke tahap negosiasi komersial dan pemesanan unit (Booking SPK) di Modul 04.
 
 ---
 
-## 2. Hierarki Struktur Menu Sederhana & Wajar (Anti Over-Engineering)
+## 2. Hierarki Struktur Menu & Antarmuka Dashboard Uji Kendara
 
-Navigasi menu utama dirancang ringkas dengan nama **Uji Kendara** dan memuat **4 Submenu Terstruktur**:
+Mengadopsi arsitektur **Laravel Monolith Modern**, modul Test Drive diintegrasikan pada URL `/dashboard/test-drives` dengan komponen utama `TestDrivesPage.tsx`:
 
 ```
-[📂 UJI KENDARA] (Menu Navigasi Sidebar)
+[📂 UJI KENDARA] (Menu Sidebar Utama - DashboardLayout.tsx)
  │
- ├── 📅 1. Jadwal Uji Kendara   (/dashboard/test-drives/calendar)
- │         ↳ Kalender visual interaktif pemesanan sesi uji kendara. Memantau alokasi jam,
- │           mencegah bentrok jadwal antar-sales, dan memastikan buffer istirahat unit mobil.
- │
- ├── 🏎️ 2. Antrean Sesi         (/dashboard/test-drives/queue)
- │         ↳ Meja kerja operasional hari ini: daftar tamu yang akan test drive, status mobil
- │           sedang di jalan (On the Road), dan verifikasi kepulangan mobil ke showroom.
- │
- ├── 🚗 3. Armada Mobil Uji     (/dashboard/test-drives/fleet)
- │         ↳ Daftar fisik mobil inventaris (Modul 01) yang berstatus AVAILABLE dan dialokasikan
- │           untuk sesi uji kendara beserta indikator sisa bensin dan catatan odometernya.
- │
- └── ⭐ 4. Ulasan & Minat       (/dashboard/test-drives/reviews)
-           ↳ Rekapitulasi hasil ulasan rasa berkendara konsumen, tingkat ketertarikan beli,
-           dan catatan tindak lanjut Sales untuk langsung menerbitkan SPK.
+ └── 🏎️ Manajemen Test Drive    (/dashboard/test-drives)
+           ↳ Controller : TestDrivesController@index, show, store, updateStatus, complete
+           ↳ Komponen UI: resources/js/pages/dashboard/TestDrivesPage.tsx
+           ↳ Modals     : CreateTestDriveModal.tsx, ConfirmOrRescheduleModal.tsx, CompleteTestDriveDialog.tsx
+           ↳ Fungsi     : Kalender jadwal interaktif, filter status (REQUESTED, CONFIRMED, RESCHEDULED,
+                          COMPLETED, CANCELLED), validasi SIM A konsumen, penegakan buffer 2 jam (TC-DRV-01),
+                          dan pencatatan formulir ulasan kepuasan berkendara.
 ```
 
 ---
 
 ## 3. Aturan Invariant Kritis & Keselamatan Operasional (Invariant TC-DRV-01)
 
-Sebagai aset showroom yang dibawa berkendara di jalan raya umum, sistem menerapkan **4 Invariant Mutlak** demi keselamatan dan perlindungan aset dealer:
+Sebagai aset showroom yang dibawa berkendara di jalan raya umum, sistem menerapkan **4 Invariant Mutlak** demi keselamatan pengemudi dan perlindungan aset dealer:
 
 ```
 ┌────────────────────────────────────────────────────────────────────────────────────────┐
 │                      4 INVARIANT MUTLAK UJI KENDARA (TC-DRV-01)                        │
 ├────┬─────────────────────────────┬─────────────────────────────────────────────────────┤
-│ NO │ INVARIANT KEAMANAN          │ ATURAN VALIDASI SISTEM                              │
+│ NO │ INVARIANT KEAMANAN          │ ATURAN VALIDASI SISTEM (LARAVEL BACKEND)            │
 ├────┼─────────────────────────────┼─────────────────────────────────────────────────────┤
 │ 1  │ Status Unit Wajib AVAILABLE │ Mobil fisik yang dijadwalkan wajib berstatus        │
-│    │                             │ `AVAILABLE` di Modul 01. Mobil yang sudah ter-booking│
-│    │                             │ (`RESERVED`) atau masuk bengkel (`IN_WORKSHOP`)     │
-│    │                             │ DILARANG KERAS dijadwalkan test drive.              │
+│    │                             │ `AVAILABLE` di Modul 01. Mobil yang berstatus       │
+│    │                             │ `RESERVED` atau `SOLD` ditolak oleh sistem.         │
 ├────┼─────────────────────────────┼─────────────────────────────────────────────────────┤
 │ 2  │ Buffer Minimal 2 Jam        │ Pada armada fisik mobil yang sama, sistem secara    │
-│    │ Antar-Sesi                  │ otomatis menolak jadwal baru jika jaraknya kurang   │
-│    │                             │ dari 2 jam dari sesi sebelumnya (untuk pendinginan  │
-│    │                             │ mesin, cuci bodi kilat, & cek bensin).              │
+│    │ Antar-Sesi Uji Kendara      │ otomatis menolak jadwal baru jika berjarak kurang   │
+│    │                             │ dari 2 jam dari sesi aktif lainnya (pendinginan     │
+│    │                             │ mesin, cuci bodi kilat, & pengecekan sisa bensin).  │
 ├────┼─────────────────────────────┼─────────────────────────────────────────────────────┤
-│ 3  │ Verifikasi Wajib SIM A Aktif│ Konsumen wajib mengunggah foto kartu SIM A asli yang│
-│    │                             │ masih berlaku. Tanpa SIM A valid, tombol keberangkatan│
-│    │                             │ mobil (*Check-out*) terkunci oleh sistem.           │
+│ 3  │ Verifikasi Wajib SIM A Aktif│ Konsumen wajib melampirkan nomor SIM A pengemudi    │
+│    │                             │ (`driver_license_no`). Tanpa SIM A yang valid, sesi │
+│    │                             │ tidak dapat diterbitkan (ValidationException).      │
 ├────┼─────────────────────────────┼─────────────────────────────────────────────────────┤
-│ 4  │ Surat Pernyataan Tanggung   │ Konsumen wajib menandatangani formulir digital surat│
-│    │ Jawab (*Waiver of Liability*)│ pernyataan taat aturan lalu lintas dan pertanggungan│
-│    │                             │ asuransi dealer sebelum mobil keluar dari gerbang.  │
+│ 4  │ Akuntabilitas Pasca-Sesi    │ Penyelesaian sesi wajib mendokumentasikan ulasan    │
+│    │ (Completion Record)         │ kepuasan konsumen (`customer_feedback`) dan catatan │
+│    │                             │ evaluasi sales (`sales_notes`).                     │
 └────┴─────────────────────────────┴─────────────────────────────────────────────────────┘
 ```
 
 ---
 
-## 4. Dua Metode Uji Kendara: Di Showroom vs Antar ke Rumah Konsumen
+## 4. Dua Metode Uji Kendara: Showroom Loop vs Home/Office Visit Drive
 
 Sistem mengakomodasi dua preferensi layanan pelanggan:
 
 ```mermaid
 flowchart TD
-    A["Permintaan Uji Kendara Masuk\n(Dari Form Web / Sales Executive)"] --> B{"Pilih Metode Uji Kendara"}
+    A["Permintaan Uji Kendara Masuk\n(Formulir Web Publik / Registrasi Staf Sales)"] --> B{"Pilih Metode Uji Kendara"}
     
-    B -->|Tipe 1: Di Gedung Showroom| C["SHOWROOM LOOP DRIVE"]
-    C --> C1["Konsumen datang ke gedung dealer"]
-    C1 --> C2["Rute Resmi Dealer (5 - 10 KM):\nMencakup jalan aspal mulus & jalan bergelombang"]
+    B -->|Tipe 1: Di Showroom Dealer| C["SHOWROOM LOOP DRIVE"]
+    C --> C1["Konsumen datang langsung ke gedung dealer"]
+    C1 --> C2["Rute Resmi Dealer (5 - 10 KM):\nMenguji tarikan jalan datar, suspensi polisi tidur, & ABS"]
     
-    B -->|Tipe 2: Antar ke Lokasi Konsumen| D["HOME / OFFICE VISIT DRIVE (VIP)"]
-    D --> D1["Sales membawa unit mobil ke rumah/kantor calon pembeli"]
-    D1 --> D2["Konsumen mencoba mobil di lingkungan kompleknya sendiri\n(Memastikan mobil muat di garasi rumah)"]
+    B -->|Tipe 2: Antar Unit ke Lokasi (VIP)| D["HOME / OFFICE VISIT DRIVE"]
+    D --> D1["Sales membawa unit mobil ke kediaman / kantor konsumen"]
+    D2["Konsumen mencoba manuver di jalan kompleks & memastikan mobil pas di garasi rumah"]
+    D1 --> D2
     
     C2 --> E["Pemeriksaan Kepulangan Mobil & Formulir Ulasan Rasa Berkendara"]
     D2 --> E
 ```
 
-1. **Showroom Loop Drive (Uji Kendara di Dealer):**  
-   Pilihan paling umum. Tamu datang ke showroom, didampingi oleh Sales Executive menempuh rute standar dealer yang telah dirancang untuk mengevaluasi suspensi, pengereman ABS, dan akselerasi mobil.
-2. **Home / Office Visit Drive (Layanan VIP Antar Unit):**  
-   Layanan premium untuk konsumen sibuk atau pembeli mobil mewah. Sales Executive mengemudikan unit ke rumah atau kantor konsumen. Keunggulan layanan ini adalah konsumen dapat langsung **mencoba memasukkan mobil ke garasi rumahnya** untuk memastikan dimensi mobil sesuai dengan area parkir rumah mereka.
-
 ---
 
-## 5. Siklus Hidup 5 Tahapan Sesi Uji Kendara (State Machine Test Drive)
+## 5. Mesin Status Siklus Hidup Uji Kendara (State Machine Test Drive)
 
-Setiap sesi uji kendara dikelola melalui tahapan yang terpantau secara *real-time*:
+Setiap sesi uji kendara dikelola melalui mesin status yang terpantau secara *real-time*:
 
 ```mermaid
 stateDiagram-v2
-    [*] --> SCHEDULED : Terjadwal (Validasi Slot & Buffer 2 Jam Lolos)
+    [*] --> REQUESTED : Konsumen Mendaftar Sesi (Menunggu Konfirmasi Jadwal)
     
-    SCHEDULED --> IN_PROGRESS : Check-Out Keberangkatan (Catat KM Awal & Foto SIM A)
+    REQUESTED --> CONFIRMED : Sales Memverifikasi SIM A & Jadwal Disetujui
+    REQUESTED --> CANCELLED : Batal Sebelum Konfirmasi
     
-    IN_PROGRESS --> RETURNED : Check-In Mobil Kembali (Catat KM Akhir & Cek Bodi)
+    CONFIRMED --> RESCHEDULED : Konsumen Mengajukan Perubahan Jam (Buffer 2 Jam Dievaluasi Ulang)
+    RESCHEDULED --> CONFIRMED : Jadwal Baru Dikonfirmasi
     
-    RETURNED --> FEEDBACK_SUBMITTED : Konsumen & Sales Isi Ulasan Rasa Berkendara
+    CONFIRMED --> COMPLETED : Sesi Selesai (Input Ulasan Konsumen & Catatan Sales)
+    CONFIRMED --> CANCELLED : Batal Hadir / Cuaca Buruk
     
-    FEEDBACK_SUBMITTED --> CONVERTED_TO_SPK : Lanjut! Konsumen Puas ➔ Booking SPK (Modul 04)
-    FEEDBACK_SUBMITTED --> COMPLETED_NO_BUY : Konsumen Kurang Cocok / Pikir-pikir Dulu
-    
-    SCHEDULED --> CANCELLED : Konsumen Reschedule / Batal Hadir
-    
+    COMPLETED --> [*] : Data Dialirkan ke Sales SPK (Modul 04)
     CANCELLED --> [*]
-    CONVERTED_TO_SPK --> [*]
-    COMPLETED_NO_BUY --> [*]
 ```
 
 ### Rincian Kriteria Tahapan:
-1. **`SCHEDULED` (Terjadwal):** Sesi didaftarkan oleh Sales atau Admin CRM. Sistem memverifikasi ketersediaan armada, memeriksa jeda buffer 2 jam, dan mengunci kalender.
-2. **`IN_PROGRESS` (Sedang di Jalan):** Unit mobil keluar dari gerbang showroom. Petugas mencatat odometer awal, level bensin, dan memverifikasi fisik SIM A konsumen. Status operasional mobil di Modul 01 tercatat sementara sebagai `ON_TEST_DRIVE`.
-3. **`RETURNED` (Mobil Kembali):** Mobil tiba kembali di bay showroom. Petugas mencatat odometer akhir, memastikan bodi mobil mulus tanpa insiden, dan memeriksa sisa bensin.
-4. **`FEEDBACK_SUBMITTED` (Evaluasi Selesai):** Konsumen mengisi survei impresi berkendara (rating suspensi, keheningan, kenyamanan) di tablet sales.
-5. **`CONVERTED_TO_SPK` (Konversi Penjualan Berhasil):** Konsumen menyatakan puas dan mantap membeli. Sales langsung menekan tombol **`[ Lanjut ke Booking SPK ]`**, yang seketika membuka formulir Modul 04 dengan data konsumen dan unit mobil yang sudah terisi otomatis.
+1. **`REQUESTED` (Permintaan Masuk):** Sesi didaftarkan melalui portal publik pelanggan atau staf sales. Sistem memverifikasi ketersediaan armada mobil di Modul 01 (`status === 'AVAILABLE'`) dan nomor SIM A.
+2. **`CONFIRMED` (Dikonfirmasi):** Staf sales menyetujui jadwal setelah memastikan unit mobil siap pakai.
+3. **`RESCHEDULED` (Dijadwalkan Ulang):** Terjadi penyesuaian waktu atas permintaan konsumen. Service memvalidasi ulang rentang 2 jam bebas konflik.
+4. **`COMPLETED` (Selesai):** Sesi uji kendara telah usai. Sales mencatat ulasan rasa berkendara konsumen (`customer_feedback`) dan catatan tindak lanjut (`sales_notes`). Sesi ini siap dikonversikan menjadi SPK Booking di Modul 04.
+5. **`CANCELLED` (Dibatalkan):** Sesi dibatalkan secara tertib dengan catatan alasan pembatalan.
 
 ---
 
-## 6. Arsitektur Basis Data Relasional Uji Kendara (MySQL / Prisma Schema)
+## 6. Skema Basis Data Relasional Uji Kendara (MySQL Table & Model Eloquent)
 
-Berikut adalah skema tabel modul uji kendara dalam Prisma ORM yang mengikat data prospek CRM, stok mobil inventaris, dan hasil evaluasi:
+Seluruh nama tabel, kolom, relasi, dan tipe enum menggunakan **100% Bahasa Inggris murni** sesuai pedoman `AGENTS.md`.
 
-```prisma
-// ==========================================
-// MODUL 03: MANAJEMEN UJI KENDARA (TEST DRIVE)
-// ==========================================
+### 6.1 Definisi Tabel MySQL (DDL)
 
-enum TestDriveStatus {
-  SCHEDULED             // Jadwal terbit, menunggu jam pelaksanaan
-  IN_PROGRESS           // Mobil sedang keluar / sedang diuji di jalan
-  RETURNED              // Mobil sudah kembali ke bay showroom
-  FEEDBACK_SUBMITTED    // Form ulasan & evaluasi telah terisi
-  CONVERTED_TO_SPK      // Berhasil deal berlanjut ke SPK Penjualan
-  CANCELLED             // Jadwal batal / konsumen berhalangan
-}
+```sql
+CREATE TABLE `test_drives` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `customer_id` BIGINT UNSIGNED NOT NULL,
+  `vehicle_id` BIGINT UNSIGNED NOT NULL,
+  `assigned_sales_id` BIGINT UNSIGNED NULL,
+  `scheduled_date` DATETIME NOT NULL,
+  `status` ENUM('REQUESTED', 'CONFIRMED', 'RESCHEDULED', 'COMPLETED', 'CANCELLED') NOT NULL DEFAULT 'REQUESTED',
+  `driver_license_no` VARCHAR(50) NULL, -- Nomor SIM A Pengemudi
+  `customer_feedback` TEXT NULL,        -- Ulasan rasa berkendara konsumen
+  `sales_notes` TEXT NULL,              -- Catatan tindak lanjut staf sales
+  `completed_at` DATETIME NULL,
+  `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  INDEX `idx_test_drives_scheduled` (`scheduled_date`),
+  INDEX `idx_test_drives_status` (`status`),
+  INDEX `idx_test_drives_customer` (`customer_id`),
+  INDEX `idx_test_drives_vehicle` (`vehicle_id`),
+  CONSTRAINT `fk_test_drives_customer` FOREIGN KEY (`customer_id`) REFERENCES `customers` (`id`) ON DELETE RESTRICT,
+  CONSTRAINT `fk_test_drives_vehicle` FOREIGN KEY (`vehicle_id`) REFERENCES `vehicles` (`id`) ON DELETE RESTRICT,
+  CONSTRAINT `fk_test_drives_sales` FOREIGN KEY (`assigned_sales_id`) REFERENCES `users` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+```
 
-enum TestDriveType {
-  SHOWROOM_LOOP         // Rute standar seputar gedung showroom
-  HOME_DELIVERY_TEST    // Diantar ke rumah / kantor konsumen (Layanan VIP)
-}
+### 6.2 Model Eloquent (`app/Models/TestDrive.php`)
 
-enum FuelLevelStatus {
-  QUARTER               // 1/4 Tangki
-  HALF                  // 1/2 Tangki
-  THREE_QUARTERS        // 3/4 Tangki
-  FULL                  // Tangki Penuh
-}
+```php
+namespace App\Models;
 
-enum DrivingImpressionRating {
-  EXCELLENT             // Sangat Puas / Melebihi Ekspektasi
-  GOOD                  // Puas / Sesuai Harapan
-  FAIR                  // Cukup / Standar
-  POOR                  // Kurang Nyaman / Tidak Sesuai
-}
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-// 1. Entitas Induk Sesi Uji Kendara
-model TestDrive {
-  id                    Int                     @id @default(autoincrement())
-  sessionCode           String                  @unique @db.VarChar(50) // e.g. "DRV-202610-0042"
-  
-  // Hubungan ke Modul 02: CRM Prospek & Konsumen
-  customerId            Int
-  customer              Customer                @relation(fields: [customerId], references: [id])
-  leadId                Int?
-  lead                  Lead?                   @relation(fields: [leadId], references: [id])
-  
-  // Hubungan ke Modul 01: Stok Mobil Fisik
-  vehicleId             Int
-  vehicle               Vehicle                 @relation(fields: [vehicleId], references: [id])
-  
-  // Sales Executive Pendamping
-  salesStaffId          Int
-  salesStaff            User                    @relation("SalesAccompanyingTestDrive", fields: [salesStaffId], references: [id])
-  
-  testDriveType         TestDriveType           @default(SHOWROOM_LOOP)
-  destinationAddress    String?                 @db.Text // Terisi jika Home Visit Drive
-  
-  // Waktu Pelaksanaan & Buffer Validasi
-  scheduledDate         DateTime                // Tanggal dan jam rencana
-  durationMinutes       Int                     @default(45) // Estimasi durasi (standar 45 menit)
-  status                TestDriveStatus         @default(SCHEDULED)
-  
-  // Verifikasi Dokumen Legal Pengemudi
-  driverLicenseNumber   String                  @db.VarChar(50) // Nomor SIM A Konsumen
-  driverLicensePhotoUrl String                  @db.VarChar(255) // Foto SIM A
-  liabilityWaiverSigned Boolean                 @default(false) // Persetujuan surat pernyataan tanggung jawab
-  
-  // Catatan Telemetri Keberangkatan & Kepulangan
-  odometerStart         Int?                    // KM saat mobil keluar
-  odometerEnd           Int?                    // KM saat mobil kembali
-  fuelStart             FuelLevelStatus?
-  fuelEnd               FuelLevelStatus?
-  
-  checkOutAt            DateTime?               // Jam riil mobil keluar gerbang
-  checkInAt             DateTime?               // Jam riil mobil kembali parkir
-  cancelledAt           DateTime?
-  cancellationReason    String?                 @db.VarChar(255)
-  
-  // Hasil Evaluasi
-  feedback              TestDriveFeedback?
-  
-  createdAt             DateTime                @default(now())
-  updatedAt             DateTime                @updatedAt
+/**
+ * Model Sesi Uji Kendara (Test Drive Entity).
+ */
+class TestDrive extends Model
+{
+    use HasFactory;
 
-  @@index([customerId])
-  @@index([vehicleId])
-  @@index([salesStaffId])
-  @@index([status])
-  @@index([scheduledDate])
-}
+    protected $table = 'test_drives';
 
-// 2. Lembar Evaluasi & Ulasan Konsumen (Feedback Sheet)
-model TestDriveFeedback {
-  id                    Int                     @id @default(autoincrement())
-  testDriveId           Int                     @unique
-  testDrive             TestDrive               @relation(fields: [testDriveId], references: [id], onDelete: Cascade)
-  
-  // Penilaian Sensorik Konsumen (1 - 5 Bintang)
-  comfortRating         Int                     @default(5) // Kenyamanan suspensi & kabin
-  performanceRating     Int                     @default(5) // Respon mesin & transmisi
-  handlingRating        Int                     @default(5) // Kemudahan setir & kemudi
-  overallImpression     DrivingImpressionRating @default(EXCELLENT)
-  
-  customerComments      String?                 @db.Text // Komentar langsung konsumen
-  
-  // Analisis Tindak Lanjut Sales (Buying Temperature)
-  buyingInterestScore   Int                     @default(3) // 1: Dingin, 2: Ragu, 3: Sangat Minat Beli
-  primaryHesitation     String?                 @db.VarChar(255) // Hambatan (e.g. "Ingin diskon lebih besar", "Warna kurang cocok")
-  salesNotes            String?                 @db.Text // Rencana tindak lanjut sales
-  
-  isConvertedToSPK      Boolean                 @default(false)
-  convertedSalesOrderId Int?                    // ID berkas SPK di Modul 04 jika langsung closing
-  
-  createdAt             DateTime                @default(now())
+    protected $fillable = [
+        'customer_id',
+        'vehicle_id',
+        'assigned_sales_id',
+        'scheduled_date',
+        'status',
+        'driver_license_no',
+        'customer_feedback',
+        'sales_notes',
+        'completed_at',
+    ];
+
+    protected $casts = [
+        'scheduled_date' => 'datetime',
+        'completed_at' => 'datetime',
+    ];
+
+    public function customer(): BelongsTo
+    {
+        return $this->belongsTo(Customer::class, 'customer_id');
+    }
+
+    public function vehicle(): BelongsTo
+    {
+        return $this->belongsTo(Vehicle::class, 'vehicle_id');
+    }
+
+    public function assignedSales(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'assigned_sales_id');
+    }
 }
 ```
 
 ---
 
-## 7. Protokol Keberangkatan & Kepulangan Unit (Check-in/Check-out Telemetri)
+## 7. Implementasi Service Domain & Logika Buffer 2 Jam (TestDriveScheduleService)
 
-Untuk menjaga akuntabilitas aset showroom dan mencegah mobil disalahgunakan untuk keperluan pribadi:
+Inti logika bisnis penjadwalan dan penegakan invariant `TC-DRV-01` dienkapsulasi dalam `app/Services/TestDriveScheduleService.php`:
+
+```php
+namespace App\Services;
+
+use App\Models\AuditLog;
+use App\Models\Customer;
+use App\Models\TestDrive;
+use App\Models\User;
+use App\Models\Vehicle;
+use Carbon\Carbon;
+use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+
+class TestDriveScheduleService
+{
+    /**
+     * Memvalidasi bahwa jadwal baru memiliki jeda minimal 2 jam dari sesi test drive lain
+     * pada armada mobil yang sama (Invariant TC-DRV-01).
+     */
+    public function validateTwoHourBuffer(int $vehicleId, Carbon $scheduledDate, ?int $excludeId = null): void
+    {
+        $windowStart = $scheduledDate->copy()->subHours(2);
+        $windowEnd = $scheduledDate->copy()->addHours(2);
+
+        $query = TestDrive::where('vehicle_id', $vehicleId)
+            ->whereNotIn('status', ['CANCELLED'])
+            ->whereBetween('scheduled_date', [$windowStart, $windowEnd]);
+
+        if ($excludeId) {
+            $query->where('id', '!=', $excludeId);
+        }
+
+        $conflictingSession = $query->first();
+
+        if ($conflictingSession) {
+            throw new ConflictHttpException(
+                'Jadwal test drive bentrok: Armada unit kendaraan ini wajib memiliki jeda buffer minimal 2 jam antar-sesi pengujian kendara (Invariant TC-DRV-01). Sesi bentrok: ' . $conflictingSession->scheduled_date->toIso8601String()
+            );
+        }
+    }
+
+    /**
+     * Membuat jadwal test drive baru dengan verifikasi SIM A dan ketersediaan armada.
+     */
+    public function createTestDrive(array $data, User $currentUser): TestDrive
+    {
+        // 1. Validasi identitas pelanggan
+        $customerId = $data['customer_id'] ?? null;
+        if (! $customerId) {
+            throw ValidationException::withMessages(['customerId' => ['Customer ID wajib disertakan.']]);
+        }
+
+        // 2. Validasi unit kendaraan (Wajib status AVAILABLE)
+        $vehicle = Vehicle::findOrFail($data['vehicle_id']);
+        if ($vehicle->status !== 'AVAILABLE') {
+            throw new ConflictHttpException("Armada kendaraan ini tidak tersedia untuk test drive (Status: {$vehicle->status}).");
+        }
+
+        // 3. Validasi kelengkapan SIM A pengemudi
+        $driverLicenseNo = trim($data['driver_license_no'] ?? '');
+        if (empty($driverLicenseNo)) {
+            throw ValidationException::withMessages(['driverLicenseNo' => ['Nomor SIM A pengemudi wajib dilampirkan.']]);
+        }
+
+        // 4. Evaluasi Invariant TC-DRV-01: Buffer 2 Jam
+        $scheduledDate = Carbon::parse($data['scheduled_date']);
+        $this->validateTwoHourBuffer($vehicle->id, $scheduledDate);
+
+        // 5. Terbitkan record TestDrive
+        $testDrive = TestDrive::create([
+            'customer_id' => $customerId,
+            'vehicle_id' => $vehicle->id,
+            'assigned_sales_id' => $data['assigned_sales_id'] ?? ($currentUser->role === 'SALES' ? $currentUser->id : null),
+            'scheduled_date' => $scheduledDate,
+            'status' => 'REQUESTED',
+            'driver_license_no' => $driverLicenseNo,
+            'sales_notes' => $data['sales_notes'] ?? null,
+        ]);
+
+        // 6. Catat riwayat audit
+        AuditLog::create([
+            'user_id' => $currentUser->id,
+            'action' => 'SCHEDULE_TEST_DRIVE',
+            'module' => 'TEST_DRIVES',
+            'record_id' => $testDrive->id,
+            'payload' => json_encode(['vehicleId' => $vehicle->id, 'scheduledDate' => $scheduledDate->toIso8601String()]),
+            'ip_address' => request()->ip(),
+        ]);
+
+        return $testDrive->load(['customer', 'vehicle.variant.model.brand', 'assignedSales']);
+    }
+
+    /**
+     * Menyelesaikan sesi uji kendara dan mendokumentasikan ulasan kepuasan.
+     */
+    public function completeTestDrive(int $id, array $data, User $currentUser): TestDrive
+    {
+        $testDrive = TestDrive::findOrFail($id);
+
+        $testDrive->update([
+            'status' => 'COMPLETED',
+            'customer_feedback' => $data['customer_feedback'],
+            'sales_notes' => $data['sales_notes'] ?? $testDrive->sales_notes,
+            'completed_at' => now(),
+        ]);
+
+        AuditLog::create([
+            'user_id' => $currentUser->id,
+            'action' => 'COMPLETE_TEST_DRIVE',
+            'module' => 'TEST_DRIVES',
+            'record_id' => $testDrive->id,
+            'payload' => json_encode(['feedback' => $data['customer_feedback']]),
+            'ip_address' => request()->ip(),
+        ]);
+
+        return $testDrive->load(['customer', 'vehicle.variant.model.brand', 'assignedSales']);
+    }
+}
+```
+
+---
+
+## 8. Katalog Lengkap Endpoint REST API Backend Modul Test Drive (Laravel Routes)
+
+Seluruh rute API didefinisikan dalam file `routes/api.php` dan ditangani oleh `App\Http\Controllers\Api\TestDrivesController`:
+
+| Metode | URL Endpoint | Autentikasi / Guard | Deskripsi & Fungsi Operasional |
+| :--- | :--- | :--- | :--- |
+| `GET`  | `/api/test-drives` | Sanctum Auth | Mengambil daftar sesi uji kendara (terfilter berdasarkan status, tanggal, dan role pengguna). |
+| `GET`  | `/api/test-drives/{id}` | Sanctum Auth | Mengambil rincian sesi uji kendara, detail unit mobil, identitas customer, & sales pendamping. |
+| `POST` | `/api/test-drives` | Sanctum Auth | Mendaftarkan pemesanan sesi uji kendara baru (memvalidasi ketersediaan unit & buffer 2 jam). |
+| `PATCH`| `/api/test-drives/{id}/status` | Sanctum Auth | Memperbarui status sesi (`CONFIRMED`, `RESCHEDULED`, `CANCELLED`) beserta evaluasi buffer ulang. |
+| `POST` | `/api/test-drives/{id}/complete`| Sanctum Auth | Menyelesaikan sesi dan mencatat lembar ulasan kepuasan konsumen (`customer_feedback`). |
+
+---
+
+## 9. Spesifikasi Tampilan Antarmuka Pengguna (React 19 & Modal Dialogs)
+
+Antarmuka dibangun dengan **React 19**, **TanStack Query**, dan **shadcn UI** pada komponen `resources/js/pages/dashboard/TestDrivesPage.tsx`:
+
+### 9.1 Bilah Kontrol & Filter Jadwal
+- **Tab Filter Status:** Pilihan filter cepat `[ SEMUA ]`, `[ MENUNGGU (REQUESTED) ]`, `[ DIKONFIRMASI (CONFIRMED) ]`, `[ RESCHEDULED ]`, `[ SELESAI (COMPLETED) ]`, dan `[ BATAL (CANCELLED) ]`.
+- **Filter Tanggal & Kolom Pencarian:** Memilih kalender spesifik serta pencarian cepat berdasarkan nama pemesan, nomor WhatsApp, model mobil, atau nomor SIM A.
+- **Tombol Aksi Utama:** Tombol `[ + Jadwalkan Test Drive ]` yang memunculkan dialog pendaftaran unit.
+
+### 9.2 Komponen Dialog Interaktif
+1. **`CreateTestDriveModal.tsx`:**  
+   Formulir pendaftaran sesi baru. Memilih unit kendaraan aktif berstatus `AVAILABLE`, identitas pelanggan, tanggal/jam sesi, dan nomor SIM A pengemudi.
+2. **`ConfirmOrRescheduleModal.tsx`:**  
+   Dialog manajerial untuk mengonfirmasi sesi atau melakukan *reschedule* ke jam lain dengan visualisasi warning jika jam baru bentrok dengan buffer 2 jam.
+3. **`CompleteTestDriveDialog.tsx`:**  
+   Formulir ulasan pasca-berkendara. Konsumen dan sales mengisi catatan kepuasan rasa kemudi, respon suspensi, dan catatan rencana penerbitan SPK.
+
+---
+
+## 10. Matriks Pemisahan Wewenang (RBAC Governance & Segregation of Duties)
 
 ```
 ┌────────────────────────────────────────────────────────────────────────────────────────┐
-│                    PROTOKOL LOGISTIK KEBERANGKATAN & KEPULANGAN                        │
-├──────────────────────────────────────────┬─────────────────────────────────────────────┤
-│ 1. CHECK-OUT KEBERANGKATAN               │ 2. CHECK-IN KEPULANGAN                      │
-├──────────────────────────────────────────┼─────────────────────────────────────────────┤
-│ • Waktu: Sesaat sebelum kunci diserahkan │ • Waktu: Sesaat mobil tiba kembali di bay   │
-│   ke Sales pendamping di lobi.           │   parkir showroom.                          │
-│                                          │                                             │
-│ • Prosedur Petugas Gerbang / Yard:       │ • Prosedur Petugas Gerbang / Yard:          │
-│   a. Memindai QR Code tiket sesi di tablet│   a. Mencatat Odometer akhir (KM).          │
-│   b. Memverifikasi keaslian fisik SIM A. │   b. Memastikan selisih KM masuk akal       │
-│   c. Memastikan bensin minimal 1/4.      │      (Rute standar showroom: 5 – 15 KM).    │
-│   d. Mencatat Odometer awal (KM).        │   c. Memeriksa kebersihan kabin & bodi      │
-│   e. Status mobil di Modul 01 otomatis   │      bebas dari goresan/insiden baru.       │
-│      berubah menjadi `ON_TEST_DRIVE`.    │   d. Status mobil di Modul 01 kembali aktif │
-│                                          │      menjadi `AVAILABLE` (Siap Jual).       │
-└──────────────────────────────────────────┴─────────────────────────────────────────────┘
+│                    MATRIKS WEWENANG MODUL UJI KENDARA (RBAC)                          │
+├──────────────────────────────┬──────────┬──────────┬──────────┬──────────┬─────────────┤
+│ TINDAKAN OPERASIONAL         │ CUSTOMER │  SALES   │ YARD/OPS │ SALES_MGR│ ADMIN/MGMT  │
+├──────────────────────────────┼──────────┼──────────┼──────────┼──────────┼─────────────┤
+│ Mengajukan Jadwal Test Drive │    ✅    │    ✅    │    ❌    │    ✅    │     ✅      │
+│ Mengonfirmasi Sesi Masuk     │    ❌    │    ✅    │    ❌    │    ✅    │     ✅      │
+│ Reschedule Jam Pelaksanaan   │    ❌    │    ✅    │    ❌    │    ✅    │     ✅      │
+│ Menyelesaikan Sesi & Feedback│    ❌    │    ✅    │    ✅    │    ✅    │     ✅      │
+│ Membatalkan Sesi (Cancel)    │    ✅    │    ✅    │    ❌    │    ✅    │     ✅      │
+│ Override Konflik Buffer 2 Jam│    ❌    │    ❌    │    ❌    │    ❌    │ ❌ (DILARANG)│
+└──────────────────────────────┴──────────┴──────────┴──────────┴──────────┴─────────────┘
 ```
 
----
-
-## 8. Formulir Ulasan & Penilaian Rasa Berkendara (Post-Drive Feedback)
-
-Sesaat setelah mobil kembali ke showroom, Sales mendampingi konsumen ke ruang konsultasi yang nyaman untuk mengisi formulir ulasan di tablet:
-1. **Pertanyaan Rasa Berkendara:**
-   - *"Bagaimana keheningan kabin dan kelembutan suspensi saat melewati jalan bergelombang?"*
-   - *"Apakah akselerasi dan respon transmisi mobil ini sesuai dengan gaya mengemudi Anda?"*
-   - *"Bagaimana kenyamanan posisi duduk baris pertama dan baris kedua untuk keluarga?"*
-2. **Tombol Konversi Instan ke SPK (*Direct-to-SPK Button*):**
-   - Jika konsumen memberi nilai $5/5$ dan menyatakan tertarik, di sudut kanan bawah formulir terdapat tombol hijau elegan: **`[ 📝 Lanjutkan ke Pembuatan SPK & Kunci Unit ]`**.
-   - Ketika tombol diklik, sistem seketika membuka **Modul 04 (Penjualan & SPK)** dengan Nama Konsumen, NIK KTP, dan Unit Mobil yang baru saja diuji kendara terisi secara otomatis tanpa perlu mengetik ulang!
+> **Catatan Kritis Keamanan:** Invariant buffer 2 jam adalah batasan keselamatan mesin dan operasional fisik mobil. Tidak ada pengguna (termasuk Admin/Direksi) yang diperbolehkan memotong (*bypass*) batasan ini.
 
 ---
 
-## 9. Katalog Lengkap Endpoint REST API Backend Modul Test Drive
+## 11. Keterhubungan Lintas Modul (Jembatan Modul 01, 02 menuju Modul 04 SPK)
 
-Seluruh endpoint pada backend NestJS dikelompokkan di bawah basis path `/api/test-drives`:
-
-| Metode | Endpoint Path | Role Guard | Deskripsi & Fungsi |
-| :--- | :--- | :--- | :--- |
-| `GET` | `/calendar` | Tim Sales, `ADMIN` | Mengambil data jadwal sesi kalender bulanan/harian & visualisasi slot buffer. |
-| `GET` | `/available-slots` | Tim Sales, Public | Memeriksa ketersediaan jam kosong unit mobil tertentu (memastikan buffer 2 jam). |
-| `POST` | `/sessions` | Tim Sales, `ADMIN` | Mendaftarkan pemesanan sesi uji kendara baru & validasi berkas SIM A. |
-| `GET` | `/sessions` | Tim Sales, `ADMIN` | Antrean sesi hari ini (`SCHEDULED`, `IN_PROGRESS`, `RETURNED`). |
-| `GET` | `/sessions/:id` | Tim Sales, `ADMIN` | Detail lengkap sesi uji kendara, rute, telemetri, dan ulasan. |
-| `PATCH`| `/sessions/:id/check-out` | Tim Sales, `YARD` | Mencatat keberangkatan mobil, KM awal, dan kunci status `ON_TEST_DRIVE`. |
-| `PATCH`| `/sessions/:id/check-in` | Tim Sales, `YARD` | Mencatat kepulangan mobil, KM akhir, dan mengembalikan status `AVAILABLE`. |
-| `POST` | `/sessions/:id/feedback` | Tim Sales, `ADMIN` | Menyimpan evaluasi rating rasa berkendara konsumen & catatan minat beli. |
-| `POST` | `/sessions/:id/convert-spk`| Tim Sales, `ADMIN` | Memicu penerbitan berkas SPK di Modul 04 dari hasil test drive yang sukses. |
-| `PATCH`| `/sessions/:id/cancel` | Tim Sales, `ADMIN` | Membatalkan sesi uji kendara dan membuka kembali slot kalender mobil. |
-
----
-
-## 10. Matriks Pemisahan Wewenang (Segregation of Duties Lintas Peran)
-
-| Tindakan Operasional | Admin Digital / CRM | Sales Executive | Petugas Parkir (Yard) | Manajer Operasional | Konsumen |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| **Input Jadwal Sesi dari Pesan Online** | **Eksekutor** | - | - | Supervisi | - |
-| **Input Jadwal Tamu Walk-in Showroom** | - | **Eksekutor** | - | Supervisi | - |
-| **Unggah Foto SIM A & Tanda Tangan** | Input Berkas | **Verifikasi** | - | - | **Tanda Tangan** |
-| **Validasi Check-out KM Awal Mobil** | - | Dampingi | **Eksekutor Gerbang** | Supervisi | - |
-| **Validasi Check-in KM Akhir & Bensin** | - | Dampingi | **Eksekutor Gerbang** | Supervisi | - |
-| **Pengisian Formulir Ulasan Impresi** | - | Dampingi | - | Evaluasi | **Pengisi Rating** |
-| **Konversi Hasil Uji Kendara ke SPK** | - | **Eksekutor SPK**| - | Supervisi | Deal Setuju |
-
----
-
-## 11. Keterhubungan Lintas Modul (Jembatan dari Modul 01, 02 menuju Modul 04)
-
-Modul Uji Kendara ini menjadi jembatan operasional nyata yang merekatkan ketiga modul lainnya:
+Modul Test Drive menghubungkan rantai pasok inventaris dan pipeline prospek menuju transaksi finansial resmi:
 
 ```
-┌─────────────────────────────────┐       ┌─────────────────────────────────┐
-│     MODUL 01: INVENTARIS MOBIL  │       │       MODUL 02: PROSPEK & CRM   │
-│  • Menyediakan unit AVAILABLE   │       │  • Konsumen di tahap INTERESTED │
-│  • Mencatat penambahan Odometer │       │  • Verifikasi kontak & nomor WA │
-└────────────────┬────────────────┘       └────────────────┬────────────────┘
-                 │                                         │
-                 └───────────────────┬─────────────────────┘
-                                     │
-                                     ▼
-                  ┌─────────────────────────────────────┐
-                  │    MODUL 03: MANAJEMEN UJI KENDARA  │
-                  │  • Kalender Penjadwalan & Buffer    │
-                  │  • Verifikasi Legalitas SIM A Aktif │
-                  │  • Impresi Rasa Berkendara (Sensory)│
-                  └──────────────────┬──────────────────┘
-                                     │
-                                     │ Konsumen Puas ➔ Klik "Lanjut ke SPK"
-                                     ▼
-                  ┌─────────────────────────────────────┐
-                  │     MODUL 04: TRANSAKSI & SPK       │
-                  │  • Pembayaran Booking Fee Tanda Jadi│
-                  │  • Kunci Unit Fisik ke RESERVED     │
-                  │  • Terbitkan Surat Pesanan Mobil    │
-                  └─────────────────────────────────────┘
+┌──────────────────────┐      ┌──────────────────────┐
+│ MODUL 01: INVENTARIS │      │   MODUL 02: CRM      │
+│ Status Unit Wajib    │      │ Prospek di Tahapan   │
+│ AVAILABLE            │      │ INTERESTED           │
+└──────────┬───────────┘      └──────────┬───────────┘
+           │                             │
+           └──────────────┬──────────────┘
+                          ▼
+            ┌───────────────────────────┐
+            │   MODUL 03: TEST DRIVE    │
+            │ Validasi Buffer 2 Jam     │
+            │ Verifikasi SIM A Pengemudi│
+            │ Sesi Sukses & Feedback    │
+            └─────────────┬─────────────┘
+                          │
+                          ▼
+            ┌───────────────────────────┐
+            │   MODUL 04: SALES SPK     │
+            │ Penerbitan SPK & Booking  │
+            │ Kunci Unit Jadi RESERVED  │
+            └───────────────────────────┘
 ```
+
+1. **Dari Modul 01:** Mengambil data spesifikasi fisik unit, memastikan mobil siap jalan, dan mencegah unit yang sudah ter-booking dijadwalkan kembali.
+2. **Dari Modul 02:** Mengaitkan profil prospek CRM yang berada pada tahapan `INTERESTED` langsung ke jadwal temu uji kendara.
+3. **Menuju Modul 04:** Ulasan positif pasca-test drive menggerakkan status prospek ke `NEGOTIATION` dan mengarahkan konsumen ke tombol pembayaran tanda jadi (*Booking Fee*), yang secara atomik mengunci mobil menjadi `RESERVED`.
 
 ---
 
-## 12. Audit Keselarasan terhadap Dokumen Acuan (Proposal PDF vs Rekayasa Sistem)
+## 12. Audit Keselarasan terhadap Dokumen Acuan (Proposal Akademik vs Implementasi Nyata)
 
-1. **Selaras Penuh dengan Proposal PDF (`Kelompok 1 - AutoMobil.pdf`):**
-   - Bab 2.3.2 & 3.2 proposal PDF menetapkan adanya fungsi pemesanan uji kendara (*Test drive booking, scheduling, feedback rating, customer driving license verification*).
-   - Bab 1.5 proposal PDF menetapkan keterlibatan peran *Sales* dalam mendampingi calon pembeli.
-2. **Ekstraksi Rekayasa Sistem Nyata Kita:**
-   - Proposal PDF hanya memuat penyebutan istilah dasar. Rekayasa sistem kita menjabarkannya ke dalam **Aturan Penjadwalan Aman (Buffer Wajib 2 Jam `TC-DRV-01`)**, **Protokol Logistik Gerbang (Pencatatan Odometer KM Awal/Akhir)**, **Dua Metode Layanan (Showroom vs Antar ke Rumah Konsumen)**, serta **Jalur Pintas Konversi Instan ke SPK Modul 04**.
+| Butir Spesifikasi Proposal Akademik (`docs/Kelompok 1 - AutoMobil.pdf`) | Status Implementasi Nyata (AutoMobil IMS Fullstack Laravel) |
+| :--- | :--- |
+| **Bab 2.3.2 & 3.2:** Modul operasional penjualan dan manajemen pengujian armada mobil. | **TERPENUHI LENGKAP & DIEKSPANSI:** Diterapkan melalui controller `TestDrivesController`, domain service `TestDriveScheduleService`, tabel Eloquent `test_drives`, dan antarmuka visual `TestDrivesPage.tsx`. |
+| **Bab 1.5:** Hak akses pengguna *Sales* dan *Pelanggan*. | **TERPENUHI LENGKAP:** Konsumen dapat memesan sesi uji kendara via portal publik, dan staf sales mengelola antrean konfirmasi serta penyelesaian sesi. |
+| **Peningkatan Rekayasa Keselamatan:** Penegakan Invariant Buffer 2 Jam (TC-DRV-01) & Verifikasi SIM A. | **TERIMPLEMENTASI PENUH:** Mekanisme validasi interval waktu otomatis di level database service untuk mencegah *overheating* armada dan bentrok operasional lapangan. |
 
 ---
 *Dokumen ini merupakan cetak biru rekayasa resmi Modul 03 AutoMobil IMS.*  
-*Disahkan oleh Tino (Tech Lead), Budi (Backend Lead), Farhan (Frontend Lead), dan Surya (Security Architect).*
-
+*Disahkan oleh Tino (Tech Lead), Budi (Backend Lead), Farhan (Frontend Lead), Deden (Database Lead), dan Tama (QA Engineer).*

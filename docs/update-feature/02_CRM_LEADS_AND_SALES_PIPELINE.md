@@ -4,573 +4,552 @@
 
 > **File Path:** `docs/update-feature/02_CRM_LEADS_AND_SALES_PIPELINE.md`  
 > **Status Dokumen:** Master Engineering Blueprint & Living Specification  
-> **Tanggal Rilis:** Oktober 2026 – Versi 1.1 (Revisi Komprehensif: Integrasi Sales Online-Offline, Sales Enablement & Kepercayaan Pelanggan)  
-> **Aktor & Peran:** Sales Online (`DIGITAL_LEAD_SPECIALIST`), Sales Offline / Showroom (`SALES_COUNTER`), Sales Lapangan / Fleet (`SALES_FIELD_EXECUTIVE`), Sales Supervisor (`SALES_SUPERVISOR`), Sales Manager (`SALES_MANAGER`), dan Konsumen (`CUSTOMER`).
+> **Revisi Terakhir:** November 2026 – Versi 3.1 (Fullstack Laravel 11/12 Monolith Migration, Complete 5-Table Eloquent Schema & UU PDP Compliance Audit Engine)  
+> **Target Environment:** Localhost Windows Development (MySQL `autodealer_laravel_db`, Laravel 11/12, PHP 8.5, Vite + React 19, Tailwind CSS, shadcn UI)  
+> **Cakupan Bisnis:** Manajemen Prospek Multikanal (Online Web, Chat WhatsApp, Asisten AI Gemini, & Walk-In Showroom), Pipeline Penjualan 8 Tahap, Otomasi Round-Robin, Wishlist Matching ke Master Inventaris, serta Kepatuhan Privasi Data Pribadi (UU PDP No. 27/2022).  
+> **Aktor & Peran Terlibat:** Sales Admin Digital (`CRM_DIGITAL_ADMIN`), Sales Lantai Showroom (`SALES`), Sales Lapangan / Fleet (`SALES_FIELD`), Supervisor Penjualan (`SALES_SUPERVISOR`), Manajer Penjualan (`SALES_MANAGER`), Administrator Sistem (`ADMIN`), dan Konsumen (`CUSTOMER`).
 
 ---
 
 ## DAFTAR ISI
 1. [Filosofi Bisnis: Sales sebagai Jembatan Showroom & Kepercayaan Konsumen](#1-filosofi-bisnis-sales-sebagai-jembatan-showroom--kepercayaan-konsumen)
-2. [Hierarki Struktur Menu Sederhana & Wajar (Anti Over-Engineering)](#2-hierarki-struktur-menu-sederhana--wajar-anti-over-engineering)
-3. [Dua Saluran Masuk: Saluran Digital (Admin CRM) & Tamu Showroom (Sales Executive)](#3-dua-saluran-masuk-saluran-digital-admin-crm--tamu-showroom-sales-executive)
+2. [Struktur Navigasi Menu & 4 Submenu CRM (Laravel Monolith Architecture)](#2-struktur-navigasi-menu--4-submenu-crm-laravel-monolith-architecture)
+3. [Dua Saluran Masuk Utama: Saluran Digital vs Tamu Showroom (Walk-In)](#3-dua-saluran-masuk-utama-saluran-digital-vs-tamu-showroom-walk-in)
 4. [Fitur Sales Enablement: Mempermudah Sales Berbagi Info & Menumbuhkan Trust](#4-fitur-sales-enablement-mempermudah-sales-berbagi-info--menumbuhkan-trust)
-5. [Mesin Pencocokan Otomatis Stok ke Pembeli (Inventory-to-Lead Matching)](#5-mesin-pencocokan-otomatis-stok-ke-pembeli-inventory-to-lead-matching)
-6. [Siklus Hidup 7 Tahapan Funnel Pipeline Penjualan (State Machine)](#6-siklus-hidup-7-tahapan-funnel-pipeline-penjualan-state-machine)
-7. [Arsitektur Basis Data Relasional CRM (MySQL / Prisma Schema)](#7-arsitektur-basis-data-relasional-crm-mysql--prisma-schema)
-8. [Tata Kelola Pembagian Prospek & Alur Kerja Multi Sub-Role Sales](#8-tata-kelola-pembagian-prospek--alur-kerja-multi-sub-role-sales)
-9. [Spesifikasi Tampilan Antarmuka CRM (Papan Pipeline & Profil 360°)](#9-spesifikasi-tampilan-antarmuka-crm-papan-pipeline--profil-360)
-10. [Katalog Lengkap Endpoint REST API Backend Modul CRM](#10-katalog-lengkap-endpoint-rest-api-backend-modul-crm)
-11. [Keamanan Data, Kontrol Akses & Kepatuhan Privasi (UU PDP & Anti-Pencurian Data Lead)](#11-keamanan-data-kontrol-akses--kepatuhan-privasi-uu-pdp--anti-pencurian-data-lead)
-12. [Titik Temu ke Modul Berikutnya (Handoff to Test Drive & SPK)](#12-titik-temu-ke-modul-berikutnya-handoff-to-test-drive--spk)
-13. [Audit Keselarasan terhadap Dokumen Acuan (Proposal PDF vs Rekayasa Sistem)](#13-audit-keselarasan-terhadap-dokumen-acuan-proposal-pdf-vs-rekayasa-sistem)
+5. [Mesin Pencocokan Otomatis Mobil Idaman (Wishlist-to-Inventory Auto-Matching)](#5-mesin-pencocokan-otomatis-mobil-idaman-wishlist-to-inventory-auto-matching)
+6. [Siklus Hidup 8 Tahapan Pipeline Penjualan (State Machine & Lost Reasons)](#6-siklus-hidup-8-tahapan-pipeline-penjualan-state-machine--lost-reasons)
+7. [Skema Basis Data Relasional CRM (5 Tabel MySQL & Arsitektur Eloquent)](#7-skema-basis-data-relasional-crm-5-tabel-mysql--arsitektur-eloquent)
+8. [Tata Kelola Distribusi Prospek (Round-Robin & Anti Lead Snatching)](#8-tata-kelola-distribusi-prospek-round-robin--anti-lead-snatching)
+9. [Katalog Lengkap Endpoint REST API Backend Modul CRM (Laravel Routes)](#9-katalog-lengkap-endpoint-rest-api-backend-modul-crm-laravel-routes)
+10. [Spesifikasi Tampilan Antarmuka CRM (React 19, Kanban & Profil 360°)](#10-spesifikasi-tampilan-antarmuka-crm-react-19-kanban--profil-360)
+11. [Keamanan Data, Kontrol Akses & Kepatuhan Privasi (UU PDP & Audit Logging)](#11-keamanan-data-kontrol-akses--kepatuhan-privasi-uu-pdp--audit-logging)
+12. [Titik Temu ke Modul Berikutnya (Handoff to Test Drive & SPK Booking)](#12-titik-temu-ke-modul-berikutnya-handoff-to-test-drive--spk-booking)
+13. [Audit Keselarasan terhadap Dokumen Acuan (Proposal Akademik vs Implementasi Nyata)](#13-audit-keselarasan-terhadap-dokumen-acuan-proposal-akademik-vs-implementasi-nyata)
 
 ---
 
 ## 1. Filosofi Bisnis: Sales sebagai Jembatan Showroom & Kepercayaan Konsumen
 
-Di **Modul 01 (Inventaris & Pengadaan Mobil)**, kita telah menyempurnakan alur bagaimana mobil fisik masuk ke showroom: diperiksa kelengkapan administrasinya, diinspeksi secara mendalam di lapangan, dan disetujui hingga berstatus resmi **`AVAILABLE` (Siap Jual)**.
+Pada **Modul 01 (Inventaris Fisik Mobil Showroom & Siklus Penerimaan Unit)**, sistem menjamin unit mobil yang masuk ke showroom telah teruji legalitasnya melalui audit berkas BPKB/STNK, diinspeksi secara ketat pada 150+ titik fisik lapangan, dan disetujui secara resmi oleh Manajer hingga berstatus **`AVAILABLE` (Siap Jual)**.
 
-Namun, mobil yang terparkir mengkilap di showroom tidak akan menghasilkan perputaran modal tanpa peran krusial dari **Tim Sales**. Sales adalah ujung tombak dan jembatan utama yang menghubungkan showroom dengan konsumen nyata:
-1. **Sales adalah Duta Kepercayaan (Trust Ambassador):** Pembelian mobil—baik baru maupun bekas—adalah keputusan bernilai ratusan juta rupiah yang sarat pertimbangan emosional dan rasional. Konsumen tidak sekadar membeli mobil; mereka membeli **rasa aman, transparansi kondisi unit, dan kepastian legalitas berkas**.
-2. **Sistem Mengutamakan Kemudahan Kerja Sales (Sales-First Design):** Sistem informasi dealer harus meringankan beban administrasi Sales, bukan menambah birokrasi. Sales harus bisa dengan cepat membagikan lembar spesifikasi mobil, foto riil hasil inspeksi lapangan, status pajak PKB, hingga simulasi cicilan kredit hanya dengan satu ketukan tombol.
-3. **Tertarik Bertanya Adalah Keuntungan Nyata Showroom:**
-   > *“Tidak jadi atau jadi membeli adalah urusan nanti. Apabila calon konsumen merasa nyaman, mendapatkan informasi dengan cepat, jelas, dan transparan, hingga akhirnya tertarik bertanya lebih lanjut—hal itu sudah menjadi keuntungan dan nilai aset besar bagi showroom.”*
-   Kepercayaan (*trust*) dan minat (*interest*) yang terbangun akan menjadi benih transaksi jangka panjang (*repeat order*, rekomendasi keluarga, atau konversi di kemudian hari).
+Namun, aset berharga ratusan juta rupiah yang dipajang di showroom tidak akan menjadi perputaran modal cair tanpa kerja profesional **Tim Sales**. Sales adalah ujung tombak dan duta kepercayaan showroom:
+1. **Sales adalah Duta Kepercayaan (*Trust Ambassador*):** Membeli mobil (baru maupun bekas) adalah salah satu keputusan finansial terbesar bagi keluarga atau korporasi di Indonesia. Konsumen membutuhkan rasa aman, kejelasan sertifikasi inspeksi, riwayat servis, dan transparansi status pajak tahunan (PKB).
+2. **Desain Berpusat pada Sales (*Sales-First Design*):** Sistem informasi dealer AutoMobil IMS membebaskan tenaga penjualan dari rutinitas birokrasi manual. Staf sales dapat membagikan spesifikasi unit, kalkulasi simulasi kredit, foto fisik baret/mulus, hingga konfirmasi jadwal uji kendara hanya dalam hitungan detik.
+3. **Tertarik Bertanya Adalah Keuntungan Nyata Dealer:** Minat calon konsumen yang bertanya via situs web atau berkunjung langsung ke showroom merupakan aset prospek yang sangat bernilai tinggi. Sistem mencatat setiap riwayat pertanyaan agar tidak ada prospek potensial yang terbengkalai.
 
 ---
 
-## 2. Hierarki Struktur Menu Sederhana & Wajar (Anti Over-Engineering)
+## 2. Struktur Navigasi Menu & 4 Submenu CRM (Laravel Monolith Architecture)
 
-Untuk menjaga kemudahan penggunaan sehari-hari, penamaan menu dan submenu dirancang **singkat, padat, alami, dan tidak berbelit-belit** sesuai terminologi bisnis dealer di Indonesia.
-
-### 2.1 Perbandingan Penamaan Menu: Modul 01 vs Modul 02
-
-| Modul | Nama Menu Sidebar | 4-5 Submenu Ringkas | Alamat URL (*Routing*) |
-| :--- | :--- | :--- | :--- |
-| **Modul 01** | **Inventaris Mobil** | 1. Stok Mobil<br>2. Pengadaan Unit<br>3. Inspeksi Fisik<br>4. Persetujuan Masuk<br>5. Master Mobil | `/dashboard/inventory/stock`<br>`/dashboard/inventory/procurement`<br>`/dashboard/inventory/inspections`<br>`/dashboard/inventory/approvals`<br>`/dashboard/inventory/master-data` |
-| **Modul 02** | **Prospek & CRM** | 1. Pipeline Prospek<br>2. Pesan Masuk<br>3. Data Pelanggan<br>4. Jadwal Kontak | `/dashboard/crm/pipeline`<br>`/dashboard/crm/inquiries`<br>`/dashboard/crm/customers`<br>`/dashboard/crm/activities` |
-
-### 2.2 Struktur Visual Menu Navigasi Modul 02
+Mengadopsi pola arsitektur **Laravel Monolith Modern** yang menyatukan backend API Laravel 11/12 (`app/Http/Controllers/Api/CrmController.php`) dengan Single Page Application (SPA) React 19 (`resources/js/pages/dashboard/CrmPipelinePage.tsx`), navigasi modul CRM dikelompokkan ke dalam **4 Submenu Terintegrasi**:
 
 ```
-[📂 PROSPEK & CRM] (Menu Navigasi Sidebar)
+[📂 PROSPEK & CRM] (Menu Sidebar Utama - DashboardLayout.tsx)
  │
  ├── 📊 1. Pipeline Prospek     (/dashboard/crm/pipeline)
- │         ↳ Papan kanban visual interaktif memantau progres calon pembeli dari
- │           kontak baru, follow-up, jadwal temu, negosiasi, hingga tanda jadi booking.
- │           Dilengkapi filter cepat: [Semua], [Online (Web/WA)], [Offline (Walk-in)].
+ │         ↳ Controller : CrmController@getLeads, updatePipelineStatus, getPipelineSummary
+ │         ↳ Komponen UI: resources/js/pages/dashboard/crm/PipelineTab.tsx
+ │         ↳ Fungsi     : Papan Kanban interaktif 8 tahapan (LEAD s/d SOLD/LOST),
+ │                        drag-and-drop status, filter cepat [Semua / Online / Walk-in],
+ │                        dan tombol pendaftaran kilat tamu showroom (+ Tamu Showroom).
  │
  ├── 📥 2. Pesan Masuk          (/dashboard/crm/inquiries)
- │         ↳ Kotak penampung pertanyaan digital yang masuk dari website publik, chat WhatsApp, 
- │           dan rekomendasi asisten AI Gemini. Fokus utama Sales Online untuk respon instan.
+ │         ↳ Controller : CrmController@getInquiries, answerInquiry
+ │         ↳ Komponen UI: resources/js/pages/dashboard/crm/InquiriesTab.tsx
+ │         ↳ Fungsi     : Antrean pertanyaan calon konsumen yang masuk dari formulir web publik,
+ │                        WhatsApp gateway, serta konsultasi Asisten AI Gemini Flash.
  │
  ├── 👥 3. Data Pelanggan       (/dashboard/crm/customers)
- │         ↳ Buku profil 360° konsumen: data identitas KTP/NIK, nomor WhatsApp, riwayat
- │           mobil yang diminati/dibeli, dan preferensi daftar pencarian mobil (wishlist).
+ │         ↳ Controller : CrmController@getCustomers, getCustomerById, createCustomer, createWishlist
+ │         ↳ Komponen UI: resources/js/pages/dashboard/crm/CustomersTab.tsx
+ │         ↳ Fungsi     : Direktori profil 360° konsumen, verifikasi NIK KTP, riwayat transaksi,
+ │                        serta registrasi kriteria mobil idaman (Customer Wishlist).
  │
  └── 📅 4. Jadwal Kontak        (/dashboard/crm/activities)
-           ↳ Agenda harian Sales: daftar rencana telepon (callback), janji temu kunjungan
-           ke showroom, jadwal test drive, dan catatan komitmen tindak lanjut.
+           ↳ Controller : CrmController@getActivities, createFollowUp, completeFollowUp
+           ↳ Komponen UI: resources/js/pages/dashboard/crm/ActivitiesTab.tsx
+           ↳ Fungsi     : Kalender agenda kerja harian sales, reminder panggilan telepon (callback),
+                          jadwal kunjungan showroom, dan komitmen penawaran harga.
 ```
 
 ---
 
-## 3. Dua Saluran Masuk: Saluran Digital (Admin CRM) & Tamu Showroom (Sales Executive)
+## 3. Dua Saluran Masuk Utama: Saluran Digital vs Tamu Showroom (Walk-In)
 
-Dalam operasional showroom modern, terdapat perbedaan mendasar antara dinamika interaksi digital dan interaksi fisik. Namun, **menu tidak dipecah menjadi dua menu yang berbeda** agar tidak membingungkan pengguna dan tidak memecah data penjualan. 
-
-Sistem mengintegrasikan keduanya ke dalam **satu pipeline terpadu** dengan filter saluran dan pintu masuk yang disesuaikan:
+Sistem AutoMobil IMS menyatukan dua kanal interaksi konsumen tanpa memecah database penjualan:
 
 ```mermaid
 flowchart TD
-    subgraph SALURAN_ONLINE ["1. SALURAN DIGITAL (Web, WhatsApp, & AI Gemini)"]
-        A1["Landing Page Web Dealer
-(Formulir 'Tanya Unit')"] --> A4["Pintu Masuk:
-SUBMENU PESAN MASUK"]
-        A2["Chat WhatsApp Showroom"] --> A4
-        A3["Konsultasi Asisten AI Gemini"] --> A4
-        A4 --> A5["Dikelola 1-2 Orang:
-ADMIN DIGITAL / CRM ADMIN
-Respon Cepat < 15 Menit
-(Gaji Bulanan / Non-Komisi)"]
+    subgraph KANAL_DIGITAL["1. KANAL PROSPEK DIGITAL (ONLINE)"]
+        D1["Pengunjung Website Publik / Iklan Digital"] --> D2["Kirim Formulir Inquiry Mobil Tertentu"]
+        D3["Chatting dengan Asisten AI Gemini Flash"] --> D4["AI Mengarahkan ke Booking / Tanya Sales"]
+        D5["Tombol WhatsApp Widget pada Katalog Mobil"] --> D6["Pesan Masuk ke Kotak Inquiries Dealer"]
+        D2 --> D7["Tercatat di Tabel Inquiries (Source: ONLINE)"]
+        D4 --> D7
+        D6 --> D7
     end
 
-    subgraph SALURAN_OFFLINE ["2. SALURAN SHOWROOM & LAPANGAN"]
-        B1["Tamu Datang Langsung (Walk-in)"] --> B3["Pintu Masuk:
-TOMBOL '+ TAMU SHOWROOM'
-(Input Cepat di Papan Pipeline)"]
-        B2["Pameran Mall / Event Luar"] --> B3
+    subgraph KANAL_OFFLINE["2. KANAL TAMU SHOWROOM (OFFLINE / WALK-IN)"]
+        W1["Tamu Datang Langsung ke Showroom Fisik"] --> W2["Sales Lantai Menyapa & Buka Menu CRM"]
+        W3["Klik Tombol '+ Tamu Showroom' (Quick Walk-In Modal)"] --> W4["Input Nama, Nomor WhatsApp, & Mobil yang Dilihat"]
+        W4 --> W5["Tercatat Langsung di Leads (Source: WALK_IN, Status: CONTACTED)"]
     end
 
-    A5 -->|Disposisi Prospek: Rotasi Round-Robin| C["PIPELINE PROSPEK TERPADU
-(/dashboard/crm/pipeline)"]
-    B3 -->|Langsung Input Prospek| C
-    C --> D["DITANGANI PENUH OLEH:
-SALES EXECUTIVE (SALES ASLI)
-• Dampingi Cek Fisik & Test Drive
-• Negosiasi OTR & Terbitkan SPK
-• HAK 100% KOMISI PENJUALAN UNIT"]
+    D7 --> DISP["DISPOSISI PROSPEK (CRM Lead Service)"]
+    W5 --> DISP
+
+    DISP -->|Penugasan Otomatis| RR["Algoritma Round-Robin (Beban Kerja Sales Paling Sedikit)"]
+    DISP -->|Penugasan Manual| SPV["Disposisi oleh Supervisor / Admin CRM"]
+    
+    RR --> KANBAN["PAPAN KANBAN PIPELINE PENJUALAN (Modul 02 CRM)"]
+    SPV --> KANBAN
 ```
-
-### 3.1 Karakteristik & Pembagian Tanggung Jawab: Admin Digital / CRM vs Sales Executive (Sales Asli)
-
-Di dealer profesional, orang yang melayani chat di depan laptop **BUKANLAH tenaga penjual yang berburu komisi unit**, melainkan **Admin Digital / CRM Admin (cukup 1-2 orang front-desk)** yang bertindak sebagai penjaga gerbang informasi (*Lead Triage & Dispatcher*). Tenaga penjual asli yang mengawal transaksi adalah **Sales Executive (Sales Showroom & Lapangan)**.
-
-#### A. Admin Digital / CRM Admin (`CRM_DIGITAL_ADMIN` - 1 s/d 2 Orang Kantor)
-- **Tugas Utama:** Menjaga Submenu **Pesan Masuk** (`/dashboard/crm/inquiries`), menyaring spam, membalas chat pertanyaan awal dari katalog web, WhatsApp, dan asisten AI Gemini secara ramah dalam waktu $< 15$ menit, serta mengonfirmasi ketersediaan stok mobil.
-- **Bukan Pemburu Komisi Unit:** Admin CRM menerima gaji pokok bulanan + insentif kecepatan respon (*SLA-based*). Admin CRM **tidak mengambil jatah komisi penjualan mobil**, sehingga tidak memicu kecemburuan atau ketimpangan dengan tim sales lapangan.
-- **Fungsi Disposisi (*Lead Assignment*):** Begitu konsumen online menunjukkan minat nyata atau ingin berkunjung ke showroom, Admin CRM menugaskan prospek tersebut kepada salah satu **Sales Executive** secara adil (**Rotasi Otomatis / Round-Robin** atau arahan Supervisor).
-
-#### B. Sales Executive / Sales Asli Showroom (`SALES_EXECUTIVE` / `SALES_COUNTER` & `SALES_FIELD`)
-- **Tugas Utama:** Menjadi penanggung jawab tunggal (*Single Point of Contact*) bagi konsumen. Melayani tamu limpahan online dari Admin CRM maupun tamu *walk-in* langsung di showroom (menggunakan tombol cepat **`+ Tamu Showroom`**).
-- **Aktivitas:** Mengundang & menyambut tamu di pintu, mendampingi inspeksi fisik unit, memandu uji kendara (*Test Drive*), memimpin negosiasi harga OTR, dan menerbitkan berkas SPK.
-- **Hak Komisi 100% Penuh:** Komisi penjualan unit mobil yang berhasil closing **100% menjadi hak sah Sales Executive penanggung jawab**. Tidak ada pemotongan atau split komisi yang membingungkan.
 
 ---
 
 ## 4. Fitur Sales Enablement: Mempermudah Sales Berbagi Info & Menumbuhkan Trust
 
-Sistem AutoMobil dilengkapi fitur-fitur **Sales Enablement** yang menjadikan Sales sangat mudah membagikan informasi resmi dealer kepada calon pembeli guna membangun kepercayaan (*trust-building*):
-
-```
-┌────────────────────────────────────────────────────────────────────────┐
-│                   FITUR SALES ENABLEMENT AUTOMOBIL                     │
-├───────────────────────────────┬────────────────────────────────────────┤
-│ FITUR SISTEM                  │ NILAI UNTUK KONSUMEN & SHOWROOM        │
-├───────────────────────────────┼────────────────────────────────────────┤
-│ 1. 1-Klik Berbagi Info WA     │ Mengirimkan ringkasan spek resmi, foto │
-│    (Instant WhatsApp Share)   │ asli unit, masa berlaku pajak, dan     │
-│    ke nomor konsumen          │ link katalog interaktif dalam 1 klik.  │
-├───────────────────────────────┼────────────────────────────────────────┤
-│ 2. Transparansi Hasil         │ Membagikan bukti cek fisik Modul 01:   │
-│    Inspeksi Fisik Lapangan    │ ketebalan ban, jaminan bebas banjir &  │
-│    (Certified Inspection Card)│ tabrakan. Kejujuran menumbuhkan trust. │
-├───────────────────────────────┼────────────────────────────────────────┤
-│ 3. Kalkulator Kredit Instan   │ Sales dapat langsung menghitung opsi   │
-│    (Instant Loan Calculator)  │ DP, tenor 1-5 tahun, dan estimasi cicilan│
-│    multi-leasing              │ di depan konsumen tanpa buka excel.    │
-├───────────────────────────────┼────────────────────────────────────────┤
-│ 4. Lembar Spek Kaca Mobil     │ Mencetak lembar spek kaca resmi dengan │
-│    (Window Spec Sheet & QR)   │ QR Code yang bisa di-scan konsumen     │
-│                               │ langsung di lantai pameran showroom.   │
-└───────────────────────────────┴────────────────────────────────────────┘
-```
-
-### 4.1 Rincian Fitur Pembangun Kepercayaan (Trust Building)
-1. **Pesan WhatsApp Berformat Rapi (One-Click WA Generator):**  
-   Pada kartu prospek dan detail mobil inventaris, terdapat tombol **`[ 📲 Bagikan via WhatsApp ]`**. Sistem otomatis menyusun draf pesan profesional:
-   ```text
-   Halo Bapak/Ibu [Nama Konsumen], terima kasih telah menghubungi AutoMobil. 
-   Berikut kami kirimkan rincian mobil idaman yang Bapak/Ibu tanyakan:
-   
-   🚗 Unit: Toyota Kijang Innova Zenix 2.0 Q Hybrid TSS Modelista (2023)
-   💰 Harga OTR: Rp 585.000.000 (Nego Ramah di Showroom)
-   🔢 Plat Nomor: B (Ganjil) - Jakarta Selatan
-   📅 Pajak PKB: Hidup s/d Oktober 2027
-   ✅ Status Inspeksi: Lolos Sertifikasi 150 Titik (Bebas Banjir & Tabrakan)
-   
-   Foto lengkap & riwayat inspeksi unit dapat dilihat langsung di link resmi kami:
-   https://automobil.id/catalog/innova-zenix-hybrid-2023-vin124
-   
-   Kapan Bapak/Ibu ada waktu luang untuk kami jadwalkan melihat unit dan test drive di showroom?
-   Salam hangat, [Nama Sales] - AutoMobil
-   ```
-2. **Keterbukaan Catatan Kondisi Riil (Radical Transparency):**  
-   Jika pada Modul 01 petugas inspeksi mencatat baret halus pada bumper belakang atau ban serep baru dipakai 10%, Sales dapat secara terbuka memperlihatkan lembar sertifikasi tersebut kepada konsumen. Sikap terbuka ini menghilangkan stigma negatif jual-beli mobil bekas dan membuktikan integritas showroom.
-3. **Kalkulator Simulasi Pembiayaan di Tempat:**  
-   Sales dapat menggeser slider DP (misal 20%, 25%, 30%) dan tenor (12, 24, 36, 48, 60 bulan) dengan suku bunga rekanan leasing (BCA Finance, Mandiri Utama Finance, Adira). Angka cicilan langsung terhitung secara transparan di hadapan konsumen.
+Sistem melengkapi tenaga pemasar (*Sales Force*) dengan kemampuan berbagi informasi berintegritas tinggi secara instan:
+1. **Lembar Spek Digital (One-Click Spec Sheet):** Sales dapat membangkitkan ringkasan spesifikasi mobil lengkap dengan foto beresolusi tinggi, hasil skor inspeksi fisik 150 titik, dan QR Code verifikasi legalitas unit untuk dikirim ke WhatsApp calon pembeli.
+2. **Kalkulator Simulasi Kredit Terintegrasi:** Sales dapat menghitung estimasi uang muka (DP), tenor 12–60 bulan, dan cicilan bulanan secara riil menggunakan parameter suku bunga aktual sebelum mengajukan penawaran harga (*Quotation*).
+3. **Penyembunyian Nomor Telepon (Phone Number Masking):** Demi mematuhi UU PDP, nomor kontak ditampilkan dengan format sensor (contoh: `0812****5678`) pada daftar tabel umum. Sales dapat mengklik tombol "Tampilkan Kontak Asli" yang secara otomatis dicatat ke dalam buku log audit (`AuditLog`).
 
 ---
 
-## 5. Mesin Pencocokan Otomatis Stok ke Pembeli (Inventory-to-Lead Matching)
+## 5. Mesin Pencocokan Otomatis Mobil Idaman (Wishlist-to-Inventory Auto-Matching)
 
-Seringkali calon pembeli yang datang atau bertanya memiliki kriteria mobil impian yang **stok fisiknya saat itu sedang kosong** di showroom. Modul CRM menyediakan fitur **Wishlist Konsumen** yang terhubung langsung ke **Modul 01 Inventaris**:
+Ketika calon pembeli mencari unit mobil dengan kriteria tertentu (misal: *Toyota Innova Zenix Hybrid warna Putih tahun >= 2023 dengan anggaran maksimal Rp 450.000.000*), namun unit tersebut belum tersedia di showroom:
+1. Staf sales mencatat preferensi tersebut ke tabel `customer_wishlists`.
+2. Service `CrmLeadService::matchWishlistVehicles()` secara otomatis mengevaluasi unit inventaris baru yang berstatus `AVAILABLE` (hasil persetujuan Modul 01).
+3. Bila ditemukan unit yang cocok (*match*), sistem menandai `is_matched = true`, mengaitkan `matched_vehicle_id`, dan mengirimkan sinyal notifikasi kepada sales penanggung jawab untuk segera menghubungi konsumen.
 
 ```mermaid
 sequenceDiagram
     autonumber
-    actor C as Calon Pembeli
-    actor S as Sales Penanggung Jawab
-    participant CRM as Modul 02: CRM (Tabel Wishlist)
-    participant INV as Modul 01: Inventaris & Pengadaan
-    actor M as Manajer Showroom
-    
-    C->>S: "Mas, saya cari Fortuner GR Sport 2023 Hitam, plat Genap, budget 520-540 Juta."
-    S->>CRM: Simpan Kriteria di Wishlist Konsumen
-    
-    Note over INV,M: 3 HARI KEMUDIAN...
-    Note over INV: Truk Towing Pengadaan Tiba Membawa Fortuner Hitam 2023
-    INV->>M: Inspeksi Fisik Lapangan Lolos ➔ Manajer Tekan APPROVE
-    
-    INV->>CRM: Event Broadcast: "Unit Baru Terbit: Fortuner 2023 Hitam Plat Genap"
-    CRM-->>CRM: Mesin Pencocokan Otomatis Memindai Tabel Wishlist
-    CRM-->>S: POP-UP NOTIFIKASI PRIORITAS:<br/>"Unit Cocok Ditemukan! Fortuner Hitam baru masuk stok. Segera hubungi Pak Hendra!"
-    S->>C: 1-Klik Kirim Info Mobil via WhatsApp ➔ Undang Visit Showroom Hari Ini!
+    actor Customer as Calon Konsumen
+    actor Sales as Staf Sales
+    participant CRM as CrmLeadService (Laravel)
+    participant DB as MySQL Database
+    participant Inv as Modul 01 Inventaris
+
+    Customer->>Sales: Mencari mobil spesifik yang belum tersedia
+    Sales->>CRM: Simpan data kriteria ke CustomerWishlist
+    CRM->>DB: INSERT customer_wishlists (desired_brand, max_budget, is_matched=false)
+    Note over Inv,DB: Beberapa hari kemudian: Unit baru di-approve di Modul 01 (Status AVAILABLE)
+    Inv->>CRM: Event / Batch Trigger matchWishlistVehicles()
+    CRM->>DB: Query Vehicle WHERE status='AVAILABLE' AND brand=desired_brand AND price<=max_budget
+    DB-->>CRM: Unit cocok ditemukan (Vehicle #42)
+    CRM->>DB: UPDATE customer_wishlists SET is_matched=true, matched_vehicle_id=42
+    CRM-->>Sales: Notifikasi: "Unit idaman Customer Budi telah tiba di showroom!"
+    Sales->>Customer: Hubungi via WhatsApp untuk jadwalkan Test Drive
 ```
 
 ---
 
-## 6. Siklus Hidup 7 Tahapan Funnel Pipeline Penjualan (State Machine)
+## 6. Siklus Hidup 8 Tahapan Pipeline Penjualan (State Machine & Lost Reasons)
 
-Perjalanan prospek dikelola melalui papan Kanban visual dengan 7 tahapan yang mencerminkan alur penjualan dealer profesional:
+Pipeline CRM AutoMobil IMS mengadopsi 8 tahapan terstruktur yang menjaga akuntabilitas setiap calon konsumen:
 
 ```mermaid
 stateDiagram-v2
-    [*] --> LEAD : Prospek Baru Masuk (Digital / Walk-in)
+    [*] --> LEAD : Prospek Baru Masuk (Web / AI / Kontak Awal)
     
-    LEAD --> INQUIRY : Konsumen Tertarik Varian / Unit Tertentu
-    INQUIRY --> CONTACTED : Sales Merespons via Chat WA / Telepon
+    LEAD --> INQUIRY : Konsumen Menanyakan Unit Spesifik
+    LEAD --> CONTACTED : Sales Melakukan Kontak Pertama (Chat WA / Telepon)
     
-    CONTACTED --> INTERESTED : Konsumen Merespons Positif (Jadwal Temu / Test Drive)
-    INTERESTED --> NEGOTIATION : Negosiasi Diskon, Simulasi Kredit, Trade-in
+    INQUIRY --> CONTACTED : Pertanyaan Dijawab oleh Sales / Admin
     
-    NEGOTIATION --> BOOKING : Deal! Konsumen Bayar Booking Fee\n(Unit Mobil Terkunci Otomatis ke RESERVED)
+    CONTACTED --> INTERESTED : Konsumen Merespons Positif (Ingin Cek Unit / Test Drive)
+    CONTACTED --> LOST : Tidak Ada Respon / Tidak Minat
     
-    BOOKING --> SOLD : Pelunasan SPK Diverifikasi Kasir\n(Unit Mobil Berstatus SOLD)
+    INTERESTED --> NEGOTIATION : Pembahasan Harga Final, Simulasi Kredit & Trade-In
+    INTERESTED --> LOST : Batal Datang / Menunda Pembelian
     
-    LEAD --> LOST : Batal / Tidak Merespons
-    CONTACTED --> LOST : Budget Tidak Masuk / Beli di Tempat Lain
-    NEGOTIATION --> LOST : Diskon Ditolak / Pengajuan Kredit Ditolak
+    NEGOTIATION --> BOOKING : Konsumen Membayar Booking Fee (Unit Mobil Terkunci RESERVED)
+    NEGOTIATION --> LOST : Harga Tidak Sepakat / Kredit Ditolak
     
-    LOST --> [*]
+    BOOKING --> SOLD : Pelunasan Selesai (Unit Mobil Berstatus SOLD)
+    BOOKING --> LOST : Pembatalan Booking (Unit Kembali AVAILABLE)
+    
     SOLD --> [*]
+    LOST --> [*]
 ```
 
-### Rincian Kriteria Perpindahan Kolom:
-1. **`LEAD` (Prospek Baru):** Kontak baru masuk ke sistem; identitas dasar tersimpan, belum dihubungi secara mendalam.
-2. **`INQUIRY` (Minat Spesifik):** Konsumen menanyakan stok mobil spesifik (dari katalog web atau display showroom).
-3. **`CONTACTED` (Sudah Dihubungi):** Sales telah melakukan kontak pertama (chat WhatsApp terkirim atau sambungan telepon terhubung).
-4. **`INTERESTED` (Berminat Serius):** Konsumen merespons positif, menyatakan ingin melihat langsung unit di showroom atau menjadwalkan uji kendara (*Test Drive*).
-5. **`NEGOTIATION` (Negosiasi Komersial):** Konsumen mendiskusikan harga final OTR, nominal diskon yang diajukan, skema cicilan kredit, atau nilai taksiran mobil lama (*trade-in appraisal*).
-6. **`BOOKING` (Tanda Jadi / Booking SPK):** Konsumen membayar *Booking Fee* (tanda jadi). **Pada detik ini, mobil fisik di Modul 01 Inventaris otomatis terkunci berstatus `RESERVED` melalui transaksi atomik.**
-7. **`SOLD` (Penjualan Sah / Closing Won):** Pelunasan SPK terverifikasi bagian kasir/keuangan. Mobil berstatus `SOLD` dan siap serah terima (*delivery*).
-8. **`LOST` (Batal / Closing Lost):** Jika prospek batal membeli, Sales **wajib memilih Alasan Pembatalan (*Lost Reason*)** untuk bahan evaluasi manajerial.
+### 6.1 Daftar Alasan Pembatalan Wajib (*Lead Lost Reasons*)
+Jika status prospek dialihkan ke tahapan `LOST`, staf sales diwajibkan memilih salah satu alasan terstandarisasi untuk analitik manajemen:
+- `PRICE_TOO_HIGH` : Harga penawaran dirasa terlalu mahal / negosiasi diskon tidak mencapai titik temu.
+- `BOUGHT_OTHER_DEALER` : Konsumen memutuskan membeli unit di showroom atau dealer kompetitor.
+- `LEASING_REJECTED` : Pengajuan fasilitas pembiayaan kredit ditolak oleh pihak leasing mitra.
+- `UNRESPONSIVE_COLD` : Konsumen tidak merespons setelah dihubungi minimal 3 kali melalui berbagai kanal.
+- `POSTPONED_PURCHASE` : Konsumen menunda rencana pembelian kendaraan bermotor.
+- `DESIRED_UNIT_SOLD_OUT` : Unit kendaraan yang diincar telah terjual ke pembeli lain terlebih dahulu.
 
 ---
 
-## 7. Arsitektur Basis Data Relasional CRM (MySQL / Prisma Schema)
+## 7. Skema Basis Data Relasional CRM (5 Tabel MySQL & Arsitektur Eloquent)
 
-Berikut adalah skema tabel modul CRM dalam Prisma ORM yang terhubung dengan modul inventaris dan autentikasi pengguna:
+Seluruh tabel, kolom, indeks, dan relasi menggunakan **100% Bahasa Inggris murni** sesuai standar konstitusi `AGENTS.md`.
 
-```prisma
-// ==========================================
-// MODUL 02: CUSTOMER RELATIONSHIP MANAGEMENT (CRM)
-// ==========================================
+### 7.1 Definisi Tabel MySQL (DDL)
 
-enum CustomerClassification {
-  INDIVIDUAL_REGULAR   // Pembeli perorangan standar
-  INDIVIDUAL_VIP       // Pembeli loyal / repeat buyer mobil premium
-  CORPORATE            // Perusahaan pengadaan armada fleet kantor
+```sql
+-- 1. Tabel Profil Induk Pelanggan
+CREATE TABLE `customers` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `user_id` BIGINT UNSIGNED NULL,
+  `identity_number` VARCHAR(50) NULL UNIQUE, -- NIK KTP / NPWP
+  `full_name` VARCHAR(150) NOT NULL,
+  `phone` VARCHAR(30) NOT NULL,              -- Nomor WhatsApp Utama
+  `email` VARCHAR(191) NULL,
+  `address` TEXT NULL,
+  `city` VARCHAR(100) NULL,
+  `occupation` VARCHAR(100) NULL,            -- Pekerjaan (data kelayakan leasing)
+  `classification` ENUM('INDIVIDUAL_REGULAR', 'INDIVIDUAL_VIP', 'CORPORATE') NOT NULL DEFAULT 'INDIVIDUAL_REGULAR',
+  `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  INDEX `idx_customers_phone` (`phone`),
+  INDEX `idx_customers_identity` (`identity_number`),
+  CONSTRAINT `fk_customers_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 2. Tabel Prospek & Pipeline Penjualan
+CREATE TABLE `leads` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `lead_code` VARCHAR(50) NOT NULL UNIQUE,   -- Contoh: LD-20261103-1234
+  `customer_id` BIGINT UNSIGNED NOT NULL,
+  `assigned_sales_id` BIGINT UNSIGNED NULL,
+  `interested_vehicle_id` BIGINT UNSIGNED NULL,
+  `source` ENUM('WALK_IN', 'WEBSITE_CATALOG', 'AI_GEMINI_CHAT', 'WHATSAPP_INQUIRY', 'EXHIBITION', 'REFERRAL') NOT NULL DEFAULT 'WEBSITE_CATALOG',
+  `status` ENUM('LEAD', 'INQUIRY', 'CONTACTED', 'INTERESTED', 'NEGOTIATION', 'BOOKING', 'SOLD', 'LOST') NOT NULL DEFAULT 'LEAD',
+  `priority_score` TINYINT NOT NULL DEFAULT 1, -- 1: Cold, 2: Warm, 3: Hot Deal
+  `budget_range` DECIMAL(15, 2) NULL,
+  `notes` TEXT NULL,
+  `lost_reason` VARCHAR(50) NULL,
+  `lost_reason_details` VARCHAR(255) NULL,
+  `lost_at` TIMESTAMP NULL,
+  `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  INDEX `idx_leads_status` (`status`),
+  INDEX `idx_leads_source` (`source`),
+  INDEX `idx_leads_sales` (`assigned_sales_id`),
+  INDEX `idx_leads_customer` (`customer_id`),
+  CONSTRAINT `fk_leads_customer` FOREIGN KEY (`customer_id`) REFERENCES `customers` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_leads_sales` FOREIGN KEY (`assigned_sales_id`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_leads_vehicle` FOREIGN KEY (`interested_vehicle_id`) REFERENCES `vehicles` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 3. Tabel Catatan Pertanyaan Konsumen Masuk (Inquiries)
+CREATE TABLE `inquiries` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `lead_id` BIGINT UNSIGNED NOT NULL,
+  `subject` VARCHAR(150) NOT NULL,
+  `inquiry_notes` TEXT NOT NULL,
+  `source` VARCHAR(50) NOT NULL DEFAULT 'WEBSITE',
+  `is_answered` TINYINT(1) NOT NULL DEFAULT 0,
+  `answered_at` TIMESTAMP NULL,
+  `answered_by_id` BIGINT UNSIGNED NULL,
+  `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  INDEX `idx_inquiries_lead` (`lead_id`),
+  CONSTRAINT `fk_inquiries_lead` FOREIGN KEY (`lead_id`) REFERENCES `leads` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_inquiries_answered_by` FOREIGN KEY (`answered_by_id`) REFERENCES `users` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 4. Tabel Agenda Tindak Lanjut & Log Kontak Sales (Follow-Ups)
+CREATE TABLE `follow_ups` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `lead_id` BIGINT UNSIGNED NOT NULL,
+  `sales_staff_id` BIGINT UNSIGNED NOT NULL,
+  `method` ENUM('WHATSAPP_CHAT', 'PHONE_CALL', 'SHOWROOM_VISIT', 'TEST_DRIVE_SESSION', 'EMAIL') NOT NULL DEFAULT 'WHATSAPP_CHAT',
+  `scheduled_date` TIMESTAMP NOT NULL,
+  `actual_date` TIMESTAMP NULL,
+  `notes` TEXT NOT NULL,
+  `outcome_status` VARCHAR(50) NULL,
+  `is_completed` TINYINT(1) NOT NULL DEFAULT 0,
+  `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  INDEX `idx_followups_lead` (`lead_id`),
+  INDEX `idx_followups_sales` (`sales_staff_id`),
+  CONSTRAINT `fk_followups_lead` FOREIGN KEY (`lead_id`) REFERENCES `leads` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_followups_sales` FOREIGN KEY (`sales_staff_id`) REFERENCES `users` (`id`) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 5. Tabel Preferensi Mobil Idaman Konsumen (Wishlist)
+CREATE TABLE `customer_wishlists` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `customer_id` BIGINT UNSIGNED NOT NULL,
+  `desired_brand_id` BIGINT UNSIGNED NULL,
+  `desired_model_id` BIGINT UNSIGNED NULL,
+  `desired_year_min` INT NULL,
+  `desired_year_max` INT NULL,
+  `desired_color` VARCHAR(50) NULL,
+  `desired_transmission` VARCHAR(30) NULL,
+  `max_budget` DECIMAL(15, 2) NULL,
+  `is_matched` TINYINT(1) NOT NULL DEFAULT 0,
+  `matched_vehicle_id` BIGINT UNSIGNED NULL,
+  `notes` TEXT NULL,
+  `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  INDEX `idx_wishlists_customer` (`customer_id`),
+  CONSTRAINT `fk_wishlists_customer` FOREIGN KEY (`customer_id`) REFERENCES `customers` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_wishlists_brand` FOREIGN KEY (`desired_brand_id`) REFERENCES `brands` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_wishlists_model` FOREIGN KEY (`desired_model_id`) REFERENCES `vehicle_models` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_wishlists_vehicle` FOREIGN KEY (`matched_vehicle_id`) REFERENCES `vehicles` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+```
+
+### 7.2 Implementasi Eloquent Models (`app/Models/`)
+
+```php
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+/**
+ * Model Induk Pelanggan (Customer Profile 360).
+ */
+class Customer extends Model
+{
+    use HasFactory;
+
+    protected $fillable = [
+        'user_id',
+        'identity_number',
+        'full_name',
+        'phone',
+        'email',
+        'address',
+        'city',
+        'occupation',
+        'classification',
+    ];
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'user_id');
+    }
+
+    public function leads(): HasMany
+    {
+        return $this->hasMany(Lead::class, 'customer_id');
+    }
+
+    public function testDrives(): HasMany
+    {
+        return $this->hasMany(TestDrive::class, 'customer_id');
+    }
+
+    public function bookings(): HasMany
+    {
+        return $this->hasMany(Booking::class, 'customer_id');
+    }
+
+    public function salesOrders(): HasMany
+    {
+        return $this->hasMany(SalesOrder::class, 'customer_id');
+    }
+
+    public function wishlists(): HasMany
+    {
+        return $this->hasMany(CustomerWishlist::class, 'customer_id');
+    }
 }
+```
 
-enum LeadSourceChannel {
-  WALK_IN_SHOWROOM     // Saluran Offline: Tamu datang langsung ke showroom
-  WEBSITE_CATALOG      // Saluran Online: Formulir katalog website
-  AI_GEMINI_CHAT       // Saluran Online: Rekomendasi asisten virtual AI
-  WHATSAPP_INQUIRY     // Saluran Online: Pesan WhatsApp langsung dari web
-  EXHIBITION_EVENT     // Saluran Offline: Pameran mall / open booth
-  CORPORATE_OUTBOUND   // Penjualan fleet langsung oleh sales
-  REFERRAL_CUSTOMER    // Rekomendasi kenalan atau pelanggan lama
-}
+```php
+namespace App\Models;
 
-enum PipelineStage {
-  LEAD                 // Kontak baru masuk
-  INQUIRY              // Menanyakan unit mobil tertentu
-  CONTACTED            // Sudah dihubungi pertama kali
-  INTERESTED           // Berminat (jadwal temu / uji kendara)
-  NEGOTIATION          // Negosiasi diskon / skema kredit
-  BOOKING              // Deal tanda jadi (Mobil terkunci RESERVED)
-  SOLD                 // Pelunasan SPK sah (Closing Won)
-  LOST                 // Batal / lepas (Closing Lost)
-}
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
-enum FollowUpMethod {
-  WHATSAPP_CHAT
-  PHONE_CALL
-  SHOWROOM_VISIT
-  TEST_DRIVE_SESSION
-  EMAIL_OFFER
-}
+/**
+ * Model Prospek & Pipeline Penjualan (Lead Pipeline).
+ */
+class Lead extends Model
+{
+    use HasFactory;
 
-enum LeadLostReason {
-  PRICE_TOO_HIGH          // Harga kemahalan / negosiasi diskon mentok
-  BOUGHT_OTHER_DEALER     // Membeli di showroom / dealer lain
-  LEASING_REJECTED        // Pengajuan kredit leasing ditolak
-  UNRESPONSIVE_COLD       // Dihubungi berkali-kali tidak membalas
-  POSTPONED_PURCHASE      // Menunda pembelian mobil
-  DESIRED_UNIT_SOLD_OUT   // Unit mobil yang diincar keburu dibeli orang lain
-}
+    protected $fillable = [
+        'lead_code',
+        'customer_id',
+        'assigned_sales_id',
+        'interested_vehicle_id',
+        'source',
+        'status',
+        'priority_score',
+        'budget_range',
+        'notes',
+        'lost_reason',
+        'lost_reason_details',
+        'lost_at',
+    ];
 
-// 1. Profil Data Induk Konsumen
-model Customer {
-  id                  Int                     @id @default(autoincrement())
-  userId              Int?                    @unique // Terisi jika konsumen membuat akun login portal
-  user                User?                   @relation(fields: [userId], references: [id], onDelete: SetNull)
-  identityNumber      String?                 @unique @db.VarChar(50) // NIK KTP / NPWP
-  fullName            String                  @db.VarChar(150)
-  phone               String                  @db.VarChar(30) // Nomor WhatsApp Utama
-  email               String?                 @db.VarChar(191)
-  address             String?                 @db.Text
-  city                String?                 @db.VarChar(100)
-  occupation          String?                 @db.VarChar(100) // Pekerjaan (krusial untuk approval leasing)
-  classification      CustomerClassification  @default(INDIVIDUAL_REGULAR)
-  
-  // Relasi Data 360 Derajat
-  leads               Lead[]
-  wishlists           CustomerWishlist[]
-  testDrives          TestDrive[]
-  bookings            Booking[]
-  salesOrders         SalesOrder[]
-  workOrders          WorkOrder[]
-  
-  createdAt           DateTime                @default(now())
-  updatedAt           DateTime                @updatedAt
+    protected $casts = [
+        'priority_score' => 'integer',
+        'budget_range' => 'decimal:2',
+        'lost_at' => 'datetime',
+    ];
 
-  @@index([phone])
-  @@index([identityNumber])
-}
+    public function customer(): BelongsTo
+    {
+        return $this->belongsTo(Customer::class, 'customer_id');
+    }
 
-// 2. Entitas Prospek & Pipeline Penjualan
-model Lead {
-  id                  Int                     @id @default(autoincrement())
-  leadCode            String                  @unique @db.VarChar(50) // Contoh: "LEAD-2026-10-001"
-  customerId          Int
-  customer            Customer                @relation(fields: [customerId], references: [id], onDelete: Cascade)
-  
-  // Penugasan Tim Sales (PIC)
-  assignedSalesId     Int?
-  assignedSales       User?                   @relation("SalesAssignedLeads", fields: [assignedSalesId], references: [id], onDelete: SetNull)
-  
-  // Relasi ke Unit Mobil Inventaris (Modul 01)
-  interestedVehicleId Int?
-  interestedVehicle   Vehicle?                @relation(fields: [interestedVehicleId], references: [id], onDelete: SetNull)
-  
-  sourceChannel       LeadSourceChannel       @default(WEBSITE_CATALOG)
-  stage               PipelineStage           @default(LEAD)
-  priorityScore       Int                     @default(1) // 1: Biasa (Cold), 2: Prospektif (Warm), 3: Sangat Minat (Hot Deal)
-  budgetEstimate      Decimal?                @db.Decimal(15, 2)
-  notes               String?                 @db.Text
-  
-  // Evaluasi Kegagalan Closing
-  lostReason          LeadLostReason?
-  lostReasonDetails   String?                 @db.VarChar(255)
-  lostAt              DateTime?
-  
-  // Riwayat Interaksi
-  inquiries           Inquiry[]
-  followUps           LeadFollowUp[]
-  
-  createdAt           DateTime                @default(now())
-  updatedAt           DateTime                @updatedAt
+    public function assignedSales(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'assigned_sales_id');
+    }
 
-  @@index([stage])
-  @@index([sourceChannel])
-  @@index([assignedSalesId])
-  @@index([customerId])
-}
+    public function interestedVehicle(): BelongsTo
+    {
+        return $this->belongsTo(Vehicle::class, 'interested_vehicle_id');
+    }
 
-// 3. Catatan Pertanyaan Masuk (Inquiry Online)
-model Inquiry {
-  id                  Int                     @id @default(autoincrement())
-  leadId              Int
-  lead                Lead                    @relation(fields: [leadId], references: [id], onDelete: Cascade)
-  subject             String                  @db.VarChar(150) // Contoh: "Tanya Simulasi Kredit DP 20% Zenix"
-  message             String                  @db.Text
-  isAnswered          Boolean                 @default(false)
-  answeredAt          DateTime?
-  createdAt           DateTime                @default(now())
+    public function inquiries(): HasMany
+    {
+        return $this->hasMany(Inquiry::class, 'lead_id');
+    }
 
-  @@index([leadId])
-}
+    public function followUps(): HasMany
+    {
+        return $this->hasMany(FollowUp::class, 'lead_id');
+    }
 
-// 4. Log Aktivitas Kontak & Follow-Up Sales
-model LeadFollowUp {
-  id                  Int                     @id @default(autoincrement())
-  leadId              Int
-  lead                Lead                    @relation(fields: [leadId], references: [id], onDelete: Cascade)
-  salesStaffId        Int                     // Sales yang melakukan kontak
-  salesStaff          User                    @relation(fields: [salesStaffId], references: [id])
-  method              FollowUpMethod          @default(WHATSAPP_CHAT)
-  scheduledDate       DateTime                // Tanggal rencana follow-up
-  actualDate          DateTime?               // Tanggal riil saat kontak terjadi
-  conversationNotes   String                  @db.Text // Rangkuman percakapan
-  nextActionPlan      String?                 @db.VarChar(255) // Rencana langkah berikutnya
-  isCompleted         Boolean                 @default(false)
-  createdAt           DateTime                @default(now())
-
-  @@index([leadId])
-  @@index([salesStaffId])
-}
-
-// 5. Preferensi Mobil Idaman Konsumen (Wishlist Matching)
-model CustomerWishlist {
-  id                  Int                     @id @default(autoincrement())
-  customerId          Int
-  customer            Customer                @relation(fields: [customerId], references: [id], onDelete: Cascade)
-  desiredBrandId      Int?
-  desiredModelId      Int?
-  desiredYearMin      Int?
-  desiredYearMax      Int?
-  desiredColor        String?                 @db.VarChar(50)
-  desiredTransmission TransmissionType?
-  maxBudget           Decimal?                @db.Decimal(15, 2)
-  isMatched           Boolean                 @default(false)
-  matchedVehicleId    Int?                    // ID unit fisik Modul 01 saat stok tiba
-  createdAt           DateTime                @default(now())
-
-  @@index([customerId])
+    public function quotations(): HasMany
+    {
+        return $this->hasMany(Quotation::class, 'lead_id');
+    }
 }
 ```
 
 ---
 
-## 8. Tata Kelola Pembagian Prospek & Alur Kerja Multi Sub-Role Sales
+## 8. Tata Kelola Distribusi Prospek (Round-Robin & Anti Lead Snatching)
 
-Pemisahan peran tim penjualan beroperasi selaras sesuai keahlian masing-masing sub-role:
-
-```
-┌────────────────────────────────────────────────────────────────────────────────────────┐
-│                        TATA KELOLA PEMBAGIAN TUGAS TIM SALES                           │
-├────┬─────────────────────────────┬─────────────────────────────────────────────────────┤
-│ NO │ SUB-ROLE SALES              │ WEWENANG & ALUR TUGAS DI MODUL CRM                  │
-├────┼─────────────────────────────┼─────────────────────────────────────────────────────┤
-│ 1  │ CRM_DIGITAL_ADMIN           │ Admin Digital / CRM (1-2 orang kantor): Mengelola   │
-│    │ (Admin Digital / CRM)       │ "Pesan Masuk", filter chat/WA/AI, respon < 15 menit, │
-│    │                             │ dan disposisi prospek ke Sales Executive (Round-Robin).│
-├────┼─────────────────────────────┼─────────────────────────────────────────────────────┤
-│ 2  │ SALES_COUNTER / EXECUTIVE   │ Sales Asli Showroom: Menerima tamu limpahan online  │
-│    │ (Sales Lantai Showroom)     │ & tamu walk-in, memandu cek unit, test drive,       │
-│    │                             │ negosiasi harga OTR, dan HAK 100% KOMISI closing SPK.│
-├────┼─────────────────────────────┼─────────────────────────────────────────────────────┤
-│ 3  │ SALES_FIELD_EXECUTIVE       │ Sales Lapangan & Fleet: Menangani penjualan pameran │
-│    │ (Sales Luar / Corporate)    │ mall, pengadaan fleet kantor, & HAK 100% KOMISI.    │
-├────┼─────────────────────────────┼─────────────────────────────────────────────────────┤
-│ 4  │ SALES_SUPERVISOR            │ Membagi alokasi prospek digital (*Lead Assignment*),│
-│    │ (Team Leader)               │ mendampingi negosiasi bernilai besar, dan mengingatkan│
-│    │                             │ sales jika ada follow-up yang terlambat.           │
-├────┼─────────────────────────────┼─────────────────────────────────────────────────────┤
-│ 5  │ SALES_MANAGER               │ Memantau grafik konversi penjualan, laporan alasan  │
-│    │ (Kepala Cabang Penjualan)   │ prospek batal (*Lost Reasons Analysis*), dan       │
-│    │                             │ persetujuan batas diskon harga khusus.              │
-└────┴─────────────────────────────┴─────────────────────────────────────────────────────┘
-```
+Untuk mencegah konflik perebutan komisi di internal tenaga pemasar (*lead poaching / snatching*), sistem menerapkan aturan distribusi ketat melalui service `CrmLeadService`:
+1. **Penugasan Adil Bergilir (Round-Robin Assignment):**  
+   Ketika prospek online baru masuk tanpa referensi sales tertentu, fungsi `roundRobinAssign(int $leadId)` secara otomatis memilih staf Sales aktif yang memiliki jumlah prospek berjalan paling sedikit (`min(assigned_leads_count)`).
+2. **Isolasi Kepemilikan Data Prospek (Object-Level Authorization):**  
+   Pada controller `CrmController@getLeads`:
+   ```php
+   $user = $request->user();
+   if ($user && $user->role === 'SALES') {
+       $query->where('assigned_sales_id', $user->id);
+   }
+   ```
+   Staf sales hanya dapat melihat dan menindaklanjuti calon konsumen yang didelegasikan secara resmi kepadanya. Supervisor dan Manajer berwenang memantau seluruh prospek tim.
 
 ---
 
-## 9. Spesifikasi Tampilan Antarmuka CRM (Papan Pipeline & Profil 360°)
+## 9. Katalog Lengkap Endpoint REST API Backend Modul CRM (Laravel Routes)
 
-### 9.1 Submenu 1: Pipeline Prospek (`/dashboard/crm/pipeline`)
-- **Bilah Atas (Header & Quick Action):**
-  - **Filter Saluran Cepat:** Tombol tab `[ Semua ]`, `[ 🌐 Online (Web/WA) ]`, `[ 🏢 Offline (Walk-in) ]`.
-  - **Tombol Aksi Utama:** Tombol hijau elegan **`[ + Tamu Showroom ]`** untuk membuka pop-up input cepat (Nama, WhatsApp, Mobil yang dilihat) dalam 30 detik bagi Sales Counter.
-  - **Pencarian Cepat:** Mencari nama konsumen, nomor HP, atau model mobil yang diminati.
-- **Papan Kanban 7 Kolom:**
-  - Tiap kolom menampilkan total prospek dan estimasi nilai potensi penjualan.
-  - **Kartu Prospek (Lead Card):**
-    - Nama Konsumen & Lencana Klasifikasi (`VIP`, `Reguler`, `Korporat`).
-    - Lencana Saluran: Hijau untuk `[Walk-in]`, Biru untuk `[Web]`, Ungu untuk `[AI Gemini]`.
-    - Unit Mobil yang diminati (Thumbnail foto riil dari Modul 01 + Varian + Tahun).
-    - Status Follow-up: Lencana tanggal kontak berikutnya (Merah jika sudah lewat jadwal).
-    - Tombol Cepat: Tombol WhatsApp **`[ 📲 Chat ]`** untuk langsung membuka obrolan chat dengan template tersusun otomatis.
-  - **Interaksi:** Geser kartu (*drag-and-drop*) antar-kolom. Jika ditarik ke kolom `LOST`, sistem mewajibkan pengisian alasan pembatalan.
+Seluruh rute API didefinisikan dalam file `routes/api.php` dan ditangani secara penuh oleh `App\Http\Controllers\Api\CrmController`:
 
-### 9.2 Submenu 2: Pesan Masuk (`/dashboard/crm/inquiries`)
-- Daftar antrean pertanyaan yang masuk dari landing page website dan konsultasi AI Gemini.
-- Menampilkan pesan asli calon konsumen (contoh: *"Apakah Innova Zenix Putih masih ada? Bisa kredit DP 50 juta?"*).
-- Tombol aksi: **`[ Balas via WhatsApp ]`** dan **`[ Jadwalkan Kunjungan Showroom ]`** (otomatis memindahkan prospek ke kolom `INTERESTED` pada papan pipeline).
-
-### 9.3 Submenu 3: Data Pelanggan (`/dashboard/crm/customers`)
-- Tabel data konsumen lengkap dengan fungsi ekspor dan pencarian berdasarkan NIK/No HP.
-- **Tampilan Profil Konsumen 360° (Detail View):**
-  - **Panel Kiri:** Identitas KTP, nomor WhatsApp, alamat domisili, pekerjaan, dan histori total belanja di showroom.
-  - **Panel Tengah:** Garis waktu interaksi (*Timeline*): Kapan pertama kali bertanya, catatan hasil telepon sales, tanggal test drive, dan riwayat transaksi booking.
-  - **Panel Kanan:** Daftar mobil yang dimiliki / pernah dibeli di showroom dan preferensi mobil idaman (*Wishlist Active*).
-
-### 9.4 Submenu 4: Jadwal Kontak (`/dashboard/crm/activities`)
-- Tampilan kalender harian, mingguan, dan daftar agenda kerja tim sales.
-- Menandai jadwal rencana follow-up, janji temu kunjungan calon pembeli ke showroom, dan rencana jadwal test drive agar tidak ada konsumen yang terabaikan.
-
----
-
-## 10. Katalog Lengkap Endpoint REST API Backend Modul CRM
-
-Seluruh endpoint pada backend NestJS dikelompokkan di bawah basis path `/api/crm`:
-
-| Metode | Endpoint Path | Role Guard | Deskripsi & Fungsi |
+| Metode | URL Endpoint | Autentikasi / Guard | Deskripsi & Fungsi Operasional |
 | :--- | :--- | :--- | :--- |
-| `POST` | `/inquiries` | Public (Tanpa Login) | Formulir inquiry publik dari katalog website / AI Gemini. |
-| `GET` | `/inquiries` | Tim Sales, `ADMIN` | Daftar pesan masuk online yang butuh respon tindak lanjut. |
-| `POST` | `/leads` | Tim Sales, `ADMIN` | Pendaftaran prospek baru (termasuk tombol `+ Tamu Showroom`). |
-| `GET` | `/leads` | Tim Sales, `ADMIN` | Mengambil daftar prospek (mendukung filter saluran `ONLINE` vs `WALK_IN`). |
-| `GET` | `/pipeline-summary` | Tim Sales, `ADMIN` | Agregasi total jumlah dan estimasi nominal per kolom pipeline. |
-| `GET` | `/leads/:id` | Tim Sales, `ADMIN` | Detail prospek, unit mobil inventaris yang diincar, dan riwayat aktivitas. |
-| `PATCH`| `/leads/:id/assign` | `SALES_SUPERVISOR`, `SALES_MGR`, `ADMIN` | Menugaskan prospek ke tenaga penjual tertentu (*Lead Assignment*). |
-| `PATCH`| `/leads/:id/stage` | Tim Sales, `ADMIN` | Memindahkan status kolom pipeline (mendukung drag-and-drop). |
-| `POST` | `/leads/:id/follow-ups` | Tim Sales, `ADMIN` | Mencatat hasil panggilan telepon, obrolan WA, atau jadwal visit. |
-| `POST` | `/customers/:id/wishlist` | Tim Sales, `ADMIN` | Mendaftarkan kriteria mobil idaman untuk mesin auto-matching. |
+| `POST` | `/api/crm/inquiries` | Public (Tanpa Login) | Pendaftaran formulir pesan minat dari katalog website atau AI Gemini. |
+| `GET`  | `/api/crm/pipeline-summary` | Sanctum Auth | Mengambil agregasi statistik total prospek per kolom status pipeline. |
+| `GET`  | `/api/crm/leads` | Sanctum Auth | Daftar prospek terfilter (status, sumber, sales penanggung jawab, pencarian). |
+| `GET`  | `/api/crm/leads/{id}` | Sanctum Auth | Mengambil rincian profil prospek, riwayat interaksi, follow-up, & penawaran harga. |
+| `POST` | `/api/crm/leads` | Sanctum Auth | Pendaftaran prospek baru secara manual oleh staf kantor. |
+| `POST` | `/api/crm/leads/walk-in` | Sanctum Auth | Registrasi kilat tamu showroom langsung (+ Tamu Showroom modal 30 detik). |
+| `PATCH`| `/api/crm/leads/{id}/pipeline-status` | Sanctum Auth | Memindahkan tahapan prospek pada Kanban (LEAD s/d SOLD/LOST). |
+| `PATCH`| `/api/crm/leads/{id}/assign` | Supervisor, Admin | Menugaskan prospek secara manual ke tenaga penjualan terpilih. |
+| `POST` | `/api/crm/leads/{id}/round-robin` | Supervisor, Admin | Menjalankan algoritma penugasan otomatis bergilir ke sales dengan beban terendah. |
+| `POST` | `/api/crm/leads/{id}/reveal-contact` | Sanctum Auth | Mengungkap nomor kontak asli dan mencatat log audit sesuai mandat UU PDP. |
+| `POST` | `/api/crm/leads/{id}/follow-ups` | Sanctum Auth | Mencatat rencana atau hasil interaksi kontak (WA, telepon, kunjungan). |
+| `PATCH`| `/api/crm/follow-ups/{id}/complete` | Sanctum Auth | Menandai agenda aktivitas follow-up telah berhasil dilaksanakan. |
+| `GET`  | `/api/crm/inquiries` | Sanctum Auth | Mengambil daftar pertanyaan digital yang masuk dari publik. |
+| `PATCH`| `/api/crm/inquiries/{id}/answer` | Sanctum Auth | Menandai pesan masuk telah dijawab oleh sales dan mendisposisikan ke lead. |
+| `GET`  | `/api/crm/activities` | Sanctum Auth | Kalender agenda kerja harian sales untuk panggilan telepon dan temu janji. |
+| `GET`  | `/api/crm/customers` | Sanctum Auth | Direktori daftar seluruh konsumen terdaftar dengan pencarian NIK & telepon. |
+| `GET`  | `/api/crm/customers/{id}` | Sanctum Auth | Mengambil riwayat profil 360° konsumen beserta mobil yang dimiliki. |
+| `POST` | `/api/crm/customers` | Sanctum Auth | Menambahkan profil data induk pelanggan baru. |
+| `PATCH`| `/api/crm/customers/{id}` | Sanctum Auth | Memperbarui data identitas domisili atau nomor telepon pelanggan. |
+| `POST` | `/api/crm/customers/{id}/wishlist` | Sanctum Auth | Mendaftarkan kriteria mobil idaman konsumen ke tabel `customer_wishlists`. |
+| `GET`  | `/api/crm/wishlists/matches` | Sanctum Auth | Mengambil daftar mobil idaman konsumen yang cocok dengan stok inventaris aktif. |
 
 ---
 
-## 11. Keamanan Data, Kontrol Akses & Kepatuhan Privasi (UU PDP & Anti-Pencurian Data Lead)
+## 10. Spesifikasi Tampilan Antarmuka CRM (React 19, Kanban & Profil 360°)
 
-Mengingat basis data prospek, nomor telepon pelanggan, dan riwayat penawaran harga adalah aset paling berharga sebuah showroom, Modul CRM menerapkan tata kelola keamanan dan perlindungan privasi ketat yang diaudit oleh **Surya (Principal Security Engineer)**:
+Komponen frontend dibangun menggunakan **React 19**, **Tailwind CSS**, dan antarmuka komponen **shadcn UI** yang terpusat pada path:  
+`resources/js/pages/dashboard/CrmPipelinePage.tsx` dan subkomponen di direktori `resources/js/pages/dashboard/crm/`:
 
-### 11.1 Isolasi Kepemilikan Data Prospek (Object-Level Authorization & Anti-Lead Snatching)
-1. **Prinsip Hak Akses Tertutup (Least Privilege):**
-   - Tenaga penjual (*Sales Staff*, baik online maupun offline) **hanya dapat melihat dan memodifikasi data prospek yang ditugaskan secara resmi kepada dirinya** (`assignedSalesId = req.user.id`).
-   - Sales dilarang keras mengintip, mengambil alih, atau melihat prospek milik rekan satu tim lainnya guna mencegah perang internal perebutan komisi (*lead poaching/snatching*).
-2. **Hierarki Pengawasan Manajerial:**
-   - **Sales Supervisor:** Berwenang melihat seluruh prospek milik tim regunya, membagi alokasi prospek digital (*Lead Assignment*), dan mengalihkan penugasan (*re-assign*) jika ada anggota tim yang lambat menindaklanjuti prospek.
-   - **Sales Manager & Direksi:** Memiliki wewenang penuh melihat seluruh prospek lintas cabang dealer, mengakses analitik konversi, dan menyetujui dispensasi harga khusus.
+### 10.1 Papan Kanban Pipeline Prospek (`PipelineTab.tsx`)
+- **Header & Filter:** Tab filter cepat `[Semua]`, `[Online]`, `[Walk-in]` dan tombol hijau `[+ Tamu Showroom]`.
+- **Kanban Columns (8 Kolom):** Tiap kolom memuat ringkasan jumlah prospek dan total nilai estimasi peluang penjualan.
+- **Lead Card Component:**
+  - Menampilkan nama konsumen, klasifikasi (`VIP` / `Regular`), dan label sumber kanal.
+  - Kartu thumbnail mobil idaman (foto fisik riil dari Modul 01, Merek, Model, Tahun).
+  - Skor prioritas (ikon bintang / badge warna) dan tanggal janji temu berikutnya.
+  - Tombol WhatsApp instan dengan pesan sapaan otomatis.
+  - Dukungan drag-and-drop antar-kolom; saat digeser ke `LOST`, muncul modal wajib pengisian alasan pembatalan.
 
-### 11.2 Kepatuhan Privasi Data Pribadi Konsumen (UU PDP Awareness)
-Sesuai amanat **Undang-Undang Perlindungan Data Pribadi (UU No. 27 Tahun 2022)** di Indonesia:
-1. **Perlindungan NIK & Kontak Finansial:**
-   - Data NIK KTP, NPWP, dan slip penghasilan konsumen yang diinput untuk keperluan pengajuan leasing terisolasi di database dan wajib ditransmisikan menggunakan enkripsi aman TLS/HTTPS.
-   - Data identitas sensitif konsumen tidak boleh diekspos sembarangan ke portal publik web atau asisten AI Gemini. AI Assistant beroperasi dalam mode *Strictly Read-Only* tanpa akses ke data pribadi konsumen (mematuhi Invariant `TC-AI-01 s/d TC-AI-03`).
-2. **Audit Trail Ekspor Data Massal (Anti Data Leakage):**
-   - Tenaga penjual biasa dilarang melakukan ekspor data prospek ke format file CSV atau Excel.
-   - Tindakan ekspor data prospek hanya dapat dilakukan oleh **Sales Manager** dan **Administrator**, dengan setiap aksi ekspor dicatat otomatis ke dalam log audit sistem (`AuditLog`: Siapa yang mengunduh, jam berapa, dari alamat IP mana, dan berapa baris data yang diekstrak).
+### 10.2 Antrean Pesan Masuk Digital (`InquiriesTab.tsx`)
+- Menampilkan pesan masuk belum terjawab dari website publik dan AI Gemini Flash.
+- Tombol satu-klik `[Jawab via WhatsApp]` yang membuka obrolan langsung dan memindahkan status pesan menjadi `is_answered = true`.
 
----
+### 10.3 Direktori Profil 360° Konsumen (`CustomersTab.tsx`)
+- Menampilkan data identitas lengkap, histori kepemilikan mobil yang dibeli dari showroom, riwayat servis bengkel, dan tombol `[+ Tambah Wishlist Mobil]`.
 
-## 12. Titik Temu ke Modul Berikutnya (Handoff to Test Drive & SPK)
-
-Modul CRM mengantarkan konsumen yang telah terkualifikasi dan berminat serius ke dua transaksi operasional berikutnya:
-
-```
-┌─────────────────────────────────┐
-│        MODUL 02: CRM            │
-│  Prospek berada di tahapan      │
-│  INTERESTED / NEGOTIATION       │
-└────────────────┬────────────────┘
-                 │
-       ┌──────────┴──────────┐
-       ▼                     ▼
-┌──────────────────┐  ┌──────────────────┐
-│ MODUL 03:        │  │ MODUL 04:        │
-│ TEST DRIVE       │  │ SALES SPK        │
-│ Penjadwalan sesi │  │ Kesepakatan harga│
-│ uji kendara unit │  │ & setor tanda jadi│
-│ mobil inventaris │  │ kunci unit mobil │
-└──────────────────┘  └──────────────────┘
-```
-
-1. **Ke Modul 03 (Manajemen Test Drive):**  
-   Saat konsumen di kolom `INTERESTED` ingin mencoba performa mobil di jalan raya, Sales menekan tombol **`[ Jadwalkan Test Drive ]`**. Data konsumen dan mobil yang diminati dari Modul 01 otomatis terisi, menyisakan buffer 2 jam antar-sesi sesuai Invariant `TC-DRV-01`.
-2. **Ke Modul 04 (Surat Pesanan Kendaraan / SPK & Booking):**  
-   Saat harga dan skema kredit disepakati di kolom `NEGOTIATION`, Sales menekan tombol **`[ Kunci Unit / Booking ]`**. Konsumen menyetorkan tanda jadi, status mobil di Modul 01 otomatis terkunci menjadi `RESERVED`, dan penerbitan berkas SPK dimulai.
+### 10.4 Kalender Agenda & Aktivitas Sales (`ActivitiesTab.tsx`)
+- Kalender harian/mingguan yang mengelompokkan rencana kontak (*scheduled follow-ups*) berdasarkan jam dan prioritas prospek.
 
 ---
 
-## 13. Audit Keselarasan terhadap Dokumen Acuan (Proposal PDF vs Rekayasa Sistem)
+## 11. Keamanan Data, Kontrol Akses & Kepatuhan Privasi (UU PDP & Audit Logging)
 
-1. **Selaras Penuh dengan Proposal PDF (`Kelompok 1 - AutoMobil.pdf`):**
-   - Bab 2.3.3 & 3.3 proposal PDF menetapkan keberadaan modul *Customer Relationship Management* yang mencakup fungsi: *Customer profile, registration, classification, inquiry, lead management, lead assignment, follow-up, sales pipeline, dan customer conversion tracking*.
-   - Bab 1.5 proposal PDF menetapkan peran pengguna *Sales* dan *Sales Manager*.
-2. **Ekstraksi Rekayasa Sistem Nyata Kita:**
-   - Proposal PDF hanya memuat bagan teks umum *Lead $\rightarrow$ Sold*. Dokumen rekayasa ini mewujudkannya menjadi **Papan Kanban Interaktif Nyata** yang memadukan dinamika **Sales Online vs Sales Offline**, dilengkapi tombol aksi cepat, integrasi WhatsApp satu-klik, transparansi sertifikasi inspeksi mobil, serta mesin pencocokan otomatis (*Wishlist Matching*) yang langsung terikat pada database inventaris mobil.
+Sebagai respons terhadap mandat **Undang-Undang Perlindungan Data Pribadi (UU No. 27 Tahun 2022)** di Indonesia:
+1. **Audit Logging Buka Kontak Pribadi (`AuditLog`):**  
+   Setiap kali staf sales mengklik tombol *Reveal Phone Number* pada rute `/api/crm/leads/{id}/reveal-contact`, backend mengeksekusi:
+   ```php
+   AuditLog::create([
+       'user_id' => $currentUser->id,
+       'action' => 'VIEW_CUSTOMER_PHONE',
+       'module' => 'CRM_PDP',
+       'record_id' => $leadId,
+       'payload' => json_encode([
+           'customerId' => $lead->customer_id,
+           'customerName' => $lead->customer?->full_name,
+       ]),
+       'ip_address' => request()->ip(),
+   ]);
+   ```
+   Tindakan ini memastikan seluruh akses ke data pribadi terekam permanen (*tamper-evident*).
+2. **Pencegahan Kebocoran Data Massal:**  
+   Pencabutan hak ekspor data (CSV/Excel) bagi staf penjualan biasa. Ekspor data hanya dapat dieksekusi oleh Administrator atau Sales Manager melalui controller `ReportsController@exportCsv`.
+
+---
+
+## 12. Titik Temu ke Modul Berikutnya (Handoff to Test Drive & SPK Booking)
+
+Saat prospek menunjukkan minat serius pada unit inventaris showroom:
+1. **Handoff ke Modul 03 (Test Drive Management):**  
+   Staf sales dapat menjadwalkan uji kendara langsung dari kartu prospek. Sistem memvalidasi ketersediaan armada mobil di Modul 01 dan menegakkan jeda buffer minimal 2 jam (Invariant `TC-DRV-01`).
+2. **Handoff ke Modul 04 (Sales Order, SPK & Booking):**  
+   Ketika tercapai kesepakatan harga di tahapan `NEGOTIATION`, sales menekan tombol *Booking Unit*. Konsumen menyetorkan tanda jadi, dan secara atomik unit mobil di Modul 01 terkunci menjadi `RESERVED` dengan Pessimistic Locking `lockForUpdate()` (Invariant `TC-INV-01 & TC-INV-02`).
+
+---
+
+## 13. Audit Keselarasan terhadap Dokumen Acuan (Proposal Akademik vs Implementasi Nyata)
+
+| Butir Spesifikasi Proposal Akademik (`docs/Kelompok 1 - AutoMobil.pdf`) | Status Implementasi Nyata (AutoMobil IMS Fullstack Laravel) |
+| :--- | :--- |
+| **Bab 2.3.3 & 3.3:** Modul CRM dengan fungsi customer profile, lead registration, inquiry, follow-up, & pipeline tracking. | **TERPENUHI LENGKAP & DIEKSPANSI:** Diterapkan melalui controller `CrmController`, service `CrmLeadService`, tabel Eloquent `customers`, `leads`, `inquiries`, `follow_ups`, serta Papan Kanban React 19 interaktif. |
+| **Bab 1.5:** Hak akses pengguna *Sales* dan *Sales Manager*. | **TERPENUHI LENGKAP:** Dibatasi ketat dengan Middleware `role:SALES,SALES_MANAGER,ADMIN` dan isolasi data per staf penjualan guna mencegah perebutan prospek. |
+| **Ekspansi Kebutuhan Showroom Nyata:** Pendaftaran kilat tamu langsung showroom (*Quick Walk-In*), Wishlist Auto-Matching, dan Kepatuhan UU PDP 2022. | **TERIMPLEMENTASI PENUH:** Fitur modal 30 detik untuk tamu lantai showroom, pencocokan stok mobil otomatis, serta pencatatan audit log pembukaan nomor kontak pribadi. |
 
 ---
 *Dokumen ini merupakan cetak biru rekayasa resmi Modul 02 AutoMobil IMS.*  
-*Disahkan oleh Tino (Tech Lead), Budi (Backend Lead), Farhan (Frontend Lead), dan Surya (Security Architect).*
+*Disahkan oleh Tino (Tech Lead), Budi (Backend Lead), Farhan (Frontend Lead), Deden (Database Lead), dan Surya (Security Architect).*

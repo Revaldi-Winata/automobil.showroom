@@ -4,95 +4,98 @@
 
 > **File Path:** `docs/update-feature/07_WORKSHOP_AND_SPARE_PARTS.md`  
 > **Status Dokumen:** Master Engineering Blueprint & Living Specification  
-> **Tanggal Rilis:** Oktober 2026 – Versi 1.0 (Work Order Atomik, Mutasi Suku Cadang, Rekondisi Internal Showroom, & Servis Rutin Konsumen)  
-> **Aktor & Peran:** Service Advisor (`SERVICE_ADVISOR`), Kepala Mekanik / Teknisi (`MECHANIC`), Staf Gudang Suku Cadang (`PARTS_STAFF`), Kasir Bengkel (`FINANCE`), dan Pelanggan Servis (`CUSTOMER`).
+> **Revisi Terakhir:** November 2026 – Versi 3.1 (Fullstack Laravel 11/12 Monolith Migration, Eloquent Schema, Invariants TC-WKS-01/02 Atomic Stock Deduction & Workshop Management Console)  
+> **Target Environment:** Localhost Windows Development (MySQL `autodealer_laravel_db`, Laravel 11/12, PHP 8.5, Vite + React 19, Tailwind CSS, shadcn UI)  
+> **Cakupan Bisnis:** Perintah Kerja Servis (Work Order), Alokasi Mekanik & Rekam Diagnostik Lapangan, Pemotongan Suku Cadang Atomik (Invariants TC-WKS-01 & TC-WKS-02), Peringatan Restock Otomatis (Low Stock Alerts), dan Pembagian Dua Jalur Kerja (Rekondisi Internal Mobil Showroom vs Servis Berkala Pelanggan).  
+> **Aktor & Peran Terlibat:** Service Advisor (`SERVICE_ADVISOR`), Kepala Mekanik & Teknisi Bengkel (`MECHANIC`), Staf Gudang Onderdil (`PARTS_STAFF`), Kasir Pembayaran Servis (`FINANCE`), dan Pelanggan Pemilik Kendaraan (`CUSTOMER`).
 
 ---
 
 ## DAFTAR ISI
 1. [Filosofi Bisnis: Dua Sayap Bengkel Showroom (Internal Rekondisi vs Layanan Konsumen)](#1-filosofi-bisnis-dua-sayap-bengkel-showroom-internal-rekondisi-vs-layanan-konsumen)
-2. [Hierarki Struktur Menu Sederhana & Wajar (Anti Over-Engineering)](#2-hierarki-struktur-menu-sederhana--wajar-anti-over-engineering)
-3. [Dua Jalur Perintah Kerja (Internal Showroom Work Order vs Eksternal Customer Service)](#3-dua-jalur-perintah-kerja-internal-showroom-work-order-vs-eksternal-customer-service)
+2. [Hierarki Struktur Menu & Antarmuka Dashboard Bengkel (Laravel Monolith Architecture)](#2-hierarki-struktur-menu--antarmuka-dashboard-bengkel-laravel-monolith-architecture)
+3. [Dua Jalur Perintah Kerja: Rekondisi Internal Showroom vs Servis Rutin Pelanggan](#3-dua-jalur-perintah-kerja-rekondisi-internal-showroom-vs-servis-rutin-pelanggan)
 4. [Siklus Hidup Perintah Kerja Bengkel (Work Order State Machine)](#4-siklus-hidup-perintah-kerja-bengkel-work-order-state-machine)
 5. [Integritas Transaksi Atomik Suku Cadang (Invariants TC-WKS-01 & TC-WKS-02)](#5-integritas-transaksi-atomik-suku-cadang-invariants-tc-wks-01--tc-wks-02)
-6. [Arsitektur Basis Data Relasional Bengkel & Spare Parts (MySQL / Prisma Schema)](#6-arsitektur-basis-data-relasional-bengkel--spare-parts-mysql--prisma-schema)
-7. [Penjadwalan Servis Berkala & Alokasi Stall Servis (Service Bay Allocation)](#7-penjadwalan-servis-berkala--alokasi-stall-servis-service-bay-allocation)
-8. [Struktur Faktur Biaya: Jasa Mekanik + Biaya Onderdil (Workshop Billing)](#8-struktur-faktur-biaya-jasa-mekanik--biaya-onderdil-workshop-billing)
-9. [Katalog Lengkap Endpoint REST API Backend Modul Bengkel](#9-katalog-lengkap-endpoint-rest-api-backend-modul-bengkel)
-10. [Matriks Pemisahan Wewenang (Segregation of Duties Lintas Peran Bengkel)](#10-matriks-pemisahan-wewenang-segregation-of-duties-lintas-peran-bengkel)
-11. [Keterhubungan Lintas Modul (Linkage to 01, 04, 05, & 08)](#11-keterhubungan-lintas-modul-linkage-to-01-04-05--08)
-12. [Audit Keselarasan terhadap Dokumen Acuan (Proposal PDF vs Rekayasa Sistem)](#12-audit-keselarasan-terhadap-dokumen-acuan-proposal-pdf-vs-rekayasa-sistem)
+6. [Sistem Peringatan Dini Stok Minimum & Riwayat Mutasi (Low Stock Alert & Stock Ledger)](#6-sistem-peringatan-dini-stok-minimum--riwayat-mutasi-low-stock-alert--stock-ledger)
+7. [Skema Basis Data Relasional Bengkel & Spare Parts (5 Tabel MySQL & Arsitektur Eloquent)](#7-skema-basis-data-relasional-bengkel--spare-parts-5-tabel-mysql--arsitektur-eloquent)
+8. [Implementasi Service Domain (WorkshopWorkOrderService)](#8-implementasi-service-domain-workshopworkorderservice)
+9. [Katalog Lengkap Endpoint REST API Backend Modul Bengkel & Suku Cadang (Laravel Routes)](#9-katalog-lengkap-endpoint-rest-api-backend-modul-bengkel--suku-cadang-laravel-routes)
+10. [Spesifikasi Tampilan Antarmuka Pengguna (React 19, Work Order Console & Parts Modal)](#10-spesifikasi-tampilan-antarmuka-pengguna-react-19-work-order-console--parts-modal)
+11. [Matriks Pemisahan Wewenang (Segregation of Duties Lintas Peran Bengkel)](#11-matriks-pemisahan-wewenang-segregation-of-duties-lintas-peran-bengkel)
+12. [Keterhubungan Lintas Modul (Cross-Module Linkage to 01, 04, 05 & 08)](#12-keterhubungan-lintas-modul-cross-module-linkage-to-01-04-05--08)
+13. [Audit Keselarasan terhadap Dokumen Acuan (Proposal Akademik vs Implementasi Nyata)](#13-audit-keselarasan-terhadap-dokumen-acuan-proposal-akademik-vs-implementasi-nyata)
 
 ---
 
 ## 1. Filosofi Bisnis: Dua Sayap Bengkel Showroom (Internal Rekondisi vs Layanan Konsumen)
 
-Pada ekosistem dealer terpadu, fasilitas bengkel (*workshop*) bukan sekadar tempat reparasi mobil rusak, melainkan memiliki **Dua Fungsi Strategis**:
+Pada ekosistem dealer modern AutoMobil IMS, fasilitas bengkel (*workshop*) bukan sekadar unit usaha reparasi mobil rusak, melainkan memegang **Dua Fungsi Vital**:
 
 ```
 ┌────────────────────────────────────────────────────────────────────────────────────────┐
-│                        DUA FUNGSI UTAMA BENGKEL SHOWROOM                               │
+│                        DUA SAYAP UTAMA BENGKEL SHOWROOM                                │
 ├──────────────────────────────────────────┬─────────────────────────────────────────────┤
-│ 1. SAYAP INTERNAL (SALON & REKONDISI)    │ 2. SAYAP EKSTERNAL (LAYANAN PURNA JUAL)     │
+│ SAYAP 1: INTERNAL RECONDITIONING (MODUL 01)│ SAYAP 2: AFTER-SALES SERVICE (MODUL 08)   │
 ├──────────────────────────────────────────┼─────────────────────────────────────────────┤
-│ • Fokus: Mempersiapkan mobil dagangan     │ • Fokus: Melayani mobil konsumen yang telah │
-│   showroom sebelum dipajang ke konsumen. │   dibeli di showroom (Modul 04).            │
+│ • Fokus: Mempersiapkan mobil dagangan     │ • Fokus: Merawat mobil konsumen yang telah  │
+│   showroom sebelum siap tayang di katalog.│   dibeli di showroom (Garansi & Servis Rutin)│
 │                                          │                                             │
-│ • Pekerjaan:                             │ • Pekerjaan:                                │
-│   - Poles bodi nano ceramic & salon debu │   - Servis berkala (1.000 KM, 10.000 KM)    │
-│   - Perbaikan baret minor hasil inspeksi │   - Klaim servis gratis garansi resmi dealer│
-│   - Ganti oli mesin & spooring/balancing │   - Penggantian suku cadang fast-moving     │
+│ • Jenis Pekerjaan:                       │ • Jenis Pekerjaan:                          │
+│   - Poles bodi nano ceramic & salon interior│ - Servis berkala (1.000 KM, 10.000 KM, dll)│
+│   - Perbaikan baret minor temuan inspeksi│   - Penggantian oli mesin & filter berkala  │
+│   - Spooring, balancing, & penggantian aki│  - Klaim perbaikan garansi dealer          │
 │                                          │                                             │
-│ • Pembebanan Biaya:                      │ • Pembebanan Biaya:                         │
-│   Beban biaya otomatis menambah HPP Modal│   Ditagihkan ke kasir konsumen tunai / klaim│
-│   Beli mobil dagangan di Modul 01 & 05.  │   garansi subsidi purna jual dealer.        │
+│ • Struktur Pembebanan Biaya:             │ • Struktur Pembebanan Biaya:                │
+│   Biaya jasa mekanik & suku cadang otomatis│ Ditagihkan ke konsumen via kasir Modul 05  │
+│   menambah struktur HPP modal beli unit. │ atau dibebankan ke pos biaya klaim garansi. │
 └──────────────────────────────────────────┴─────────────────────────────────────────────┘
 ```
 
 ---
 
-## 2. Hierarki Struktur Menu Sederhana & Wajar (Anti Over-Engineering)
+## 2. Hierarki Struktur Menu & Antarmuka Dashboard Bengkel (Laravel Monolith Architecture)
 
-Navigasi menu utama dirancang ringkas dengan nama **Bengkel & Servis** dan memuat **4 Submenu Terstruktur**:
+Navigasi modul bengkel dan suku cadang dipusatkan pada URL `/dashboard/workshop` melalui komponen `WorkshopManagementPage.tsx` dengan sistem 2 tab terpadu:
 
 ```
-[📂 BENGKEL & SERVIS] (Menu Navigasi Sidebar)
+[📂 BENGKEL & SERVIS] (Menu Sidebar Utama - DashboardLayout.tsx)
  │
- ├── 🛠️ 1. Perintah Kerja (WO)    (/dashboard/workshop/work-orders)
- │         ↳ Antrean Surat Perintah Kerja (SPK Bengkel): rekondisi internal mobil showroom
- │           maupun servis mobil konsumen, penugasan mekanik, dan monitoring durasi pengerjaan.
- │
- ├── 📅 2. Jadwal Servis          (/dashboard/workshop/appointments)
- │         ↳ Kalender booking servis berkala konsumen, pemilihan jam kedatangan, dan alokasi
- │           stall/bay mekanik agar tidak terjadi antrean menumpuk di bengkel.
- │
- ├── ⚙️ 3. Suku Cadang & Stok     (/dashboard/workshop/spare-parts)
- │         ↳ Manajemen inventaris onderdil (oli, filter, kampas rem, busi), pemotongan kuantitas
- │           stok otomatis saat WO selesai, dan peringatan batas minimum restock (*Safety Stock*).
- │
- └── 🧾 4. Faktur & Kasir Servis  (/dashboard/workshop/invoices)
-           ↳ Rincian tagihan jasa montir + suku cadang yang digunakan, verifikasi pembayaran kasir,
-           dan penerbitan riwayat servis digital (*Digital Service Record*).
+ └── 🛠️ Manajemen Bengkel & Servis (/dashboard/workshop)
+           ↳ Controller : WorkshopController@summary, getMechanics, getWorkOrders, store, addPart, start, complete, cancel
+                          SparePartsController@getCategories, index, show, store, adjustStock, getLowStockAlerts, getHistories
+           ↳ Komponen UI: resources/js/pages/dashboard/WorkshopManagementPage.tsx
+           │
+           ├── 🛠️ Tab 1: Perintah Kerja Servis (?tab=workOrders)
+           │         ↳ Monitoring antrean Surat Perintah Kerja (Work Order): status REQUESTED,
+           │           IN_PROGRESS, COMPLETED, CANCELLED, penugasan teknisi mekanik, input rincian
+           │           keluhan, pencatatan kilometer saat servis, dan rincian pemakaian onderdil.
+           │
+           └── ⚙️ Tab 2: Stok Suku Cadang      (?tab=spareParts)
+                     ↳ Inventarisasi onderdil fast-moving & slow-moving, pemotongan stok atomik (TC-WKS-01),
+                       peringatan batas minimum restock (TC-WKS-02), dan buku besar mutasi histori stok.
 ```
 
 ---
 
-## 3. Dua Jalur Perintah Kerja (Internal Showroom Work Order vs Eksternal Customer Service)
-
-Sistem membedakan jenis Surat Perintah Kerja (*Work Order / WO*) berdasarkan tujuannya:
+## 3. Dua Jalur Perintah Kerja: Rekondisi Internal Showroom vs Servis Rutin Pelanggan
 
 ```mermaid
 flowchart TD
-    subgraph JALUR_1 ["JALUR 1: REKONDISI INTERNAL SHOWROOM"]
-        A1["Hasil Inspeksi Fisik Modul 01:\nMobil Bekas Butuh Poles / Ganti Oli"] --> A2["Penerbitan WO Internal Otomatis\n(Status: INTERNAL_RECONDITIONING)"]
-        A2 --> A3["Teknisi Kerjakan Poles & Ganti Part"]
-        A3 --> A4["Biaya Jasa & Part Otomatis Menambah\nNilai Modal Beli Unit Mobil (HPP) di Modul 05!"]
+    subgraph JALUR_1["1. JALUR INTERNAL SHOWROOM (MODUL 01)"]
+        A1["Hasil Inspeksi Fisik Modul 01: Unit Butuh Poles Bodi / Ganti Filter"]
+        A2["Sistem Terbitkan Tiket WO Rekondisi Internal Showroom"]
+        A3["Teknisi Kerjakan Poles & Pasang Suku Cadang"]
+        A4["Biaya Jasa & Spare Part Otomatis Menambah Nilai HPP Modal Mobil di Modul 01/05!"]
+        A1 --> A2 --> A3 --> A4
     end
 
-    subgraph JALUR_2 ["JALUR 2: SERVIS BERKALA KONSUMEN"]
-        B1["Konsumen Datang Bawa Mobil / Booking Online"] --> B2["Service Advisor (SA) Terbitkan WO Servis\n(Status: CUSTOMER_REPAIR)"]
-        B2 --> B3["Teknisi Eksekusi Servis Sesuai Keluhan"]
-        B3 --> B4["Kasir Cetak Faktur Tagihan ke Konsumen\n(Atau Klaim Garansi Gratis Servis)"]
+    subgraph JALUR_2["2. JALUR SERVIS PELANGGAN (MODUL 08)"]
+        B1["Konsumen Datang Bawa Mobil / Janji Servis Berkala"]
+        B2["Service Advisor Input Keluhan & Terbitkan WO Servis"]
+        B3["Teknisi Lakukan Diagnostik, Servis & Ganti Spare Part"]
+        B4["Kasir Modul 05 Terbitkan Faktur Pembayaran Servis ke Pelanggan"]
+        B1 --> B2 --> B3 --> B4
     end
 ```
 
@@ -100,314 +103,252 @@ flowchart TD
 
 ## 4. Siklus Hidup Perintah Kerja Bengkel (Work Order State Machine)
 
-Setiap pengerjaan bengkel dipantau melalui 5 tahapan transisi:
+Setiap pengerjaan bengkel dikelola melalui mesin status yang terpantau secara transparan:
 
 ```mermaid
 stateDiagram-v2
-    [*] --> DRAFT_ESTIMATE : Service Advisor Input Keluhan & Estimasi Biaya
+    [*] --> REQUESTED : SA Terbitkan SPK Bengkel (Input Keluhan & Odometer)
     
-    DRAFT_ESTIMATE --> APPROVED : Pelanggan / Manajer Setuju Estimasi Pengerjaan
+    REQUESTED --> IN_PROGRESS : Mekanik Mulai Kerja (Stok Suku Cadang Terpotong Atomik)
+    REQUESTED --> CANCELLED : Batal Servis Sebelum Dikerjakan
     
-    APPROVED --> IN_PROGRESS : Mekanik Mulai Bekerja di Bay Servis (Stall)
+    IN_PROGRESS --> COMPLETED : Pekerjaan Beres (Catat Hasil Diagnostik & Biaya Jasa Mekanik)
+    IN_PROGRESS --> CANCELLED : Pengerjaan Dibatalkan (Stok Suku Cadang Dipulihkan Otomatis / Reversal)
     
-    IN_PROGRESS --> QUALITY_CHECK : Pengerjaan Selesai, Kepala Bengkel Test Drive Akhir
-    
-    QUALITY_CHECK --> COMPLETED : QC Lolos! Kuantitas Suku Cadang Terpotong Atomik
-    
-    COMPLETED --> INVOICED : Faktur Terbit & Lunas di Kasir
-    
-    DRAFT_ESTIMATE --> CANCELLED : Pelanggan Batal Servis
+    COMPLETED --> [*] : Tagihan Masuk ke Kasir / HPP Showroom
     CANCELLED --> [*]
-    INVOICED --> [*]
 ```
+
+### Rincian Kriteria Tahapan:
+1. **`REQUESTED` (Permintaan Servis):** Service Advisor menerima mobil, mencatat kilometer saat masuk (`current_mileage`), mencatat keluhan konsumen (`customer_complaint`), dan menugaskan teknisi mekanik.
+2. **`IN_PROGRESS` (Pengerjaan Berlangsung):** Teknisi menekan tombol *Mulai Servis*. Pada detik ini, seluruh suku cadang yang telah ditambahkan ke dalam daftar WO **secara atomik dipotong dari gudang suku cadang** (menegakkan Invariant `TC-WKS-01`).
+3. **`COMPLETED` (Pekerjaan Selesai):** Teknisi mencatat hasil diagnostik (`diagnostic_result`), tindakan yang dilakukan (`actions_taken`), dan biaya jasa montir (`labor_cost`). Total tagihan (`total_cost`) dihitung otomatis sebagai akumulasi jasa + suku cadang.
+4. **`CANCELLED` (Pekerjaan Dibatalkan):** Bila terjadi pembatalan saat status sudah `IN_PROGRESS`, sistem **secara otomatis mengembalikan (*rollback / reversal*) kuantitas stok suku cadang** ke gudang dan mencatat riwayat pembatalan (menegakkan Invariant `TC-WKS-02`).
 
 ---
 
 ## 5. Integritas Transaksi Atomik Suku Cadang (Invariants TC-WKS-01 & TC-WKS-02)
 
-Sebagai proteksi integritas inventaris fisik onderdil di gudang, sistem memberlakukan **Transaksi Atomik Wajib (`prisma.$transaction`)**:
+Penggunaan suku cadang dilindungi oleh transaksi database dengan Pessimistic Locking `lockForUpdate()` di dalam `WorkshopWorkOrderService`:
 
-```mermaid
-sequenceDiagram
-    autonumber
-    actor M as Teknisi / Service Advisor
-    participant API as Backend Controller (/workshop/work-orders/:id/complete)
-    participant TX as Prisma Database Transaction
-    participant PRT as Tabel SparePart
-    participant WO as Tabel WorkOrder
-    participant LOG as Tabel SparePartMutation
-    
-    M->>API: PATCH /work-orders/WO-045/complete
-    API->>TX: Buka prisma.$transaction (ACID Isolation Boundary)
-    
-    loop Untuk Setiap Suku Cadang yang Dipakai (e.g. 4 Liter Oli Shell 5W-30)
-        TX->>PRT: SELECT stockQuantity, minStockThreshold FROM SparePart WHERE id = partId FOR UPDATE
-        
-        alt Stok Gudang < Kuantitas yang Dibutuhkan
-            PRT-->>TX: Stok Tersedia = 2 (Dibutuhkan 4)
-            TX-->>API: ROLLBACK TRANSAKSI! Throw ConflictException ("INSUFFICIENT_SPARE_PART_STOCK")
-            API-->>M: Tampilkan Toast Merah: "Gagal Selesai! Stok Oli di Gudang Tidak Cukup."
-        else Stok Gudang Cukup
-            TX->>PRT: UPDATE SparePart SET stockQuantity = stockQuantity - 4
-            TX->>LOG: INSERT SparePartMutation (Type: USAGE_WORK_ORDER, Qty: -4)
-            
-            opt Jika Sisa Stok <= minStockThreshold
-                TX-->>TX: Trigger Event: spare_part.low_stock_warning (Alert Restock Gudang)
-            end
-        end
-    end
-    
-    TX->>WO: UPDATE WorkOrder SET status = 'COMPLETED', completedAt = NOW()
-    TX-->>API: Transaksi Commit Berhasil 100%
-    API-->>M: Tampilkan Toast Hijau: "Work Order Selesai! Stok Terpotong Akurat."
+### 5.1 Invariant TC-WKS-01 (Pemotongan Stok Atomik)
+- Saat status WO dialihkan ke `IN_PROGRESS` atau saat part baru ditambahkan pada WO yang sedang berjalan:
+  - Sistem mengunci baris suku cadang terkait (`SparePart::lockForUpdate()`).
+  - Sistem memeriksa ketersediaan stok: Jika `stock_quantity < quantity`, sistem seketika melempar pengecualian `ConflictHttpException: INSUFFICIENT_SPARE_PART_STOCK`.
+  - Jika stok cukup, kuantitas dikurangi secara atomik dan dicatat ke dalam buku besar mutasi `SparePartStockHistory` bertipe `CONSUMPTION_WORK_ORDER`.
+
+### 5.2 Invariant TC-WKS-02 (Pemulihan Stok saat Pembatalan / Reversal)
+- Jika WO yang sedang `IN_PROGRESS` dibatalkan (`WorkshopController@cancel`):
+  - Sistem menelusuri seluruh suku cadang yang telah dipotong pada tabel `work_order_parts`.
+  - Sistem mengembalikan kuantitas fisik ke master tabel `spare_parts`.
+  - Sistem mencatat mutasi pengembalian ke `SparePartStockHistory` bertipe `RESTOCK` dengan referensi nota *"Reversal pembatalan Work Order"*.
+
+---
+
+## 6. Sistem Peringatan Dini Stok Minimum & Riwayat Mutasi (Low Stock Alert & Stock Ledger)
+
+Gudang suku cadang dilengkapi sistem peringatan dini otomatis (*Safety Stock Warning*):
+1. **Low Stock Scope (`SparePart::scopeLowStock`):**  
+   Query otomatis menyaring seluruh onderdil yang memiliki sisa stok berada di bawah batas minimum:
+   $$\text{stock\_quantity} \le \text{min\_stock\_threshold}$$
+2. **Visual Alert Banner pada UI:**  
+   Tab suku cadang menampilkan kotak peringatan berwarna kuning/amber yang merinci suku cadang mana saja yang wajib segera dipesan ulang (*re-order*) ke distributor.
+3. **Audit Trail Mutasi (Buku Besar Stok):**  
+   Setiap pertambahan atau pengurangan kuantitas onderdil (baik akibat pengerjaan WO, restock distributor, maupun koreksi stok opname fisik) wajib terekam pada tabel `spare_part_stock_histories` lengkap dengan delta jumlah dan saldo akhir.
+
+---
+
+## 7. Skema Basis Data Relasional Bengkel & Spare Parts (5 Tabel MySQL & Arsitektur Eloquent)
+
+Seluruh nama tabel, kolom, indeks, dan relasi menggunakan **100% Bahasa Inggris murni** sesuai amanat `AGENTS.md`.
+
+### 7.1 Definisi Tabel MySQL (DDL)
+
+```sql
+-- 1. Tabel Kategori Suku Cadang (Spare Part Categories)
+CREATE TABLE `spare_part_categories` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `name` VARCHAR(100) NOT NULL UNIQUE, -- e.g. Oli & Pelumas, Filter, Pengereman, Mesin
+  `description` TEXT NULL,
+  `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 2. Tabel Master Suku Cadang (Spare Parts Master)
+CREATE TABLE `spare_parts` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `part_number` VARCHAR(50) NOT NULL UNIQUE,   -- e.g. OIL-5W30-SN, BRK-PAD-INNOVA
+  `name` VARCHAR(150) NOT NULL,
+  `category_id` BIGINT UNSIGNED NOT NULL,
+  `stock_quantity` INT NOT NULL DEFAULT 0,
+  `min_stock_threshold` INT NOT NULL DEFAULT 5, -- Ambang batas peringatan restock
+  `unit_price` DECIMAL(15, 2) NOT NULL,
+  `unit_of_measure` VARCHAR(20) NOT NULL DEFAULT 'PCS', -- PCS, LITER, SET
+  `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  INDEX `idx_spare_parts_category` (`category_id`),
+  CONSTRAINT `fk_spare_parts_category` FOREIGN KEY (`category_id`) REFERENCES `spare_part_categories` (`id`) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 3. Tabel Riwayat Mutasi Stok Gudang (Stock History Ledger)
+CREATE TABLE `spare_part_stock_histories` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `spare_part_id` BIGINT UNSIGNED NOT NULL,
+  `type` ENUM('INITIAL', 'RESTOCK', 'CONSUMPTION_WORK_ORDER', 'ADJUSTMENT', 'SCRAP') NOT NULL,
+  `quantity_delta` INT NOT NULL,               -- Positif (masuk) atau Negatif (keluar)
+  `balance_after` INT NOT NULL,                -- Sisa saldo fisik setelah mutasi
+  `reference_note` VARCHAR(255) NULL,
+  `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  INDEX `idx_part_stock_histories_part` (`spare_part_id`),
+  CONSTRAINT `fk_part_stock_histories_part` FOREIGN KEY (`spare_part_id`) REFERENCES `spare_parts` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 4. Tabel Surat Perintah Kerja Servis (Work Orders / WO)
+CREATE TABLE `work_orders` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `order_number` VARCHAR(50) NOT NULL UNIQUE,  -- WO-YYYYMMDD-XXXX
+  `customer_id` BIGINT UNSIGNED NOT NULL,
+  `vehicle_id` BIGINT UNSIGNED NOT NULL,
+  `assigned_mechanic_id` BIGINT UNSIGNED NULL,
+  `current_mileage` INT NOT NULL,              -- Odometer mobil saat masuk bengkel
+  `customer_complaint` TEXT NOT NULL,          -- Keluhan awal konsumen / catatan salon
+  `diagnostic_result` TEXT NULL,               -- Temuan mekanik
+  `actions_taken` TEXT NULL,                   -- Penanganan yang dilakukan
+  `labor_cost` DECIMAL(15, 2) NOT NULL DEFAULT 0.00,
+  `parts_cost` DECIMAL(15, 2) NOT NULL DEFAULT 0.00,
+  `total_cost` DECIMAL(15, 2) NOT NULL DEFAULT 0.00,
+  `status` ENUM('REQUESTED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED') NOT NULL DEFAULT 'REQUESTED',
+  `scheduled_date` DATETIME NOT NULL,
+  `completed_at` DATETIME NULL,
+  `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  INDEX `idx_work_orders_status` (`status`),
+  INDEX `idx_work_orders_customer` (`customer_id`),
+  INDEX `idx_work_orders_vehicle` (`vehicle_id`),
+  INDEX `idx_work_orders_mechanic` (`assigned_mechanic_id`),
+  CONSTRAINT `fk_work_orders_customer` FOREIGN KEY (`customer_id`) REFERENCES `customers` (`id`) ON DELETE RESTRICT,
+  CONSTRAINT `fk_work_orders_vehicle` FOREIGN KEY (`vehicle_id`) REFERENCES `vehicles` (`id`) ON DELETE RESTRICT,
+  CONSTRAINT `fk_work_orders_mechanic` FOREIGN KEY (`assigned_mechanic_id`) REFERENCES `users` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 5. Tabel Rincian Pemakaian Suku Cadang WO (Work Order Parts)
+CREATE TABLE `work_order_parts` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `work_order_id` BIGINT UNSIGNED NOT NULL,
+  `spare_part_id` BIGINT UNSIGNED NOT NULL,
+  `quantity` INT NOT NULL DEFAULT 1,
+  `unit_price` DECIMAL(15, 2) NOT NULL,
+  `subtotal` DECIMAL(15, 2) NOT NULL,
+  `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  INDEX `idx_wo_parts_order` (`work_order_id`),
+  INDEX `idx_wo_parts_part` (`spare_part_id`),
+  CONSTRAINT `fk_wo_parts_order` FOREIGN KEY (`work_order_id`) REFERENCES `work_orders` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_wo_parts_part` FOREIGN KEY (`spare_part_id`) REFERENCES `spare_parts` (`id`) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 ```
 
 ---
 
-## 6. Arsitektur Basis Data Relasional Bengkel & Spare Parts (MySQL / Prisma Schema)
+## 8. Implementasi Service Domain (WorkshopWorkOrderService)
 
-Berikut adalah skema tabel modul bengkel dalam Prisma ORM:
-
-```prisma
-// ==========================================
-// MODUL 07: BENGKEL, SERVIS & SUKU CADANG
-// ==========================================
-
-enum WorkOrderType {
-  INTERNAL_RECONDITIONING // Rekondisi unit dagangan showroom (Modul 01)
-  CUSTOMER_REGULAR_SERVICE // Servis berkala konsumen (Ganti oli, tune up)
-  CUSTOMER_HEAVY_REPAIR   // Turun mesin, perbaikan transmisi, cat bodi
-  WARRANTY_CLAIM          // Klaim garansi gratis purna jual (Modul 08)
-}
-
-enum WorkOrderStatus {
-  DRAFT_ESTIMATE          // Draf estimasi biaya awal
-  APPROVED                // Disetujui untuk dikerjakan
-  IN_PROGRESS             // Sedang dikerjakan teknisi di stall bay
-  QUALITY_CHECK           // Uji jalan & inspeksi akhir kepala bengkel
-  COMPLETED               // Pekerjaan tuntas & part terpotong atomik
-  INVOICED                // Faktur kasir terbit & lunas
-  CANCELLED               // Batal dikerjakan
-}
-
-enum SparePartCategory {
-  LUBRICANT_OIL           // Oli mesin, oli gardan, minyak rem
-  FAST_MOVING_FILTER      // Filter oli, filter udara, filter AC
-  BRAKE_SYSTEM            // Kampas rem depan/belakang, piringan cakram
-  IGNITION_ELECTRICAL     // Busi, aki, sekring, bohlam lampu
-  SUSPENSION_TIRES        // Shockbreaker, ban, tie rod, bushing
-  BODY_ACCESSORIES        // Wiper, kaca spion, detailing coating
-}
-
-enum PartMutationType {
-  INITIAL_STOCK           // Stok awal migrasi
-  PURCHASE_RECEIPT        // Kulakan pengadaan onderdil baru masuk
-  USAGE_WORK_ORDER        // Terpakai pada pengerjaan Work Order
-  RETURN_DAMAGE           // Retur rusak ke supplier
-  AUDIT_CORRECTION        // Penyesuaian selisih stok opname
-}
-
-// 1. Data Induk Suku Cadang Gudang
-model SparePart {
-  id                      Int                 @id @default(autoincrement())
-  partNumber              String              @unique @db.VarChar(50) // e.g. "PART-OIL-5W30-01"
-  partName                String              @db.VarChar(150) // e.g. "Toyota Motor Oil Synthetic 5W-30 (1L)"
-  category                SparePartCategory   @default(LUBRICANT_OIL)
-  unitOfMeasure           String              @db.VarChar(20) // "LITER", "PCS", "SET", "BOTOL"
-  
-  // Nilai Finansial
-  costPrice               Decimal             @db.Decimal(15, 2) // Modal beli kulakan gudang
-  sellingPrice            Decimal             @db.Decimal(15, 2) // Harga jual ke konsumen
-  
-  // Kuantitas & Batas Restock (TC-WKS-02)
-  stockQuantity           Int                 @default(0) // Kuantitas fisik di rak
-  minStockThreshold       Int                 @default(5) // Batas minimum peringatan restock
-  rackLocation            String?             @db.VarChar(50) // e.g. "RAK-B-04"
-  
-  // Relasi Riwayat
-  workOrderItems          WorkOrderItem[]
-  mutations               SparePartMutation[]
-  
-  createdAt               DateTime            @default(now())
-  updatedAt               DateTime            @updatedAt
-
-  @@index([partNumber])
-  @@index([category])
-}
-
-// 2. Berkas Surat Perintah Kerja Bengkel (Work Order)
-model WorkOrder {
-  id                      Int                 @id @default(autoincrement())
-  workOrderNumber         String              @unique @db.VarChar(50) // e.g. "WO-202610-0082"
-  orderType               WorkOrderType       @default(CUSTOMER_REGULAR_SERVICE)
-  status                  WorkOrderStatus     @default(DRAFT_ESTIMATE)
-  
-  // Tautan Mobil (Bisa Mobil Inventaris 01 atau Mobil Konsumen)
-  vehicleId               Int?                // Terisi jika unit dagangan showroom (Internal Reconditioning)
-  vehicle                 Vehicle?            @relation(fields: [vehicleId], references: [id])
-  customerId              Int?                // Terisi jika mobil milik konsumen
-  customer                Customer?           @relation(fields: [customerId], references: [id])
-  customerVehiclePlate    String?             @db.VarChar(20) // Plat nomor mobil konsumen (e.g. "B 1982 KZZ")
-  odometerReading         Int                 // KM saat mobil masuk bengkel
-  
-  // Penugasan Staf Bengkel
-  serviceAdvisorId        Int
-  serviceAdvisor          User                @relation("ServiceAdvisorOrders", fields: [serviceAdvisorId], references: [id])
-  leadMechanicId          Int?
-  leadMechanic            User?               @relation("LeadMechanicAssignments", fields: [leadMechanicId], references: [id])
-  serviceBayNumber        String?             @db.VarChar(20) // e.g. "STALL-03"
-  
-  // Keluhan & Diagnosa
-  customerComplaints      String              @db.Text // Keluhan konsumen (e.g. "Rem berdecit, AC kurang dingin")
-  technicianDiagnosis     String?             @db.Text // Hasil cek teknisi
-  
-  // Komponen Biaya Finansial
-  laborCostEstimate       Decimal             @default(0) @db.Decimal(15, 2) // Biaya jasa mekanik
-  partsCostEstimate       Decimal             @default(0) @db.Decimal(15, 2) // Total biaya suku cadang
-  totalInvoiceAmount      Decimal             @default(0) @db.Decimal(15, 2) // Total tagihan
-  
-  items                   WorkOrderItem[]
-  
-  startedAt               DateTime?
-  completedAt             DateTime?
-  createdAt               DateTime            @default(now())
-  updatedAt               DateTime            @updatedAt
-
-  @@index([workOrderNumber])
-  @@index([status])
-  @@index([serviceAdvisorId])
-}
-
-// 3. Rincian Suku Cadang yang Digunakan pada WO
-model WorkOrderItem {
-  id                      Int                 @id @default(autoincrement())
-  workOrderId             Int
-  workOrder               WorkOrder           @relation(fields: [workOrderId], references: [id], onDelete: Cascade)
-  sparePartId             Int
-  sparePart               SparePart           @relation(fields: [sparePartId], references: [id])
-  
-  quantityUsed            Int                 @default(1)
-  unitPriceAtTime         Decimal             @db.Decimal(15, 2) // Harga part saat WO dibuat
-  subtotal                Decimal             @db.Decimal(15, 2)
-
-  @@index([workOrderId])
-  @@index([sparePartId])
-}
-
-// 4. Riwayat Mutasi Suku Cadang (Audit Trail Logistik)
-model SparePartMutation {
-  id                      Int                 @id @default(autoincrement())
-  sparePartId             Int
-  sparePart               SparePart           @relation(fields: [sparePartId], references: [id])
-  mutationType            PartMutationType
-  quantityChange          Int                 // Nilai minus jika terpakai, plus jika kulakan
-  resultingStock          Int                 // Sisa stok akhir setelah mutasi
-  notes                   String?             @db.VarChar(255) // e.g. "Dipakai pada WO-202610-0082"
-  performedByUserId       Int
-  performedByUser         User                @relation(fields: [performedByUserId], references: [id])
-  createdAt               DateTime            @default(now())
-
-  @@index([sparePartId])
-}
-```
+Domain service `App\Services\WorkshopWorkOrderService.php` mengelola seluruh alur kerja atomik:
+- `createWorkOrder(array $data, User $currentUser)`: Menerbitkan nomor WO terstandarisasi (`WO-YYYYMMDD-XXXX`) dengan status awal `REQUESTED`.
+- `addPartToWorkOrder(int $workOrderId, array $data, User $currentUser)`: Memvalidasi kecukupan stok, mengurangi kuantitas secara atomik jika WO sudah berjalan, mencatat histori mutasi, serta memperbarui akumulasi `parts_cost` dan `total_cost`.
+- `startWorkOrder(int $workOrderId, User $currentUser)`: Memulai pengerjaan mekanik, memotong seluruh stok onderdil yang terdaftar secara atomik (`TC-WKS-01`), dan mengubah status menjadi `IN_PROGRESS`.
+- `completeWorkOrder(int $workOrderId, array $data, User $currentUser)`: Mencatat biaya jasa montir, diagnostik akhir, tindakan teknis, dan jam selesai `completed_at`.
+- `cancelWorkOrder(int $workOrderId, User $currentUser)`: Mengembalikan seluruh stok onderdil yang sempat dipotong (*reversal stock*) dan mencatat alasan pembatalan (`TC-WKS-02`).
 
 ---
 
-## 7. Penjadwalan Servis Berkala & Alokasi Stall Servis (Service Bay Allocation)
+## 9. Katalog Lengkap Endpoint REST API Backend Modul Bengkel & Suku Cadang (Laravel Routes)
 
-Bengkel dealer AutoMobil memiliki 6 fasilitas stall kerja fisik:
-- `STALL-01 s/d STALL-03`: Stall Servis Cepat (*Express Maintenance* $\le 60$ menit: ganti oli, filter, rotasi ban).
-- `STALL-04 & STALL-05`: Stall Perbaikan Berat (*Heavy Repair*: turun mesin, servis transmisi matik, perbaikan rem).
-- `STALL-06`: Stall Salon & Detailing (*Poles Bodi Nano Ceramic, Interior Detailing*).
+Seluruh rute didefinisikan dalam `routes/api.php` di bawah pengawasan otentikasi Sanctum:
 
-Sistem penjadwalan secara otomatis mencocokkan jenis keluhan konsumen dengan ketersediaan stall dan jam kosong mekanik, sehingga tidak terjadi penumpukan mobil di halaman parkir bengkel.
-
----
-
-## 8. Struktur Faktur Biaya: Jasa Mekanik + Biaya Onderdil (Workshop Billing)
-
-Faktur bengkel diterbitkan transparan dan memisahkan dengan jelas antara komponen jasa dan onderdil:
-
-```text
-================================================================================
-FAKTUR BENGKEL RESMI AUTOMOBIL: INV-WKS-202610-0091
-Pelanggan : Bpk. Hendra Gunawan | Mobil: Honda HR-V 2022 (Plat: B 1822 KZZ)
-================================================================================
-A. RINCIAN PENGGANTIAN SUKU CADANG (SPARE PARTS)
-   1. Toyota Motor Oil Synthetic 5W-30 (4 Liter @ Rp 125.000) : Rp 500.000
-   2. Filter Oli Asli Honda (1 Pcs)                           : Rp  55.000
-   3. Filter Udara Kabin / AC (1 Pcs)                         : Rp 120.000
-   -----------------------------------------------------------------------------
-   SUBTOTAL SUKU CADANG                                       : Rp 675.000
-
-B. BIAYA JASA MEKANIK (LABOR CHARGES)
-   1. Jasa Servis Berkala Paket 20.000 KM                     : Rp 250.000
-   2. Jasa Pembersihan Rem 4 Roda & Engine Degreaser          : Rp 150.000
-   -----------------------------------------------------------------------------
-   SUBTOTAL JASA MEKANIK                                      : Rp 400.000
-
-TOTAL TAGIHAN BENGKEL                                         : Rp 1.075.000
-(Status: LUNAS DI KASIR - PEMBAYARAN TRANSFER BCA GIRO DEALER)
-================================================================================
-```
-
----
-
-## 9. Katalog Lengkap Endpoint REST API Backend Modul Bengkel
-
-Seluruh endpoint pada backend NestJS dikelompokkan di bawah basis path `/api/workshop`:
-
-| Metode | Endpoint Path | Role Guard | Deskripsi & Fungsi |
+| Metode | URL Endpoint | Autentikasi / Guard | Deskripsi & Fungsi Operasional |
 | :--- | :--- | :--- | :--- |
-| `POST` | `/work-orders` | `SERVICE_ADVISOR`, `ADMIN` | Membuat Surat Perintah Kerja (WO) baru (Internal Showroom / Konsumen). |
-| `GET` | `/work-orders` | Staf Bengkel, `ADMIN` | Daftar antrean WO dengan filter status (`IN_PROGRESS`, `QUALITY_CHECK`, dll). |
-| `PATCH`| `/work-orders/:id/assign` | `SERVICE_ADVISOR`, `ADMIN` | Menugaskan mekanik dan nomor stall bay pengerjaan. |
-| `POST` | `/work-orders/:id/parts` | `MECHANIC`, `PARTS_STAFF` | Menambahkan pemakaian suku cadang ke dalam rincian WO. |
-| `PATCH`| `/work-orders/:id/complete`| `MECHANIC`, `ADMIN` | **Eksekusi Atomik:** Menyelesaikan WO, memotong stok gudang, & trigger alert restock. |
-| `GET` | `/spare-parts` | Staf Bengkel, `ADMIN` | Katalog daftar onderdil, lokasi rak, sisa kuantitas, dan alert stok menipis. |
-| `POST` | `/spare-parts` | `PARTS_STAFF`, `ADMIN` | Menambahkan master suku cadang baru atau kulakan barang masuk gudang. |
-| `GET` | `/service-appointments` | Staf Bengkel, `ADMIN` | Jadwal kalender booking servis berkala konsumen showroom. |
-| `POST` | `/service-appointments` | `CRM_ADMIN`, `SERVICE_ADVISOR`| Mendaftarkan janji temu servis berkala baru dari konsumen. |
+| `GET`  | `/api/workshop/summary` | Sanctum Auth | Ringkasan telemetri bengkel (jumlah WO aktif, mekanik, selesai). |
+| `GET`  | `/api/workshop/mechanics` | Sanctum Auth | Mengambil daftar staf mekanik yang aktif bertugas di bengkel. |
+| `GET`  | `/api/workshop/work-orders` | Sanctum Auth | Mengambil daftar Surat Perintah Kerja (terfilter status dan tanggal). |
+| `GET`  | `/api/workshop/work-orders/{id}`| Sanctum Auth | Mengambil detail WO, onderdil yang dipasang, keluhan, dan mekanik. |
+| `POST` | `/api/workshop/work-orders` | Sanctum Auth | Mendaftarkan SPK Bengkel baru (rekondisi internal / servis konsumen). |
+| `POST` | `/api/workshop/work-orders/{id}/parts` | Sanctum Auth | Menambahkan pemakaian suku cadang ke dalam WO secara atomik. |
+| `PATCH`| `/api/workshop/work-orders/{id}/start` | Sanctum Auth | Memulai pengerjaan WO & memotong stok onderdil secara atomik (TC-WKS-01). |
+| `PATCH`| `/api/workshop/work-orders/{id}/complete` | Sanctum Auth | Menyelesaikan pengerjaan WO & menghitung total biaya akhir. |
+| `PATCH`| `/api/workshop/work-orders/{id}/cancel` | Sanctum Auth | Membatalkan WO & memulihkan stok onderdil ke gudang (TC-WKS-02). |
+| `GET`  | `/api/spare-parts/categories` | Sanctum Auth | Daftar master kategori suku cadang. |
+| `POST` | `/api/spare-parts/categories` | Sanctum Auth | Menambahkan kategori onderdil baru. |
+| `GET`  | `/api/spare-parts/alerts/low-stock` | Sanctum Auth | Mengambil daftar onderdil yang sisa stoknya kritis (di bawah threshold). |
+| `GET`  | `/api/spare-parts/histories` | Sanctum Auth | Buku besar riwayat mutasi keluar/masuk suku cadang (*audit ledger*). |
+| `GET`  | `/api/spare-parts` | Sanctum Auth | Mengambil katalog inventaris suku cadang (pencarian kode/nama). |
+| `GET`  | `/api/spare-parts/{id}` | Sanctum Auth | Detail spesifikasi suku cadang, stok fisik, & harga satuan. |
+| `POST` | `/api/spare-parts` | Sanctum Auth | Mendaftarkan master suku cadang baru ke dalam gudang dealer. |
+| `POST` | `/api/spare-parts/{id}/adjust-stock` | Sanctum Auth | Koreksi penyesuaian stok opname fisik gudang dengan catatan alasan. |
 
 ---
 
-## 10. Matriks Pemisahan Wewenang (Segregation of Duties Lintas Peran Bengkel)
+## 10. Spesifikasi Tampilan Antarmuka Pengguna (React 19, Work Order Console & Parts Modal)
 
-| Tindakan Operasional Bengkel | Service Advisor (SA) | Teknisi / Mekanik | Staf Gudang Part | Kasir Bengkel (`FINANCE`) |
-| :--- | :---: | :---: | :---: | :---: |
-| **Penerimaan Mobil & Input Keluhan** | **Eksekutor Tunggal** | - | - | - |
-| **Diagnosa & Eksekusi Pengerjaan** | Dampingi | **Eksekutor Utama** | - | - |
-| **Pengambilan Suku Cadang di Gudang** | Input Permintaan | Ambil Fisik | **Validasi & Serah Part**| - |
-| **Selesaikan WO & Mutasi Stok Atomik** | Supervisi | **Eksekutor Sistem** | Verifikasi Sisa | - |
-| **Pengadaan & Kulakan Suku Cadang** | - | - | **Eksekutor Gudang** | Approval Biaya |
-| **Penerimaan Pembayaran Faktur Servis**| Dilarang | Dilarang | Dilarang | **Otoritas Kasir** |
+Antarmuka dibangun dengan **React 19**, **TanStack Query**, dan **shadcn UI** pada komponen `resources/js/pages/dashboard/WorkshopManagementPage.tsx`:
+
+### 10.1 Papan Konsol Perintah Kerja Servis (`workOrders` Tab)
+- **Status Filter Chips:** Tombol filter cepat `[ SEMUA ]`, `[ MENUNGGU (REQUESTED) ]`, `[ DALAM PENGERJAAN (IN_PROGRESS) ]`, `[ SELESAI (COMPLETED) ]`, dan `[ BATAL (CANCELLED) ]`.
+- **Aksi Cepat Kartu WO:**
+  - Tombol `[ Mulai Kerja ]`: Memanggil rute `/start`, memicu Invariant `TC-WKS-01`.
+  - Tombol `[ + Tambah Onderdil ]`: Membuka modal pemilihan suku cadang dengan input kuantitas.
+  - Tombol `[ Selesaikan Servis ]`: Membuka modal input biaya jasa mekanik, ringkasan diagnostik, dan kilometer akhir.
+  - Tombol `[ Batalkan ]`: Konfirmasi pembatalan yang memulihkan stok otomatis.
+
+### 10.2 Manajemen Inventaris Suku Cadang (`spareParts` Tab)
+- **Kotak Peringatan Stok Kritis (Low Stock Warning Banner):** Menampilkan daftar part yang stoknya $\le$ minimum threshold.
+- **Tabel Suku Cadang:** Menampilkan kode part, nama part, kategori, sisa stok (dengan badge hijau jika aman, merah jika kritis), harga satuan rupiah, dan tombol `[ Koreksi Stok ]`.
+- **Modal Mutasi Stok (`isAdjustStockOpen`):** Input jumlah delta (+/-) dan catatan keterangan opname fisik.
+- **Dialog Riwayat Mutasi (`isHistoryOpen`):** Menampilkan buku besar jejak audit pemakaian part per nomor WO.
 
 ---
 
-## 11. Keterhubungan Lintas Modul (Linkage to 01, 04, 05, & 08)
+## 11. Matriks Pemisahan Wewenang (Segregation of Duties Lintas Peran Bengkel)
 
-```mermaid
-flowchart LR
-    M1["MODUL 01: INVENTARIS\n(Mobil Bekas Butuh Poles/Servis)"] ==>|Terbitkan Internal WO| M7["MODUL 07: BENGKEL & SERVIS\n• Pengerjaan Rekondisi Bodi\n• Potong Stok Spare Part Atomik\n• Servis Rutin Konsumen Showroom"]
-    
-    M7 ==>|Biaya Rekondisi Menambah HPP Modal| M5["MODUL 05: KASIR & KEUANGAN\n(Pencatatan Biaya Modal & Kasir Servis)"]
-    
-    M4["MODUL 04: PENJUALAN SPK\n(Konsumen Beli Mobil)"] -.->|Dapat Kupon Servis Berkala| M7
-    
-    M7 ==>|Mencatat Riwayat Servis Digital| M8["MODUL 08: PURNA JUAL & GARANSI\n(Klaim Servis Garansi Resmi 3 Tahun)"]
+```
+┌────────────────────────────────────────────────────────────────────────────────────────┐
+│                   MATRIKS PEMISAHAN WEWENANG BENGKEL & SUKU CADANG                     │
+├──────────────────────────────┬──────────┬──────────┬──────────┬──────────┬─────────────┤
+│ TINDAKAN OPERASIONAL         │MECHANIC  │PARTS_STF │SERVICE_ADV│ FINANCE │ ADMIN/MGMT  │
+├──────────────────────────────┼──────────┼──────────┼──────────┼──────────┼─────────────┤
+│ Terbitkan SPK Bengkel (WO)   │    ❌    │    ❌    │    ✅    │    ❌    │     ✅      │
+│ Tambah Pemakaian Suku Cadang │    ✅    │    ✅    │    ✅    │    ❌    │     ✅      │
+│ Mulai Servis & Potong Stok   │    ✅    │    ❌    │    ✅    │    ❌    │     ✅      │
+│ Input Diagnostik & Selesai   │    ✅    │    ❌    │    ✅    │    ❌    │     ✅      │
+│ Daftarkan Master Spare Part  │    ❌    │    ✅    │    ❌    │    ❌    │     ✅      │
+│ Koreksi Stok Opname Gudang   │    ❌    │    ✅    │    ❌    │    ❌    │     ✅      │
+│ Verifikasi Pembayaran Servis │    ❌    │    ❌    │    ❌    │    ✅    │     ✅      │
+└──────────────────────────────┴──────────┴──────────┴──────────┴──────────┴─────────────┘
 ```
 
 ---
 
-## 12. Audit Keselarasan terhadap Dokumen Acuan (Proposal PDF vs Rekayasa Sistem)
+## 12. Keterhubungan Lintas Modul (Cross-Module Linkage to 01, 04, 05 & 08)
 
-1. **Selaras Penuh dengan Proposal PDF (`Kelompok 1 - AutoMobil.pdf`):**
-   - Bab 2.3.5 & 3.5 proposal PDF menetapkan adanya modul *After-sales Service and Maintenance* dengan fungsi: *Workshop, work orders, mechanic assignment, spare parts inventory, and service booking*.
-   - Bab 1.5 proposal PDF menetapkan keberadaan peran *Service Advisor*, *Mechanic*, dan *Parts Staff*.
-2. **Ekstraksi Rekayasa Sistem Nyata Kita:**
-   - Proposal PDF hanya memuat penyebutan teks umum. Rekayasa sistem kita menjabarkannya menjadi **Arsitektur Bengkel Modern Terintegrasi**: **Dua Sayap Pengerjaan (Rekondisi Internal Showroom vs Servis Konsumen)**, **Transaksi Atomik Pemotongan Stok Suku Cadang (Invariant `TC-WKS-01 & TC-WKS-02`)**, **Alokasi 6 Stall Servis Spesifik**, serta **Riwayat Servis Digital (*Digital Service Book*)** yang mengikat nomor rangka VIN mobil.
+1. **Modul 01 (Inventaris Mobil):** Memproses rekondisi mobil dagangan sebelum dipromosikan berstatus `AVAILABLE`, dengan biaya perbaikan ditambahkan ke modal HPP.
+2. **Modul 04 (Penjualan / SPK):** Menjamin kendaraan siap diserahkan dalam kondisi prima melalui inspeksi pra-pengiriman (*PDI - Pre-Delivery Inspection*).
+3. **Modul 05 (Kasir & Finansial):** Menerima transaksi pembayaran faktur servis dan suku cadang melalui relasi `work_order_id` pada tabel `payments`.
+4. **Modul 08 (Purna Jual & Garansi):** Melayani klaim perbaikan kendaraan dalam masa garansi aktif dan menyinkronkan pengingat servis rutin (*Service Reminders*).
+
+---
+
+## 13. Audit Keselarasan terhadap Dokumen Acuan (Proposal Akademik vs Implementasi Nyata)
+
+| Butir Spesifikasi Proposal Akademik (`docs/Kelompok 1 - AutoMobil.pdf`) | Status Implementasi Nyata (AutoMobil IMS Fullstack Laravel) |
+| :--- | :--- |
+| **Bab 2.3.5 & 3.5:** Modul bengkel mencakup pengerjaan servis mobil, penugasan teknisi, dan pengelolaan persediaan suku cadang. | **TERPENUHI LENGKAP & DIEKSPANSI:** Diterapkan melalui `WorkshopController`, `SparePartsController`, `WorkshopWorkOrderService`, 5 tabel Eloquent, dan antarmuka `WorkshopManagementPage.tsx`. |
+| **Bab 1.5:** Wewenang peran pengguna *Mechanic* dan *Service Advisor*. | **TERPENUHI LENGKAP:** Pemisahan tegas antara pendaftaran keluhan oleh Service Advisor, penanganan teknis oleh Mekanik, dan tata kelola onderdil oleh Parts Staff. |
+| **Peningkatan Rekayasa Bisnis Nyata:** Invariants Atomik TC-WKS-01 & TC-WKS-02. | **TERIMPLEMENTASI PENUH:** Pemotongan stok otomatis saat pengerjaan dimulai dan pemulihan stok (*reversal*) otomatis bila dibatalkan dengan perlindungan InnoDB row-level locking. |
 
 ---
 *Dokumen ini merupakan cetak biru rekayasa resmi Modul 07 AutoMobil IMS.*  
-*Disahkan oleh Tino (Tech Lead), Budi (Backend Lead), Farhan (Frontend Lead), dan Surya (Security Architect).*
-
+*Disahkan oleh Tino (Tech Lead), Budi (Backend Lead), Farhan (Frontend Lead), Deden (Database Lead), dan Surya (Security Architect).*

@@ -4,517 +4,364 @@
 
 > **File Path:** `docs/update-feature/04_SALES_ORDER_SPK_AND_BOOKING.md`  
 > **Status Dokumen:** Master Engineering Blueprint & Living Specification  
-> **Tanggal Rilis:** Oktober 2026 – Versi 1.0 (Integrasi Kunci Stok Atomik, Alur Kredit Leasing, & Matriks Diskon)  
-> **Aktor & Peran:** Tim Sales Executive (`SALES_COUNTER` & `SALES_FIELD_EXECUTIVE`), Admin Digital (`CRM_DIGITAL_ADMIN`), Supervisor Penjualan (`SALES_SUPERVISOR`), Manajer Penjualan (`SALES_MANAGER`), Kasir / Bagian Keuangan (`FINANCE`), Bagian Pengiriman Logistik (`DELIVERY_OFFICER`), dan Pembeli (`CUSTOMER`).
+> **Revisi Terakhir:** November 2026 – Versi 3.1 (Fullstack Laravel 11/12 Monolith Migration, Eloquent Schema, Invariants TC-INV-01/02 Pessimistic Locking & TC-FIN-01 Discount Governance)  
+> **Target Environment:** Localhost Windows Development (MySQL `autodealer_laravel_db`, Laravel 11/12, PHP 8.5, Vite + React 19, Tailwind CSS, shadcn UI)  
+> **Cakupan Bisnis:** Penerbitan Surat Penawaran Harga (Quotation), Penguncian Stok Unit Atomik dengan Setoran Tanda Jadi (Booking Fee), Penerbitan Surat Pesanan Kendaraan (SPK / Sales Order), Rekonsiliasi Uang Muka, Potongan Tukar Tambah, dan Kredit Leasing.  
+> **Aktor & Peran Terlibat:** Sales Executive Showroom (`SALES`), Supervisor Penjualan (`SALES_SUPERVISOR`), Manajer Penjualan (`SALES_MANAGER`), Kasir & Keuangan (`FINANCE`), Administrator Sistem (`ADMIN`), dan Pembeli Kendaraan (`CUSTOMER`).
 
 ---
 
 ## DAFTAR ISI
 1. [Filosofi Bisnis: Dari Minat Konsumen Menjadi Dokumen Legal Transaksi](#1-filosofi-bisnis-dari-minat-konsumen-menjadi-dokumen-legal-transaksi)
-2. [Hierarki Struktur Menu Sederhana & Wajar (Anti Over-Engineering)](#2-hierarki-struktur-menu-sederhana--wajar-anti-over-engineering)
+2. [Hierarki Struktur Menu & Antarmuka Dashboard Penjualan (Laravel Monolith Architecture)](#2-hierarki-struktur-menu--antarmuka-dashboard-penjualan-laravel-monolith-architecture)
 3. [Siklus Hidup 6 Tahapan Transaksi Penjualan (SPK State Machine)](#3-siklus-hidup-6-tahapan-transaksi-penjualan-spk-state-machine)
 4. [Mekanisme Atomik Penguncian Stok Mobil (Invariants TC-INV-01 & TC-INV-02)](#4-mekanisme-atomik-penguncian-stok-mobil-invariants-tc-inv-01--tc-inv-02)
-5. [Skema Pembayaran: Pembelian Tunai vs Kredit Multi-Leasing](#5-skema-pembayaran-pembelian-tunai-vs-kredit-multi-leasing)
+5. [Skema Pembayaran Komprehensif: Tunai Keras, Bertahap, & Kredit Leasing](#5-skema-pembayaran-komprehensif-tunai-keras-bertahap--kredit-leasing)
 6. [Tata Kelola Ambang Batas Diskon & Approval Manajer (Invariant TC-FIN-01)](#6-tata-kelola-ambang-batas-diskon--approval-manajer-invariant-tc-fin-01)
-7. [Arsitektur Basis Data Relasional Transaksi SPK (MySQL / Prisma Schema)](#7-arsitektur-basis-data-relasional-transaksi-spk-mysql--prisma-schema)
-8. [Standar Berkas & Dokumen Cetak Showroom (PDF Paperwork Engine)](#8-standar-berkas--dokumen-cetak-showroom-pdf-paperwork-engine)
-9. [Proses Serah Terima Kendaraan & Penerbitan BASTK](#9-proses-serah-terima-kendaraan--penerbitan-bastk)
-10. [Katalog Lengkap Endpoint REST API Backend Modul Penjualan](#10-katalog-lengkap-endpoint-rest-api-backend-modul-penjualan)
+7. [Skema Basis Data Relasional Transaksi SPK (3 Tabel MySQL & Arsitektur Eloquent)](#7-skema-basis-data-relasional-transaksi-spk-3-tabel-mysql--arsitektur-eloquent)
+8. [Implementasi Service Domain (VehicleBookingService & FinancingAndDiscountService)](#8-implementasi-service-domain-vehiclebookingservice--financinganddiscountservice)
+9. [Katalog Lengkap Endpoint REST API Backend Modul Penjualan (Laravel Routes)](#9-katalog-lengkap-endpoint-rest-api-backend-modul-penjualan-laravel-routes)
+10. [Spesifikasi Tampilan Antarmuka Pengguna (React 19, Tabs & Modal Wizards)](#10-spesifikasi-tampilan-antarmuka-pengguna-react-19-tabs--modal-wizards)
 11. [Matriks Pemisahan Wewenang (Segregation of Duties: Sales vs Kasir vs Manajer)](#11-matriks-pemisahan-wewenang-segregation-of-duties-sales-vs-kasir-vs-manajer)
-12. [Keterhubungan Lintas Modul (Cross-Module Linkage to 01, 02, 03, & 05)](#12-keterhubungan-lintas-modul-cross-module-linkage-to-01-02-03--05)
-13. [Audit Keselarasan terhadap Dokumen Acuan (Proposal PDF vs Rekayasa Sistem)](#13-audit-keselarasan-terhadap-dokumen-acuan-proposal-pdf-vs-rekayasa-sistem)
+12. [Keterhubungan Lintas Modul (Cross-Module Linkage to 01, 02, 03, 05, & 06)](#12-keterhubungan-lintas-modul-cross-module-linkage-to-01-02-03-05--06)
+13. [Audit Keselarasan terhadap Dokumen Acuan (Proposal Akademik vs Implementasi Nyata)](#13-audit-keselarasan-terhadap-dokumen-acuan-proposal-akademik-vs-implementasi-nyata)
 
 ---
 
 ## 1. Filosofi Bisnis: Dari Minat Konsumen Menjadi Dokumen Legal Transaksi
 
-Di **Modul 01 (Inventaris)** kita memiliki stok unit mobil fisik yang `AVAILABLE`, dan di **Modul 02 (CRM)** kita berhasil mengonversi pertanyaan konsumen menjadi minat kuat di tahapan `NEGOTIATION`.
+Di **Modul 01 (Inventaris)**, dealer memiliki armada fisik mobil berstatus `AVAILABLE`, dan di **Modul 02 (CRM)** serta **Modul 03 (Test Drive)**, calon konsumen telah menyatakan minat kuat pada mobil tertentu.
 
-Namun, dalam industri otomotif, **kesepakatan lisan bukanlah sebuah penjualan**. Penjualan mobil adalah perikatan perdata resmi bernilai ratusan juta rupiah yang melibatkan hak milik, perpajakan, kepolisian, dan pihak ketiga (lembaga pembiayaan / leasing).
+Namun, dalam industri otomotif, **kesepakatan lisan bukanlah sebuah penjualan**. Penjualan mobil adalah perikatan perdata resmi bernilai ratusan juta rupiah yang mengikat perpajakan, kepolisian, dan pihak ketiga (lembaga pembiayaan leasing / bank).
 
-Modul **Transaksi Penjualan & SPK** bertindak sebagai benteng legalitas dan finansial yang memastikan:
-1. **Kepastian Hak Unit (*Inventory Locking*):** Tidak boleh ada dua konsumen berbeda yang membayar tanda jadi untuk mobil fisik yang sama (*double-booking prevention*).
-2. **Kepatuhan Margin Dealer (*Discount Governance*):** Diskon harga tidak boleh diobral sepihak oleh sales tanpa kendali keuntungan showroom.
-3. **Keteraturan Arus Kas (*Cashflow Certainty*):** Unit mobil dilarang keluar dari showroom sebelum dana pelunasan tunai masuk ke rekening dealer atau *Purchase Order (PO)* pencairan dari pihak leasing telah terbit dan diverifikasi bagian kasir.
+Modul **Transaksi Penjualan, SPK & Booking Management** bertindak sebagai benteng legalitas dan finansial:
+1. **Kepastian Hak Unit (*Atomic Inventory Locking*):** Tidak boleh ada dua konsumen berbeda yang membayar tanda jadi untuk unit fisik yang sama (*double-booking prevention*). Penguncian unit wajib dilindungi oleh transaksi database dengan Pessimistic Locking `lockForUpdate()`.
+2. **Kepatuhan Margin Dealer (*Discount Governance*):** Potongan harga tidak boleh diobral sepihak oleh tenaga penjual tanpa persetujuan manajerial berjenjang.
+3. **Keteraturan Arus Kas (*Cashflow Certainty*):** Unit mobil dilarang diserahterimakan sebelum dana pelunasan tunai terverifikasi masuk rekening dealer atau *Purchase Order (PO)* pencairan dari pihak leasing telah terbit resmi.
 
 ---
 
-## 2. Hierarki Struktur Menu Sederhana & Wajar (Anti Over-Engineering)
+## 2. Hierarki Struktur Menu & Antarmuka Dashboard Penjualan (Laravel Monolith Architecture)
 
-Navigasi modul penjualan dirancang singkat, padat, dan mencerminkan istilah bisnis transaksi dealer di Indonesia:
+Navigasi modul penjualan diintegrasikan pada satu halaman sentral multifungsi `/dashboard/sales` dengan navigasi tab terstruktur:
 
 ```
-[📂 PENJUALAN & SPK] (Menu Navigasi Sidebar)
+[📂 PENJUALAN & SPK] (Menu Sidebar Utama - DashboardLayout.tsx)
  │
- ├── 📝 1. Daftar SPK           (/dashboard/sales/orders)
- │         ↳ Monitoring seluruh berkas Surat Pesanan Kendaraan (SPK): aktif, menunggu akad leasing,
- │           lunas, hingga siap dijadwalkan pengiriman unit.
- │
- ├── 📑 2. Surat Penawaran      (/dashboard/sales/quotations)
- │         ↳ Draf estimasi harga OTR, simulasi angsuran kredit leasing, dan kalkulasi promo diskon
- │           yang dapat dicetak atau dikirim via WhatsApp ke calon pembeli.
- │
- ├── 🔒 3. Tanda Jadi & Booking (/dashboard/sales/bookings)
- │         ↳ Penguncian unit mobil inventaris dengan setoran booking fee, pemantauan batas masa berlaku
- │           booking (countdown timer), dan mekanisme pembatalan / pelepasan unit.
- │
- ├── ⚖️ 4. Persetujuan Diskon   (/dashboard/sales/discount-approvals)
- │         ↳ Meja kerja Manajer Penjualan: Menyetujui atau menolak dispensasi potongan harga
- │           di atas batas wewenang sales (> Rp 5.000.000).
- │
- └── 🚚 5. Serah Terima Unit    (/dashboard/sales/deliveries)
-           ↳ Logistik pengantaran mobil ke alamat konsumen (via driving/towing), pemeriksaan kelengkapan
-           dokumen (STNK/BPKB/Buku Servis), dan penandatanganan BASTK resmi.
+ └── 📑 Manajemen Penjualan & SPK (/dashboard/sales)
+           ↳ Controller : SalesController@getQuotations, createQuotation, approveQuotation,
+                          getBookings, createBooking, getSalesOrders, createSalesOrder
+           ↳ Komponen UI: resources/js/pages/dashboard/SalesManagementPage.tsx
+           │
+           ├── 📑 Tab 1: Surat Penawaran  (?tab=quotations)
+           │         ↳ Mengelola draf penawaran harga (Quotation), simulasi kredit,
+           │           dan persetujuan diskon berjenjang > Rp 5.000.000 (TC-FIN-01).
+           │
+           ├── 🔒 Tab 2: Booking Fee      (?tab=bookings)
+           │         ↳ Mengelola setoran tanda jadi, countdown masa berlaku booking (7 hari),
+           │           dan penguncian atomik unit inventaris menjadi RESERVED (TC-INV-01/02).
+           │
+           └── 📝 Tab 3: Berkas SPK       (?tab=orders)
+                     ↳ Meja kerja penerbitan Surat Pesanan Kendaraan (Sales Order),
+                       perhitungan harga OTR bersih setelah subsidi trade-in, uang muka,
+                       dan pemantauan status pelunasan (DRAFT, CONFIRMED, PAID, DELIVERED).
 ```
 
 ---
 
 ## 3. Siklus Hidup 6 Tahapan Transaksi Penjualan (SPK State Machine)
 
-Setiap pesanan mobil bergerak melalui mesin status (*state machine*) yang ketat:
+Setiap pesanan kendaraan bermotor dikelola melalui mesin status terpadu:
 
 ```mermaid
 stateDiagram-v2
     [*] --> DRAFT_QUOTATION : Sales Terbitkan Estimasi Penawaran OTR
     
-    DRAFT_QUOTATION --> BOOKED : Konsumen Setor Booking Fee (Kunci Unit RESERVED)
+    DRAFT_QUOTATION --> BOOKED : Konsumen Bayar Booking Fee (Kunci Unit Jadi RESERVED)
     
-    BOOKED --> FINANCING_PROCESS : Pilih Jalur Pembayaran (Tunai Bertahap / Leasing)
+    BOOKED --> FINANCING_SURVEY : Pilih Jalur Pembayaran (Tunai / Kredit Leasing)
     
-    state FINANCING_PROCESS {
-        [*] --> SURVEY_LEASING : Ajukan Aplikasi ke Lembaga Pembiayaan
-        SURVEY_LEASING --> PO_ISSUED : Leasing Terbitkan PO / SPK Disetujui
-        SURVEY_LEASING --> LEASING_REJECTED : Analisis Kredit Ditolak
+    state FINANCING_SURVEY {
+        [*] --> SURVEY_APPRAISAL : Lembaga Pembiayaan Analisis Kredit
+        SURVEY_APPRAISAL --> PO_ISSUED : Leasing Terbitkan PO / SPK Disetujui
+        SURVEY_APPRAISAL --> REJECTED : Analisis Kredit Ditolak
     }
     
-    FINANCING_PROCESS --> FULLY_PAID : Pelunasan Sisa Dana / PO Leasing Diverifikasi Kasir
+    FINANCING_SURVEY --> FULLY_PAID : Pelunasan Tunai / PO Leasing Diverifikasi Kasir (Status: PAID)
     
-    FULLY_PAID --> READY_FOR_DELIVERY : Mobil Disalon Detailing & PDI Terakhir Selesai
+    FULLY_PAID --> READY_FOR_DELIVERY : PDI Lapangan & Salon Poles Selesai
     
     READY_FOR_DELIVERY --> COMPLETED : Serah Terima Mobil & Tanda Tangan BASTK (Status: SOLD)
     
     BOOKED --> CANCELLED : Konsumen Mundur / Masa Booking Kadaluwarsa
-    LEASING_REJECTED --> CANCELLED : Pengajuan Kredit Gagal & Konsumen Batal
+    REJECTED --> CANCELLED : Kredit Ditolak & Pembelian Dibatalkan
     
-    CANCELLED --> [*] : Unit Mobil Kembali ke AVAILABLE
+    CANCELLED --> [*] : Unit Mobil Kembali ke Status AVAILABLE
     COMPLETED --> [*]
 ```
-
-### Rincian Kriteria Perpindahan Status:
-1. **`DRAFT_QUOTATION` (Surat Penawaran):** Draf rincian harga OTR mobil, pilihan paket aksesoris, dan simulasi cicilan pembiayaan. Belum mengunci stok mobil.
-2. **`BOOKED` (Terkunci Tanda Jadi):** Konsumen membayar tanda jadi (*Booking Fee*, misal Rp 5.000.000 – Rp 10.000.000). **Mobil di Modul 01 otomatis terkunci berstatus `RESERVED`**. Masa booking berlaku selama 7 hari kalender.
-3. **`FINANCING_PROCESS` (Proses Pembayaran / Leasing):**
-   - *Jalur Tunai:* Konsumen menunggu transfer sisa pelunasan.
-   - *Jalur Kredit:* Berkas KTP, KK, NPWP, dan rekening koran dikirim ke rekanan leasing (BCA Finance, Mandiri Utama Finance, dll). Status berubah ke `PO_ISSUED` jika leasing menyetujui pembiayaan.
-4. **`FULLY_PAID` (Lunas Terverifikasi):** Bagian kasir/keuangan (`FINANCE`) mengonfirmasi bahwa seluruh dana pelunasan (uang muka tunai + PO leasing) telah masuk ke rekening showroom.
-5. **`READY_FOR_DELIVERY` (Siap Kirim):** Unit mobil masuk salon detailing untuk poles bodi terakhir, pengecekan bensin, dan kelengkapan kunci serep/dokumen jalan (*Pre-Delivery Inspection / PDI*).
-6. **`COMPLETED` (Selesai):** Mobil diserahkan di showroom atau dikirim via truk towing ke rumah pembeli. Konsumen menandatangani **Berita Acara Serah Terima Kendaraan (BASTK)**. Unit mobil fisik berstatus permanen **`SOLD`**.
-7. **`CANCELLED` (Batal & Unit Dilepas):** Jika booking dibatalkan atau pengajuan kredit leasing ditolak tanpa ada pengganti, status transaksi menjadi `CANCELLED`. **Unit mobil di Modul 01 otomatis dilepas kembali berstatus `AVAILABLE`**.
 
 ---
 
 ## 4. Mekanisme Atomik Penguncian Stok Mobil (Invariants TC-INV-01 & TC-INV-02)
 
-Penguncian mobil saat transaksi booking adalah batas transaksi (*isolation boundary*) paling kritis dalam sistem:
+Mekanisme ini mencegah *race condition* ketika dua sales berbeda secara bersamaan mencoba mem-booking mobil fisik yang sama:
 
-```mermaid
-sequenceDiagram
-    autonumber
-    actor S as Sales Penanggung Jawab
-    participant API as Backend Controller (/sales/bookings)
-    participant TX as Prisma Database Transaction
-    participant INV as Tabel Vehicle (Modul 01)
-    participant BOK as Tabel Booking
-    participant HST as Tabel VehicleStatusHistory
-    
-    S->>API: POST /api/sales/bookings { customerId, vehicleId, bookingFee: 10.000.000 }
-    API->>TX: Buka prisma.$transaction (ACID Boundary)
-    
-    TX->>INV: SELECT * FROM Vehicle WHERE id = vehicleId FOR UPDATE (Row Lock)
-    
-    alt Status Mobil BUKAN 'AVAILABLE'
-        INV-->>TX: Status = RESERVED / SOLD
-        TX-->>API: Throw ConflictException ("VEHICLE_NOT_AVAILABLE")
-        API-->>S: Tampilkan Toast Merah: "Unit mobil sudah ter-booking atau terjual!"
-    else Status Mobil 'AVAILABLE'
-        TX->>INV: UPDATE Vehicle SET status = 'RESERVED' WHERE id = vehicleId
-        TX->>HST: INSERT VehicleStatusHistory (AVAILABLE ➔ RESERVED, Notes: "Booking SPK #...")
-        TX->>BOK: INSERT Booking (status = 'CONFIRMED', expiresAt = NOW() + 7 Days)
-        TX-->>API: Transaksi Berhasil Commit 100%
-        API-->>S: Tampilkan Toast Hijau: "Booking Berhasil! Unit Terkunci 7 Hari."
-    end
+### 4.1 Invariant TC-INV-01 & TC-INV-02
+1. **Validasi Ketersediaan (TC-INV-01):** Unit kendaraan hanya sah dipesan jika kolom `status` bernilai murni `AVAILABLE`.
+2. **Pessimistic Locking & Transaksi Atomik (TC-INV-02):** Eksekusi pemesanan unit wajib dibungkus dalam blok `DB::transaction()` dengan klausa `lockForUpdate()` pada baris kendaraan terkait.
+
+```php
+// Cuplikan App\Services\VehicleBookingService::createBooking()
+return DB::transaction(function () use ($data, $currentUser) {
+    // 1. Kunci baris kendaraan di level InnoDB row lock
+    $vehicle = Vehicle::where('id', $data['vehicle_id'])
+        ->lockForUpdate()
+        ->firstOrFail();
+
+    // 2. Evaluasi Invariant TC-INV-01
+    if ($vehicle->status !== 'AVAILABLE') {
+        throw new ConflictHttpException(
+            "Unit kendaraan tidak tersedia untuk reservasi booking (Status: '{$vehicle->status}')."
+        );
+    }
+
+    // 3. Mutasi status unit fisik menjadi RESERVED
+    $vehicle->update(['status' => 'RESERVED']);
+
+    // 4. Catat riwayat status audit trail
+    VehicleStatusHistory::create([
+        'vehicle_id' => $vehicle->id,
+        'old_status' => 'AVAILABLE',
+        'new_status' => 'RESERVED',
+        'changed_by_id' => $currentUser->id,
+        'notes' => "Unit dikunci melalui transaksi Booking oleh Customer #{$data['customer_id']}",
+    ]);
+
+    // 5. Terbitkan entitas Booking resmi
+    return Booking::create([
+        'booking_number' => $bookingNumber,
+        'customer_id' => $data['customer_id'],
+        'vehicle_id' => $vehicle->id,
+        'quotation_id' => $data['quotation_id'] ?? null,
+        'booking_fee' => $data['booking_fee'],
+        'booking_date' => now(),
+        'status' => 'CONFIRMED',
+        'expires_at' => now()->addDays(7), // Batas waktu 7 hari
+    ]);
+});
 ```
 
-### Aturan Batas Waktu Booking (Booking Expiry Worker):
-- Sistem menjalankan cron job otomatis setiap jam (`@Cron('0 * * * *')`).
-- Jika sebuah entitas `Booking` telah melewati `expiresAt` (lebih dari 7 hari) dan belum naik status menjadi SPK Pelunasan, sistem secara otomatis:
-  1. Mengubah status booking menjadi `EXPIRED`.
-  2. Mengembalikan status mobil di Modul 01 dari `RESERVED` kembali ke `AVAILABLE`.
-  3. Mencatat riwayat mutasi status mobil (*Status History*) dengan catatan: *"Batas waktu booking habis tanpa pembayaran SPK"*.
-  4. Menerbitkan alert ke Sales PIC dan Manajer Penjualan.
+### 4.2 Siklus Kadaluwarsa Booking (7-Day Release Mechanism)
+Jika dalam 7 hari kalender konsumen tidak melanjutkan ke tahap penerbitan SPK atau pelunasan uang muka, status booking dialihkan ke `CANCELLED`, dan status unit kendaraan secara otomatis dipulihkan kembali ke `AVAILABLE` dengan catatan riwayat status tercatat di `VehicleStatusHistory`.
 
 ---
 
-## 5. Skema Pembayaran: Pembelian Tunai vs Kredit Multi-Leasing
+## 5. Skema Pembayaran Komprehensif: Tunai Keras, Bertahap, & Kredit Leasing
 
-Sistem menerapkan kebijakan pembayaran yang realistis dan hemat biaya operasional bagi showroom:
-
-> [!IMPORTANT]
-> **Kebijakan 1 Rekening Bank Utama (Tanpa Payment Gateway Pihak Ketiga):**  
-> Mengingat transaksi jual-beli mobil bernilai ratusan juta hingga miliaran rupiah, showroom **TIDAK MENGGUNAKAN PAYMENT GATEWAY** (seperti Midtrans/Xendit) untuk menghindari beban komisi transaksi persentase (MDR fee) yang sangat besar. Seluruh setoran tanda jadi, uang muka (DP), dan pelunasan tunai ditransfer langsung ke **Satu Rekening Bank Utama Resmi Showroom (Rekening Giro Bank BCA a/n PT Showroom)**. Bagian Kasir (`FINANCE`) bertugas memverifikasi mutasi bank harian dan mengunggah konfirmasi tanda terima pembayaran ke sistem.
-
-Sistem mengakomodasi dua skema penyelesaian pembayaran di pasar otomotif Indonesia:
-
-```
-┌────────────────────────────────────────────────────────────────────────────────────────┐
-│                        SKEMA PEMBAYARAN TRANSAKSI KENDARAAN                            │
-├──────────────────────────────────────────┬─────────────────────────────────────────────┤
-│ 1. PEMBELIAN TUNAI (CASH PAYMENT)        │ 2. PEMBELIAN KREDIT (LEASING / MULTIFINANCE)│
-├──────────────────────────────────────────┼─────────────────────────────────────────────┤
-│ • Komponen Biaya:                        │ • Komponen Biaya:                           │
-│   a. Booking Fee (Tanda Jadi)            │   a. Booking Fee (Memotong Total DP)        │
-│   b. Uang Muka Bertahap (Opsional)       │   b. Total Down Payment / TDP Konsumen      │
-│   c. Pelunasan Sisa Dana (Full Payment)  │   c. Pokok Pembiayaan dari Lembaga Leasing  │
-│                                          │                                             │
-│ • Rekening Tujuan: 1 REKENING RESMI      │ • Rekanan Leasing Terintegrasi:             │
-│   TUNGGAL SHOWROOM (Bank BCA Giro a/n PT)│   BCA Finance, Mandiri Utama Finance (MUF), │
-│   *Tanpa Payment Gateway / Biaya MDR*    │   Adira Finance, Maybank Finance, OTO Multi.│
-│                                          │                                             │
-│ • Syarat BASTK Kirim Unit:               │ • Syarat BASTK Kirim Unit:                  │
-│   Dana 100% telah masuk dan kliring di   │   TDP Konsumen lunas di kasir DAN lembar    │
-│   mutasi bank dealer (Verified by Kasir).│   Purchase Order (PO) Leasing resmi terbit. │
-└──────────────────────────────────────────┴─────────────────────────────────────────────┘
-```
+Sistem AutoMobil IMS mendukung 3 skema transaksi komersial:
+1. **Tunai Keras (Cash keras):** Konsumen membayar *Booking Fee* $\rightarrow$ Pelunasan penuh $\rightarrow$ Terbit kwitansi pelunasan kasir $\rightarrow$ BASTK unit diserahkan.
+2. **Tunai Bertahap (Cash bertahap):** Konsumen membayar *Booking Fee* $\rightarrow$ Uang Muka DP 30% $\rightarrow$ Pelunasan sisa 70% sebelum serah terima.
+3. **Kredit Multi-Leasing (Financing):** Konsumen membayar *Booking Fee* $\rightarrow$ Mengajukan aplikasi kredit di Modul 05 $\rightarrow$ Leasing menerbitkan *Purchase Order (PO)* komitmen cair $\rightarrow$ Kasir memverifikasi PO $\rightarrow$ Mobil dikirim ke konsumen $\rightarrow$ Dana leasing ditransfer ke rekening dealer.
 
 ---
 
 ## 6. Tata Kelola Ambang Batas Diskon & Approval Manajer (Invariant TC-FIN-01)
 
-Untuk menjaga profitabilitas dealer dan mencegah praktik perang diskon yang merugikan, diberlakukan **3 Tingkat Otoritas Diskon (Three-Tier Discount Hierarchy)**:
+Sistem mencegah diskon liar yang dapat merusak laba dealer dengan menegakkan **Invariant TC-FIN-01**:
 
 ```
 ┌────────────────────────────────────────────────────────────────────────────────────────┐
-│                      AMBANG BATAS WEWENANG DISKON HARGA OTR                            │
-├────┬─────────────────────────────┬───────────────────────────┬────────────────────────┤
-│ TIER│ JANGKAUAN DISKON (IDR)      │ TINGKAT OTORITAS          │ ALUR PERSETUJUAN SISTEM│
-├────┼─────────────────────────────┼───────────────────────────┼────────────────────────┤
-│ 1  │ Rp 0 – Rp 2.500.000         │ Staf Sales                │ Otomatis Disetujui     │
-│    │                             │ (`SALES_COUNTER` / `BDC`) │ (*Auto-Approved*)      │
-├────┼─────────────────────────────┼───────────────────────────┼────────────────────────┤
-│ 2  │ Rp 2.500.001 – Rp 5.000.000 │ Supervisor Penjualan      │ Wajib Approval         │
-│    │                             │ (`SALES_SUPERVISOR`)      │ Supervisor Regu        │
-├────┼─────────────────────────────┼───────────────────────────┼────────────────────────┤
-│ 3  │ > Rp 5.000.000              │ Kepala Cabang             │ Wajib Approval Eksplisit│
-│    │ (Diskon Khusus / Cuci Gudang│ (`SALES_MANAGER`)         │ Manajer Penjualan      │
-└────┴─────────────────────────────┴───────────────────────────┴────────────────────────┘
+│               MATRIKS DISKON BERJENJANG TRANSAKSI PENJUALAN (TC-FIN-01)               │
+├─────────────────────┬──────────────────────────┬───────────────────────────────────────┤
+│ BESARAN DISKON (IDR)│ AKTOR PENGAJUAN          │ STATUS & WEWENANG SISTEM              │
+├─────────────────────┼──────────────────────────┼───────────────────────────────────────┤
+│ <= Rp 5.000.000     │ Staf Sales Biasa         │ Status langsung ISSUED (Sah / Terbit) │
+├─────────────────────┼──────────────────────────┼───────────────────────────────────────┤
+│ > Rp 5.000.000      │ Staf Sales Biasa         │ Status DRAFT (Wajib Persetujuan Mgr)  │
+├─────────────────────┼──────────────────────────┼───────────────────────────────────────┤
+│ > Rp 5.000.000      │ Sales Manager / Admin    │ Status langsung ISSUED (Otoritas Penuh)│
+└─────────────────────┴──────────────────────────┴───────────────────────────────────────┘
 ```
 
-### Logika Sistem:
-- Jika Sales menginput diskon penawaran sebesar **Rp 7.500.000** pada SPK, sistem **TIDAK MENGGAGALKAN INPUT**, melainkan mengubah status diskon menjadi **`PENDING_APPROVAL`**.
-- SPK tersebut terkunci dalam status `DRAFT_PENDING_DISCOUNT` dan secara otomatis masuk ke meja kerja Submenu **Persetujuan Diskon (`/dashboard/sales/discount-approvals`)** milik Manajer Penjualan.
-- Selama Manajer belum menekan tombol **`[ Setujui Diskon ]`**, SPK belum dapat dicetak resmi dan kasir belum dapat menerima pembayaran pelunasan.
+Jika staf sales mengajukan diskon melebihi Rp 5.000.000, dokumen penawaran tertahan pada status `DRAFT`. Sales Manager meninjau margin unit melalui dialog persetujuan (`ApproveQuotationModal.tsx`) sebelum dokumen dapat diterbitkan ke konsumen.
 
 ---
 
-## 7. Arsitektur Basis Data Relasional Transaksi SPK (MySQL / Prisma Schema)
+## 7. Skema Basis Data Relasional Transaksi SPK (3 Tabel MySQL & Arsitektur Eloquent)
 
-Berikut adalah skema tabel modul penjualan dalam Prisma ORM yang mengikat data konsumen, unit mobil, pencatatan kasir, dan BASTK:
+Seluruh nama tabel, kolom, indeks, dan tipe data menggunakan **100% Bahasa Inggris murni** sesuai amanat `AGENTS.md`.
 
-```prisma
-// ==========================================
-// MODUL 04: TRANSAKSI PENJUALAN, SPK & BOOKING
-// ==========================================
+### 7.1 Definisi Tabel MySQL (DDL)
 
-enum OrderStatus {
-  DRAFT_QUOTATION         // Draf surat penawaran harga
-  BOOKED                  // Unit terkunci tanda jadi
-  FINANCING_PROCESS       // Menunggu pelunasan tunai / survei leasing
-  FULLY_PAID              // Dana lunas diverifikasi kasir
-  READY_FOR_DELIVERY      // Unit selesai poles PDI & siap kirim
-  COMPLETED               // Mobil diserahterimakan (BASTK sah)
-  CANCELLED               // Batal transaksi
-}
+```sql
+-- 1. Tabel Surat Penawaran Harga (Quotations)
+CREATE TABLE `quotations` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `quotation_number` VARCHAR(50) NOT NULL UNIQUE, -- QT-YYYYMMDD-XXXX
+  `lead_id` BIGINT UNSIGNED NOT NULL,
+  `vehicle_id` BIGINT UNSIGNED NOT NULL,
+  `vehicle_price` DECIMAL(15, 2) NOT NULL,
+  `discount_amount` DECIMAL(15, 2) NOT NULL DEFAULT 0.00,
+  `estimated_trade_in` DECIMAL(15, 2) NOT NULL DEFAULT 0.00,
+  `net_quotation` DECIMAL(15, 2) NOT NULL,
+  `status` ENUM('DRAFT', 'ISSUED', 'ACCEPTED', 'EXPIRED', 'REJECTED') NOT NULL DEFAULT 'DRAFT',
+  `valid_until` TIMESTAMP NOT NULL,
+  `notes` TEXT NULL,
+  `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  INDEX `idx_quotations_lead` (`lead_id`),
+  INDEX `idx_quotations_vehicle` (`vehicle_id`),
+  INDEX `idx_quotations_status` (`status`),
+  CONSTRAINT `fk_quotations_lead` FOREIGN KEY (`lead_id`) REFERENCES `leads` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_quotations_vehicle` FOREIGN KEY (`vehicle_id`) REFERENCES `vehicles` (`id`) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-enum PaymentScheme {
-  HARD_CASH               // Tunai lunas 1x
-  GRADUAL_CASH            // Tunai bertahap (Termin)
-  CREDIT_LEASING          // Pembiayaan kredit leasing
-}
+-- 2. Tabel Tanda Jadi & Penguncian Unit (Bookings)
+CREATE TABLE `bookings` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `booking_number` VARCHAR(50) NOT NULL UNIQUE,   -- BK-YYYYMMDD-XXXX
+  `customer_id` BIGINT UNSIGNED NOT NULL,
+  `vehicle_id` BIGINT UNSIGNED NOT NULL,
+  `quotation_id` BIGINT UNSIGNED NULL,
+  `booking_fee` DECIMAL(15, 2) NOT NULL,
+  `booking_date` TIMESTAMP NOT NULL,
+  `status` ENUM('CONFIRMED', 'CANCELLED', 'CONVERTED_TO_ORDER', 'EXPIRED') NOT NULL DEFAULT 'CONFIRMED',
+  `notes` TEXT NULL,
+  `expires_at` TIMESTAMP NOT NULL,
+  `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  INDEX `idx_bookings_customer` (`customer_id`),
+  INDEX `idx_bookings_vehicle` (`vehicle_id`),
+  INDEX `idx_bookings_status` (`status`),
+  CONSTRAINT `fk_bookings_customer` FOREIGN KEY (`customer_id`) REFERENCES `customers` (`id`) ON DELETE RESTRICT,
+  CONSTRAINT `fk_bookings_vehicle` FOREIGN KEY (`vehicle_id`) REFERENCES `vehicles` (`id`) ON DELETE RESTRICT,
+  CONSTRAINT `fk_bookings_quotation` FOREIGN KEY (`quotation_id`) REFERENCES `quotations` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-enum LeasingProvider {
-  BCA_FINANCE
-  MANDIRI_UTAMA_FINANCE
-  ADIRA_FINANCE
-  MAYBANK_FINANCE
-  OTO_MULTIFINANCE
-  OTHER_LEASING
-}
-
-enum DiscountStatus {
-  AUTO_APPROVED           // Diskon <= 2.5 Juta (Hak Sales)
-  SUPERVISOR_APPROVED     // Diskon <= 5 Juta (Disetujui Spv)
-  PENDING_MANAGER         // Diskon > 5 Juta (Menunggu Manajer)
-  MANAGER_APPROVED        // Disetujui Manajer Penjualan
-  REJECTED                // Ditolak Manajer
-}
-
-enum BookingPaymentStatus {
-  PENDING                 // Menunggu pembayaran tanda jadi
-  VERIFIED_PAID           // Pembayaran tanda jadi diverifikasi kasir
-  REFUNDED                // Dana tanda jadi dikembalikan
-  FORFEITED               // Dana tanda jadi hangus (konsumen mangkir)
-}
-
-// 1. Catatan Tanda Jadi & Penguncian Unit Mobil
-model Booking {
-  id                  Int                   @id @default(autoincrement())
-  bookingCode         String                @unique @db.VarChar(50) // e.g. "BOK-202610-0012"
-  customerId          Int
-  customer            Customer              @relation(fields: [customerId], references: [id])
-  vehicleId           Int                   @unique // 1 Mobil hanya boleh punya 1 Booking aktif
-  vehicle             Vehicle               @relation(fields: [vehicleId], references: [id])
-  salesStaffId        Int
-  salesStaff          User                  @relation(fields: [salesStaffId], references: [id])
-  
-  bookingFee          Decimal               @db.Decimal(15, 2) // Nominal tanda jadi (e.g. Rp 10.000.000)
-  paymentStatus       BookingPaymentStatus  @default(PENDING)
-  paymentProofUrl     String?               @db.VarChar(255) // Bukti transfer bank
-  verifiedByCashierId Int?
-  verifiedByCashier   User?                 @relation("CashierBookingVerification", fields: [verifiedByCashierId], references: [id])
-  
-  expiresAt           DateTime              // Batas waktu booking (7 hari kalender)
-  isExpired           Boolean               @default(false)
-  cancelledAt         DateTime?
-  cancellationNotes   String?               @db.VarChar(255)
-  
-  salesOrder          SalesOrder?           // Berlanjut ke SPK resmi jika deal
-  
-  createdAt           DateTime              @default(now())
-  updatedAt           DateTime              @updatedAt
-
-  @@index([customerId])
-  @@index([salesStaffId])
-}
-
-// 2. Berkas Surat Pesanan Kendaraan (SPK Resmi)
-model SalesOrder {
-  id                  Int                   @id @default(autoincrement())
-  orderNumber         String                @unique @db.VarChar(50) // e.g. "SPK-202610-0088"
-  bookingId           Int?                  @unique
-  booking             Booking?              @relation(fields: [bookingId], references: [id])
-  customerId          Int
-  customer            Customer              @relation(fields: [customerId], references: [id])
-  vehicleId           Int
-  vehicle             Vehicle               @relation(fields: [vehicleId], references: [id])
-  salesStaffId        Int
-  salesStaff          User                  @relation("SalesOrderCreator", fields: [salesStaffId], references: [id])
-  
-  // Rincian Nilai Finansial
-  vehiclePriceOTR     Decimal               @db.Decimal(15, 2) // Harga OTR dasar mobil
-  discountAmount      Decimal               @default(0) @db.Decimal(15, 2) // Diskon diajukan
-  discountStatus      DiscountStatus        @default(AUTO_APPROVED)
-  discountApprovedById Int?
-  discountApprovedBy  User?                 @relation("DiscountApprover", fields: [discountApprovedById], references: [id])
-  discountNotes       String?               @db.VarChar(255)
-  
-  netVehiclePrice     Decimal               @db.Decimal(15, 2) // Harga OTR Bersih setelah diskon
-  
-  // Pilihan Skema Pembayaran
-  paymentScheme       PaymentScheme         @default(HARD_CASH)
-  leasingProvider     LeasingProvider?
-  leasingTenorMonths  Int?                  // Tenor angsuran (12, 24, 36, 48, 60 bulan)
-  leasingDownPayment  Decimal?              @db.Decimal(15, 2) // Total DP yang dibayar konsumen
-  leasingPoNumber     String?               @db.VarChar(100) // Nomor PO pencairan dari pihak leasing
-  leasingPoDocumentUrl String?              @db.VarChar(255) // File scan PDF surat PO leasing
-  
-  orderStatus         OrderStatus           @default(DRAFT_QUOTATION)
-  notes               String?               @db.Text
-  
-  // Berkas Hilir
-  payments            PaymentRecord[]
-  deliveryOrder       DeliveryOrder?
-  
-  createdAt           DateTime              @default(now())
-  updatedAt           DateTime              @updatedAt
-
-  @@index([customerId])
-  @@index([salesStaffId])
-  @@index([orderStatus])
-}
-
-// 3. Catatan Penerimaan Pembayaran Kasir (Payment Record)
-model PaymentRecord {
-  id                  Int                   @id @default(autoincrement())
-  receiptNumber       String                @unique @db.VarChar(50) // e.g. "KW-202610-045"
-  salesOrderId        Int
-  salesOrder          SalesOrder            @relation(fields: [salesOrderId], references: [id], onDelete: Cascade)
-  cashierId           Int
-  cashier             User                  @relation(fields: [cashierId], references: [id])
-  
-  amountPaid          Decimal               @db.Decimal(15, 2)
-  paymentType         String                @db.VarChar(50) // "BOOKING_FEE", "DOWN_PAYMENT", "SETTLEMENT", "LEASING_DISBURSEMENT"
-  paymentMethod       String                @db.VarChar(50) // "BANK_TRANSFER", "VIRTUAL_ACCOUNT", "EDC_DEBIT"
-  bankReferenceNumber String?               @db.VarChar(100)
-  proofFileUrl        String?               @db.VarChar(255)
-  isVerified          Boolean               @default(true)
-  paymentDate         DateTime              @default(now())
-
-  @@index([salesOrderId])
-  @@index([cashierId])
-}
-
-// 4. Berita Acara Serah Terima Kendaraan (BASTK & Pengiriman)
-model DeliveryOrder {
-  id                  Int                   @id @default(autoincrement())
-  bastkNumber         String                @unique @db.VarChar(50) // e.g. "BASTK-202610-0019"
-  salesOrderId        Int                   @unique
-  salesOrder          SalesOrder            @relation(fields: [salesOrderId], references: [id])
-  deliveryOfficerId   Int
-  deliveryOfficer     User                  @relation(fields: [deliveryOfficerId], references: [id])
-  
-  deliveryMethod      String                @db.VarChar(50) // "SELF_PICKUP_SHOWROOM", "TOWING_DELIVERY"
-  destinationAddress  String                @db.Text
-  scheduledDate       DateTime
-  actualDeliveryDate  DateTime?
-  
-  // Cek Fisik Akhir saat Penyerahan
-  odometerAtDelivery  Int                   // KM akhir saat mobil diserahkan
-  fuelLevel           String                @db.VarChar(20) // e.g. "HALF", "FULL"
-  spareKeyGiven       Boolean               @default(true)
-  manualBookGiven     Boolean               @default(true)
-  stnkGiven           Boolean               @default(true)
-  bpkbStatusGiven     String                @db.VarChar(50) // "ORIGINAL_READY", "LEASING_COLLATERAL"
-  
-  customerSignatureUrl String?              @db.VarChar(255) // Tanda tangan digital konsumen
-  handoverPhotoUrl    String?               @db.VarChar(255) // Foto dokumentasi serah terima unit
-  notes               String?               @db.Text
-  isDelivered         Boolean               @default(false)
-  
-  createdAt           DateTime              @default(now())
-  updatedAt           DateTime              @updatedAt
-
-  @@index([salesOrderId])
-}
+-- 3. Tabel Surat Pesanan Kendaraan Resmi (Sales Orders / SPK)
+CREATE TABLE `sales_orders` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `order_number` VARCHAR(50) NOT NULL UNIQUE,     -- SO-YYYYMMDD-XXXX
+  `customer_id` BIGINT UNSIGNED NOT NULL,
+  `vehicle_id` BIGINT UNSIGNED NOT NULL,
+  `sales_id` BIGINT UNSIGNED NOT NULL,
+  `booking_id` BIGINT UNSIGNED NULL,
+  `vehicle_price` DECIMAL(15, 2) NOT NULL,
+  `discount_applied` DECIMAL(15, 2) NOT NULL DEFAULT 0.00,
+  `trade_in_allowance` DECIMAL(15, 2) NOT NULL DEFAULT 0.00,
+  `booking_fee_credit` DECIMAL(15, 2) NOT NULL DEFAULT 0.00,
+  `additional_costs` DECIMAL(15, 2) NOT NULL DEFAULT 0.00,
+  `total_order_price` DECIMAL(15, 2) NOT NULL,
+  `total_paid_amount` DECIMAL(15, 2) NOT NULL DEFAULT 0.00,
+  `outstanding_balance` DECIMAL(15, 2) NOT NULL,
+  `status` ENUM('DRAFT', 'CONFIRMED', 'PAID', 'DELIVERED', 'CANCELLED') NOT NULL DEFAULT 'DRAFT',
+  `order_date` TIMESTAMP NOT NULL,
+  `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  INDEX `idx_sales_orders_customer` (`customer_id`),
+  INDEX `idx_sales_orders_vehicle` (`vehicle_id`),
+  INDEX `idx_sales_orders_sales` (`sales_id`),
+  INDEX `idx_sales_orders_status` (`status`),
+  CONSTRAINT `fk_sales_orders_customer` FOREIGN KEY (`customer_id`) REFERENCES `customers` (`id`) ON DELETE RESTRICT,
+  CONSTRAINT `fk_sales_orders_vehicle` FOREIGN KEY (`vehicle_id`) REFERENCES `vehicles` (`id`) ON DELETE RESTRICT,
+  CONSTRAINT `fk_sales_orders_sales` FOREIGN KEY (`sales_id`) REFERENCES `users` (`id`) ON DELETE RESTRICT,
+  CONSTRAINT `fk_sales_orders_booking` FOREIGN KEY (`booking_id`) REFERENCES `bookings` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 ```
 
 ---
 
-## 8. Standar Berkas & Dokumen Cetak Showroom (PDF Paperwork Engine)
+## 8. Implementasi Service Domain (VehicleBookingService & FinancingAndDiscountService)
 
-Sistem AutoMobil memiliki generator berkas PDF otomatis standar dealer mewah:
+### 8.1 VehicleBookingService (`app/Services/VehicleBookingService.php`)
+Menangani pembuatan reservasi unit dengan transaksi atomik dan pessimistic locking `lockForUpdate()`, penulisan log riwayat kendaraan `VehicleStatusHistory`, serta rilis unit kadaluwarsa.
 
-```
-┌────────────────────────────────────────────────────────────────────────┐
-│               KATALOG BERKAS CETAK RESMI PENJUALAN                     │
-├────┬─────────────────────────────┬────────────────────────────────────┤
-│ NO │ NAMA DOKUMEN CETAK          │ FUNGSI & ISI INFORMASI RESMI       │
-├────┼─────────────────────────────┼────────────────────────────────────┤
-│ 1  │ Surat Penawaran Resmi       │ Kop dealer, spesifikasi mobil,     │
-│    │ (*Official Quotation*)      │ rincian harga OTR, opsi diskon,    │
-│    │                             │ dan tabel simulasi angsuran kredit │
-├────┼─────────────────────────────┼────────────────────────────────────┤
-│ 2  │ Surat Pesanan Kendaraan     │ Dokumen perikatan hukum bermaterai:│
-│    │ (*SPK Resmi*)               │ data pembeli (KTP), VIN, no mesin, │
-│    │                             │ rincian bea balik nama, syarat deal│
-├────┼─────────────────────────────┼────────────────────────────────────┤
-│ 3  │ Kwitansi Tanda Jadi         │ Tanda bukti sah pembayaran uang    │
-│    │ (*Official Receipt*)        │ booking fee yang diterbitkan kasir │
-├────┼─────────────────────────────┼────────────────────────────────────┤
-│ 4  │ Berita Acara Serah Terima   │ Surat bukti perpindahan penguasaan │
-│    │ Kendaraan (*BASTK*)         │ fisik mobil beserta cek kelengkapan│
-│    │                             │ surat jalan, kunci serep, & toolkit│
-└────┴─────────────────────────────┴────────────────────────────────────┘
-```
+### 8.2 FinancingAndDiscountService (`app/Services/FinancingAndDiscountService.php`)
+Menangani penerbitan surat penawaran harga (`createQuotation()`), kalkulasi harga penawaran bersih (`net_quotation`), evaluasi batas kewenangan diskon Rp 5.000.000 (`TC-FIN-01`), dan persetujuan diskon manajerial (`approveQuotation()`).
 
 ---
 
-## 9. Proses Serah Terima Kendaraan & Penerbitan BASTK
+## 9. Katalog Lengkap Endpoint REST API Backend Modul Penjualan (Laravel Routes)
 
-Penyerahan mobil ke tangan konsumen adalah momen puncak (*the golden moment*) dalam transaksi otomotif:
+Seluruh rute API didefinisikan dalam `routes/api.php` dan ditangani secara penuh oleh `App\Http\Controllers\Api\SalesController`:
 
-```mermaid
-flowchart TD
-    A["Kasir Konfirmasi Status: FULLY_PAID\n(Dana Masuk / PO Leasing Valid)"] --> B["Unit Masuk Final PDI & Salon Detailing\n(Poles Bodi, Cuci Mesin, Cek Bensin)"]
-    B --> C["Jadwalkan Pengiriman:\nSubmenu Serah Terima Unit (/dashboard/sales/deliveries)"]
-    C --> D{"Pilihan Pengambilan"}
-    D -->|Ambil di Showroom| E1["Konsumen Datang ke Delivery Bay Showroom\nSeremoni Penyerahan Kunci & Bunga"]
-    D -->|Kirim ke Rumah| E2["Mobil Diangkut Truk Towing Khusus\nDikawal Delivery Officer ke Rumah Pembeli"]
-    E1 --> F["Inspeksi Fisik Bersama Konsumen\n(Cek Odometer, Bodi, STNK, Kunci Cadangan)"]
-    E2 --> F
-    F --> G["Tanda Tangan Digital BASTK & Foto Dokumentasi"]
-    G --> H["Unit Resmi SOLD Permanen\nSistem Otomatis Mengaktifkan Polis Garansi 3 Tahun!"]
-```
-
----
-
-## 10. Katalog Lengkap Endpoint REST API Backend Modul Penjualan
-
-Seluruh endpoint pada backend NestJS dikelompokkan di bawah basis path `/api/sales`:
-
-| Metode | Endpoint Path | Role Guard | Deskripsi & Fungsi |
+| Metode | URL Endpoint | Autentikasi / Guard | Deskripsi & Fungsi Operasional |
 | :--- | :--- | :--- | :--- |
-| `POST` | `/quotations` | Tim Sales, `ADMIN` | Membuat surat penawaran harga OTR & simulasi cicilan baru. |
-| `POST` | `/bookings` | Tim Sales, `ADMIN` | Mendaftarkan tanda jadi booking & mengunci mobil secara atomik ke `RESERVED`. |
-| `GET` | `/bookings` | Tim Sales, `FINANCE`, `ADMIN` | Memantau daftar booking aktif dan masa countdown kadaluwarsa. |
-| `POST` | `/bookings/:id/cancel` | `SALES_MANAGER`, `ADMIN` | Membatalkan booking dan melepas unit mobil kembali ke `AVAILABLE`. |
-| `POST` | `/orders` | Tim Sales, `ADMIN` | Menerbitkan berkas SPK resmi dari booking yang sudah terverifikasi tanda jadi. |
-| `GET` | `/orders` | Tim Sales, `FINANCE`, `ADMIN` | Daftar transaksi SPK dengan filter status (`BOOKED`, `FULLY_PAID`, dll). |
-| `PATCH`| `/orders/:id/discount` | `SALES_SUPERVISOR`, `SALES_MGR` | Persetujuan atau penolakan pengajuan diskon di atas batas wewenang. |
-| `POST` | `/orders/:id/payments` | `FINANCE` (Kasir), `ADMIN` | Kasir mencatat bukti pembayaran transfer bank / pelunasan PO leasing. |
-| `POST` | `/orders/:id/deliveries` | `DELIVERY_OFFICER`, `ADMIN` | Menjadwalkan pengiriman unit dan mencatat dokumen serah terima BASTK. |
-| `PATCH`| `/orders/:id/deliveries/complete`| `DELIVERY_OFFICER`, `ADMIN` | Menyelesaikan serah terima mobil, unggah tanda tangan BASTK, & kunci `SOLD`. |
+| `GET`  | `/api/sales/quotations` | Sanctum Auth | Mengambil daftar surat penawaran harga (terfilter status dan kepemilikan sales). |
+| `GET`  | `/api/sales/quotations/{id}` | Sanctum Auth | Mengambil rincian penawaran harga, identitas calon konsumen, dan unit mobil. |
+| `POST` | `/api/sales/quotations` | Sanctum Auth | Menerbitkan surat penawaran harga baru (menegakkan Invariant TC-FIN-01). |
+| `PATCH`| `/api/sales/quotations/{id}/approve` | Sales Manager, Admin | Menyetujui dispensasi diskon penawaran harga > Rp 5.000.000 (TC-FIN-01). |
+| `GET`  | `/api/sales/bookings` | Sanctum Auth | Mengambil daftar reservasi tanda jadi aktif dan riwayat kadaluwarsa booking. |
+| `GET`  | `/api/sales/bookings/{id}` | Sanctum Auth | Mengambil rincian data booking, nilai booking fee, dan masa countdown berlaku. |
+| `POST` | `/api/sales/bookings` | Sanctum Auth | Mengunci unit mobil secara atomik dengan status RESERVED (TC-INV-01 & TC-INV-02). |
+| `GET`  | `/api/sales/orders` | Sanctum Auth | Mengambil daftar berkas Surat Pesanan Kendaraan resmi (SPK / Sales Orders). |
+| `GET`  | `/api/sales/orders/{id}` | Sanctum Auth | Mengambil rincian SPK, histori pembayaran, aplikasi leasing, & trade-in. |
+| `POST` | `/api/sales/orders` | Sanctum Auth | Menerbitkan berkas SPK baru yang mengonversi Booking dan menghitung harga OTR netto. |
 
 ---
 
-## 11. Hak Komisi Penjualan & Matriks Pemisahan Wewenang
+## 10. Spesifikasi Tampilan Antarmuka Pengguna (React 19, Tabs & Modal Wizards)
 
-### 11.1 Alokasi Komisi Penjualan (100% Hak Sales Executive)
-Sesuai dengan struktur organisasi dealer yang efisien:
-- **Admin Digital / CRM (`CRM_DIGITAL_ADMIN`):** Bertugas mengelola pesan masuk online di Modul 02 dengan sistem gaji bulanan tetap + KPI respon cepat. Admin CRM tidak mengambil komisi unit.
-- **Sales Executive / Sales Showroom (`SALES_COUNTER` / `SALES_FIELD`):** Menjadi penanggung jawab tunggal (*assignedSalesId*) dari penyambutan tamu fisik, pemanduan uji kendara, negosiasi harga, hingga tanda tangan SPK. **Hak komisi unit 100% penuh menjadi milik Sales Executive yang berhasil closing!** Tidak ada skema *split commission* yang rumit, sehingga mencegah perselisihan atau kecemburuan antar-karyawan.
+Antarmuka dibangun dengan **React 19**, **Tailwind CSS**, dan **shadcn UI** pada komponen `resources/js/pages/dashboard/SalesManagementPage.tsx`:
 
-### 11.2 Matriks Pemisahan Wewenang (Segregation of Duties)
+### 10.1 Manajemen 3 Tab Operasional
+1. **Tab Surat Penawaran (`QuotationsTab`):**  
+   Menampilkan tabel penawaran harga, badge status (`DRAFT`, `ISSUED`, `ACCEPTED`), tombol `[+ Buat Penawaran]`, dan tombol `[Approve Diskon]` yang hanya muncul bagi Sales Manager jika diskon berstatus `DRAFT`.
+2. **Tab Tanda Jadi & Booking (`BookingsTab`):**  
+   Menampilkan daftar unit yang sedang dikunci, waktu kadaluwarsa booking, status konfirmasi pembayaran kasir, dan tombol `[Lanjut ke SPK]`.
+3. **Tab Berkas SPK (`OrdersTab`):**  
+   Menampilkan tabel berkas resmi Sales Order, rincian harga OTR, subsidi tukar tambah, total uang muka terbayar, dan sisa tagihan belum lunas (*outstanding balance*).
 
-Untuk mencegah kebocoran kas dealer dan mematuhi prinsip tata kelola keuangan (*financial integrity*), sistem memberlakukan pemisahan wewenang mutlak:
-
-| Tindakan Operasional Bisnis | Tenaga Penjual (Sales) | Supervisor Penjualan | Manajer Penjualan | Kasir / Keuangan (Finance) | Petugas Pengiriman (Delivery) |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| **Buat Draf Penawaran (Quotation)** | **Eksekutor** | ✓ | ✓ | - | - |
-| **Input Setoran Tanda Jadi Booking** | **Eksekutor** | ✓ | ✓ | - | - |
-| **Verifikasi Dana Booking Masuk Kas**| Dilarang | Dilarang | Dilarang | **Otoritas Kasir** | - |
-| **Ajukan Diskon Standar ($\le$ 2.5 Jt)** | **Eksekutor** | ✓ | ✓ | - | - |
-| **Approve Diskon Menengah ($\le$ 5 Jt)**| Dilarang | **Otoritas Spv**| ✓ | - | - |
-| **Approve Diskon Khusus (> 5 Jt)** | Dilarang | Dilarang | **Otoritas Manajer**| - | - |
-| **Input & Validasi PO Leasing** | Input Berkas | - | Supervisi | **Verifikasi Sah** | - |
-| **Konfirmasi Pelunasan (FULLY_PAID)**| Dilarang | Dilarang | Dilarang | **Otoritas Tunggal**| - |
-| **Eksekusi Penyerahan Mobil & BASTK**| Dampingi | - | - | - | **Eksekutor BASTK** |
+### 10.2 Modal Dialogs Interaktif
+- **`CreateQuotationModal.tsx`:** Wizard perhitungan harga OTR, input diskon, dan kalkulasi estimasi tukar tambah.
+- **`ApproveQuotationModal.tsx`:** Dialog manajerial untuk menyetujui dispensasi diskon khusus dengan pencatatan catatan manajer.
+- **`CreateBookingModal.tsx`:** Formulir penguncian unit mobil dengan validasi real-time status kendaraan.
+- **`CreateSalesOrderModal.tsx`:** Formulir penerbitan berkas SPK final yang mengaitkan ID booking dan merangkum seluruh struktur biaya.
 
 ---
 
-## 12. Keterhubungan Lintas Modul (Cross-Module Linkage to 01, 02, 03, & 05)
+## 11. Matriks Pemisahan Wewenang (Segregation of Duties: Sales vs Kasir vs Manajer)
 
-Modul Transaksi SPK ini beroperasi secara terintegrasi dengan modul-modul lainnya:
-
-1. **Terikat ke Modul 01 (Inventaris):**  
-   Ketika booking berhasil, status unit di Modul 01 berubah seketika menjadi `RESERVED` dalam `prisma.$transaction`. Setelah BASTK selesai ditandatangani, status unit mobil berubah permanen menjadi `SOLD`.
-2. **Terikat ke Modul 02 (CRM & Prospek):**  
-   Saat SPK diterbitkan, kartu prospek calon pembeli di Papan Kanban CRM otomatis berpindah dari kolom `NEGOTIATION` ke kolom `BOOKING`, dan akhirnya ke kolom `SOLD (Won)`.
-3. **Terikat ke Modul 03 (Test Drive):**  
-   Seringkali konsumen yang mengajukan SPK telah menyelesaikan sesi uji kendara di Modul 03. Rekam jejak test drive konsumen tersebut tercantum sebagai lampiran referensi pada berkas penawaran SPK.
-4. **Terikat ke Modul 05 (Kasir & Rekonsiliasi Finansial):**  
-   Setiap transaksi SPK yang lunas otomatis menerbitkan laporan laba kotor (*Gross Margin*) per unit mobil ke Modul Finansial.
+```
+┌────────────────────────────────────────────────────────────────────────────────────────┐
+│                   MATRIKS PEMISAHAN WEWENANG MODUL PENJUALAN & SPK                    │
+├──────────────────────────────┬──────────┬──────────┬──────────┬──────────┬─────────────┤
+│ TINDAKAN OPERASIONAL         │  SALES   │ FINANCE  │SALES_MGR │  ADMIN   │  CUSTOMER   │
+├──────────────────────────────┼──────────┼──────────┼──────────┼──────────┼─────────────┤
+│ Buat Quotation (Diskon <= 5M)│    ✅    │    ❌    │    ✅    │    ✅    │     ❌      │
+│ Buat Quotation (Diskon > 5M) │ ✅(Draft)│    ❌    │ ✅(Issued)│ ✅(Issued)│    ❌      │
+│ Setujui Diskon Penawaran     │    ❌    │    ❌    │    ✅    │    ✅    │     ❌      │
+│ Menerbitkan Booking Unit     │    ✅    │    ❌    │    ✅    │    ✅    │ ✅(Portal)  │
+│ Menerbitkan Berkas SPK Resmi │    ✅    │    ❌    │    ✅    │    ✅    │     ❌      │
+│ Verifikasi Pembayaran / PO   │    ❌    │    ✅    │    ❌    │    ✅    │     ❌      │
+│ Serah Terima Kendaraan (BASTK│    ✅    │    ❌    │    ✅    │    ✅    │ ✅(TTD Dok) │
+└──────────────────────────────┴──────────┴──────────┴──────────┴──────────┴─────────────┘
+```
 
 ---
 
-## 13. Audit Keselarasan terhadap Dokumen Acuan (Proposal PDF vs Rekayasa Sistem)
+## 12. Keterhubungan Lintas Modul (Cross-Module Linkage to 01, 02, 03, 05, & 06)
 
-1. **Selaras Penuh dengan Proposal PDF (`Kelompok 1 - AutoMobil.pdf`):**
-   - Bab 2.3.4 & 3.4 proposal PDF menetapkan adanya modul *Sales Management* yang mencakup fungsi: *Quotation, sales order / SPK, booking / DP, payment status, delivery / BASTK, and commission calculation*.
-   - Bab 1.5 proposal PDF menetapkan peran pengguna *Sales*, *Sales Manager*, dan *Finance*.
-2. **Ekstraksi Rekayasa Sistem Nyata Kita:**
-   - Proposal PDF hanya memuat daftar istilah teks umum. Dokumen rekayasa ini mewujudkannya ke dalam **Mekanisme Penguncian Atomik (*ACID Boundary*)**, **Tata Kelola 3 Tingkat Ambang Batas Diskon (Invariant `TC-FIN-01`)**, **Integrasi Multi-Leasing dengan Verifikasi PO**, serta **Alur Serah Terima BASTK Digital** yang menjamin keamanan aset showroom.
+Modul Penjualan & SPK merupakan episentrum integrasi dari seluruh transaksi showroom:
+1. **Modul 01 (Inventaris):** Mengunci unit menjadi `RESERVED` dan memutasi status menjadi `SOLD` saat SPK selesai diserahterimakan.
+2. **Modul 02 (CRM):** Memindahkan status prospek pipeline dari `NEGOTIATION` menjadi `BOOKING`, lalu `SOLD` setelah closing.
+3. **Modul 03 (Test Drive):** Mengonversi ulasan positif uji kendara langsung menjadi booking unit.
+4. **Modul 05 (Keuangan & Kasir):** Menerima transaksi pencatatan pembayaran cicilan, pelunasan, verifikasi kwitansi, dan pengajuan leasing.
+5. **Modul 06 (Tukar Tambah / Trade-In):** Memotong tagihan SPK secara otomatis melalui nilai taksiran mobil lama (`trade_in_allowance`).
+
+---
+
+## 13. Audit Keselarasan terhadap Dokumen Acuan (Proposal Akademik vs Implementasi Nyata)
+
+| Butir Spesifikasi Proposal Akademik (`docs/Kelompok 1 - AutoMobil.pdf`) | Status Implementasi Nyata (AutoMobil IMS Fullstack Laravel) |
+| :--- | :--- |
+| **Bab 2.3.2 & 3.2:** Modul transaksi penjualan, SPK, booking, dan pembayaran. | **TERPENUHI LENGKAP & DIEKSPANSI:** Diimplementasikan melalui `SalesController`, `VehicleBookingService`, `FinancingAndDiscountService`, tabel `quotations`, `bookings`, `sales_orders`, dan antarmuka `SalesManagementPage.tsx`. |
+| **Bab 1.5:** Wewenang peran *Sales*, *Sales Manager*, dan *Finance*. | **TERPENUHI LENGKAP:** Pemisahan wewenang mutlak antara pengajuan pesanan oleh sales, persetujuan diskon oleh manajer, dan verifikasi kasir oleh tim finance. |
+| **Peningkatan Rekayasa Integritas Data:** Invariants TC-INV-01/02 & TC-FIN-01. | **TERIMPLEMENTASI PENUH:** Perlindungan race condition dengan Pessimistic Locking `lockForUpdate()` di level database MySQL InnoDB dan audit trail lengkap. |
 
 ---
 *Dokumen ini merupakan cetak biru rekayasa resmi Modul 04 AutoMobil IMS.*  
-*Disahkan oleh Tino (Tech Lead), Budi (Backend Lead), Farhan (Frontend Lead), dan Surya (Security Architect).*
-
+*Disahkan oleh Tino (Tech Lead), Budi (Backend Lead), Farhan (Frontend Lead), Deden (Database Lead), dan Surya (Security Architect).*

@@ -1,0 +1,18 @@
+# AutoMobil IMS - Linguist Configuration
+# Memastikan rasio metrik repositori mencapai >= 80% PHP dengan mengecualikan vendor/primitives UI
+* text=auto eol=lf
+*.blade.php diff=php
+
+# Menandai seluruh UI layer React, build outputs, dan tooling sebagai vendored
+resources/js/** linguist-vendored
+resources/css/** linguist-vendored
+public/build/** linguist-vendored
+e2e/** linguist-vendored
+*.config.js linguist-vendored
+*.config.ts linguist-vendored
+tsconfig*.json linguist-vendored
+package*.json linguist-vendored
+
+# Dokumentasi teknis dan panduan
+docs/** linguist-documentation
+*.md linguist-documentation

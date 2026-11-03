@@ -4,241 +4,268 @@
 
 > **File Path:** `docs/update-feature/09_AI_GEMINI_ASSISTANT.md`  
 > **Status Dokumen:** Master Engineering Blueprint & Living Specification  
-> **Tanggal Rilis:** Oktober 2026 – Versi 1.0 (Integrasi Google Gemini Flash, Strictly Read-Only Guardrails, Pencarian Cerdas Bahasa Alami, & Handoff ke Modul 02 CRM)  
-> **Aktor & Peran:** Pengunjung Website / Calon Pembeli (`PUBLIC_USER` / `CUSTOMER`), Admin Digital / CRM (`CRM_DIGITAL_ADMIN`), Administrator Sistem (`ADMIN`), dan Asisten AI (`GEMINI_AI_AGENT`).
+> **Revisi Terakhir:** November 2026 – Versi 3.1 (Fullstack Laravel 11/12 Monolith Migration, Eloquent Schema, Gemini 1.5 Flash Grounding Engine & Strict Read-Only Guardrails TC-AI-01 s/d TC-AI-03)  
+> **Target Environment:** Localhost Windows Development (MySQL `autodealer_laravel_db`, Laravel 11/12, PHP 8.5, Vite + React 19, Tailwind CSS, shadcn UI)  
+> **Cakupan Bisnis:** Konsultan Otomotif Virtual Publik 24 Jam, Context-Grounding Stok Riil Showroom (AVAILABLE Units), Komparasi Multikendaraan Berdampingan (Head-to-Head Compare), Guardrails Keamanan Ketat (Strictly Read-Only, Zero Discount Authority, Rahasia Modal), dan Handoff Otomatis ke Modul 02 CRM & 03 Test Drive.  
+> **Aktor & Peran Terlibat:** Pengunjung Website / Calon Pembeli (`PUBLIC_USER` / `CUSTOMER`), Admin Digital / CRM (`CRM_DIGITAL_ADMIN`), Staf Penjualan (`SALES`), dan Administrator Sistem (`ADMIN`).
 
 ---
 
 ## DAFTAR ISI
-1. [Filosofi Desain: Asisten Penjualan 24/7 Berbasis Konteks Stok Riil Showroom](#1-filosofi-desain-asisten-penjualan-247-berbasis-konteks-stok-riil-showroom)
-2. [Hierarki Struktur Menu Sederhana & Wajar (Anti Over-Engineering)](#2-hierarki-struktur-menu-sederhana--wajar-anti-over-engineering)
+1. [Filosofi Desain: Konsultan Otomotif Virtual 24 Jam Berbasis Stok Riil Showroom](#1-filosofi-desain-konsultan-otomotif-virtual-24-jam-berbasis-stok-riil-showroom)
+2. [Hierarki Struktur Menu & Antarmuka Asisten AI (Public Drawer & Dialog Komparasi)](#2-hierarki-struktur-menu--antarmuka-asisten-ai-public-drawer--dialog-komparasi)
 3. [Batasan Keamanan Kritis & Guardrails AI (Invariants TC-AI-01 s/d TC-AI-03)](#3-batasan-keamanan-kritis--guardrails-ai-invariants-tc-ai-01-sd-tc-ai-03)
-4. [Kemampuan Utama Asisten AI Gemini Showroom](#4-kemampuan-utama-asisten-ai-gemini-showroom)
-5. [Arsitektur Konteks Dinamis & Grounding Data Stok (RAG Pipeline)](#5-arsitektur-konteks-dinamis--grounding-data-stok-rag-pipeline)
-6. [Alur Konversi Otomatis dari Chat AI ke Prospek CRM (Handoff to Module 02)](#6-alur-konversi-otomatis-dari-chat-ai-ke-prospek-crm-handoff-to-module-02)
-7. [Arsitektur Basis Data Relasional Asisten AI (MySQL / Prisma Schema)](#7-arsitektur-basis-data-relasional-asisten-ai-mysql--prisma-schema)
-8. [Spesifikasi Antarmuka Chatbot Interaktif (Generative UI & Widget Spek Mobil)](#8-spesifikasi-antarmuka-chatbot-interaktif-generative-ui--widget-spek-mobil)
-9. [Katalog Lengkap Endpoint REST API Backend Modul AI](#9-katalog-lengkap-endpoint-rest-api-backend-modul-ai)
-10. [Audit Keselarasan terhadap Dokumen Acuan (Proposal PDF vs Rekayasa Sistem)](#10-audit-keselarasan-terhadap-dokumen-acuan-proposal-pdf-vs-rekayasa-sistem)
+4. [Arsitektur Konteks Dinamis & Grounding Data Stok (Live Inventory Grounding)](#4-arsitektur-konteks-dinamis--grounding-data-stok-live-inventory-grounding)
+5. [Mesin Komparasi Multikendaraan Berdampingan (Head-to-Head Compare Matrix)](#5-mesin-komparasi-multikendaraan-berdampingan-head-to-head-compare-matrix)
+6. [Mesin Konsultan Cadangan Cerdas (Intelligent Fallback Consultant Engine)](#6-mesin-konsultan-cadangan-cerdas-intelligent-fallback-consultant-engine)
+7. [Skema Basis Data Relasional Asisten AI (2 Tabel MySQL & Arsitektur Eloquent)](#7-skema-basis-data-relasional-asisten-ai-2-tabel-mysql--arsitektur-eloquent)
+8. [Implementasi Service Domain (AiVehicleAssistantService)](#8-implementasi-service-domain-aivehicleassistantservice)
+9. [Katalog Lengkap Endpoint REST API Backend Modul AI (Laravel Routes)](#9-katalog-lengkap-endpoint-rest-api-backend-modul-ai-laravel-routes)
+10. [Spesifikasi Tampilan Antarmuka Pengguna (React 19, AiAssistantDrawer & ComparisonDialog)](#10-spesifikasi-tampilan-antarmuka-pengguna-react-19-aiassistantdrawer--comparisondialog)
+11. [Keterhubungan Lintas Modul (Jembatan dari Modul 01 ke Modul 02 CRM & 03 Test Drive)](#11-keterhubungan-lintas-modul-jembatan-dari-modul-01-ke-modul-02-crm--03-test-drive)
+12. [Audit Keselarasan terhadap Dokumen Acuan (Proposal Akademik vs Implementasi Nyata)](#12-audit-keselarasan-terhadap-dokumen-acuan-proposal-akademik-vs-implementasi-nyata)
 
 ---
 
-## 1. Filosofi Desain: Asisten Penjualan 24/7 Berbasis Konteks Stok Riil Showroom
+## 1. Filosofi Desain: Konsultan Otomotif Virtual 24 Jam Berbasis Stok Riil Showroom
 
-Calon pembeli mobil di Indonesia seringkali menjelajahi katalog website showroom di luar jam kerja (misal: pukul 21:00 – 01:00 dini hari). Mereka memiliki pertanyaan yang sangat spesifik dan menggunakan bahasa percakapan sehari-hari (*natural language*):
-- *"Min, ada mobil 7-seater matik yang platnya genap gak? Budget maksimal 350 juta, kalau bisa yang irit bensin buat harian."*
-- *"Bedanya Innova Zenix tipe G sama tipe V apa ya? Terus kalau DP 100 juta cicilannya berapa?"*
+Calon pembeli mobil di Indonesia seringkali menjelajahi katalog situs web showroom pada jam-jam senggang malam hari (pukul 20:00 – 01:00 dini hari). Mereka memiliki pertanyaan yang sangat kontekstual menggunakan gaya bahasa percakapan sehari-hari (*natural language*):
+- *"Min, ada mobil MPV keluarga matik budget di bawah 400 juta yang irit bensin buat harian?"*
+- *"Bedanya Innova Zenix Hybrid tipe G sama tipe V apa ya? Kalau mau test drive besok minggu bisa?"*
 
-Jika website dealer hanya menyediakan formulir pencarian kaku (dropdown statis), konsumen cepat bosan dan meninggalkan halaman web.
+Jika situs dealer hanya menyediakan formulir pencarian kaku (dropdown statis), konsumen cenderung cepat bosan dan beralih ke dealer lain.
 
 Modul **Asisten Cerdas AI Google Gemini** hadir sebagai **Konsultan Otomotif Virtual 24 Jam** yang:
-1. **Memahami Bahasa Alami Konsumen:** Tidak perlu memilih filter rumit; konsumen cukup bertanya seperti berbicara dengan sales profesional.
-2. **Berpijak 100% pada Stok Riil (*Zero Hallucination Grounding*):** AI hanya merekomendasikan mobil yang benar-benar berstatus `AVAILABLE` di Modul 01 showroom saat itu.
-3. **Jembatan Konversi Penjualan:** AI tidak hanya menjawab pertanyaan, melainkan mengarahkan konsumen dengan halus untuk meninggalkan kontak WhatsApp atau membuat janji temu visit showroom yang langsung disalurkan ke Modul 02 CRM.
+1. **Memahami Kebutuhan Gaya Hidup (*Lifestyle-Based Matching*):** Konsumen tidak perlu hafal kode tipe mesin; AI menganalisis kebutuhan (jumlah anggota keluarga, rute jalan, efisiensi konsumsi bahan bakar, dll.) dan merekomendasikan unit yang relevan.
+2. **Berpijak 100% pada Stok Riil (*Zero Hallucination Grounding*):** AI hanya merekomendasikan armada kendaraan fisik yang berstatus **`AVAILABLE`** di Modul 01 showroom saat itu. AI tidak akan pernah mengarang mobil yang tidak dimiliki showroom.
+3. **Pendorong Konversi Penjualan:** AI merespons pertanyaan sekaligus memandu konsumen untuk menguji kendara (*Test Drive*) di Modul 03 atau berkonsultasi langsung dengan sales showroom via WhatsApp di Modul 02 CRM.
 
 ---
 
-## 2. Hierarki Struktur Menu Sederhana & Wajar (Anti Over-Engineering)
+## 2. Hierarki Struktur Menu & Antarmuka Asisten AI (Public Drawer & Dialog Komparasi)
 
-Di dashboard staf dealer, modul ini dikelola dalam menu ringkas **Asisten AI & Percakapan**:
+Asisten AI hadir secara elegan di antarmuka publik portal pelanggan tanpa membebani navigasi:
 
 ```
-[📂 ASISTEN AI] (Menu Navigasi Sidebar)
+[🌐 PORTAL PUBLIK & KATALOG SHOWROOM]
  │
- ├── 💬 1. Log Percakapan AI     (/dashboard/ai/conversations)
- │         ↳ Monitoring transkrip percakapan publik di website, topik mobil yang paling sering
- │           ditanyakan calon pembeli, dan analisis sentimen kepuasan konsumen.
+ ├── 💬 Floating AI Widget & Drawer (resources/js/components/public/AiAssistantDrawer.tsx)
+ │         ↳ Tombol melayang di pojok kanan bawah katalog web. Saat diklik, membuka panel drawer
+ │           interaktif dengan histori obrolan sesi, badge rekomendasi mobil klikabel, dan balasan real-time.
  │
- ├── 🎯 2. Konversi Prospek AI   (/dashboard/ai/leads-captured)
- │         ↳ Daftar calon pembeli yang berhasil dibujuk oleh AI untuk meninggalkan nomor WhatsApp
- │           dan otomatis diteruskan ke Submenu "Pesan Masuk" Modul 02.
- │
- └── ⚙️ 3. Konfigurasi AI        (/dashboard/ai/settings)
-           ↳ Pengaturan instruksi sistem (System Prompt), penyesuaian nada bicara (Tone of Voice),
-           pengaturan model Gemini (Gemini 1.5 Flash), dan pengaktifan filter keamanan.
+ └── ⚖️ Dialog Komparasi Mobil      (resources/js/components/public/VehicleComparisonDialog.tsx)
+           ↳ Dialog pop-up komparasi 2 sampai 4 mobil berdampingan: matriks harga OTR, estimasi DP 20%,
+             angsuran kredit 36 bulan, kapasitas mesin cc, transmisi, odometer, dan catatan kelayakan.
 ```
 
 ---
 
 ## 3. Batasan Keamanan Kritis & Guardrails AI (Invariants TC-AI-01 s/d TC-AI-03)
 
-Sesuai konstitusi teknis `AGENTS.md`, demi menjaga integritas data dan rahasia dagang showroom, sistem memberlakukan **3 Batasan Mutlak**:
+Sesuai konstitusi teknis `AGENTS.md`, demi menjaga integritas data dan rahasia dagang showroom, sistem memberlakukan **3 Guardrails Keamanan Mutlak**:
 
 ```
 ┌────────────────────────────────────────────────────────────────────────────────────────┐
 │                        3 GUARDRAILS KEAMANAN ASISTEN AI SHOWROOM                       │
 ├────┬─────────────────────────────┬─────────────────────────────────────────────────────┤
-│ NO │ INVARIANT KEAMANAN          │ ATURAN PROTEKSI SISTEM                              │
+│ NO │ INVARIANT KEAMANAN          │ ATURAN PROTEKSI SISTEM (LARAVEL BACKEND)            │
 ├────┼─────────────────────────────┼─────────────────────────────────────────────────────┤
 │ 1  │ TC-AI-01: Mode Strictly     │ Asisten AI beroperasi dalam mode **Hanya Membaca    │
-│    │ Read-Only                   │ (Read-Only)**. AI DILARANG KERAS melakukan mutasi   │
-│    │                             │ database (tidak boleh mengubah status mobil, tidak  │
-│    │                             │ boleh booking unit, dan tidak boleh ubah harga).    │
+│    │ Read-Only                   │ (Strictly Read-Only)**. AI DILARANG KERAS melakukan │
+│    │                             │ mutasi database (tidak berhak mengubah status unit, │
+│    │                             │ tidak boleh mem-booking unit, dan tidak boleh       │
+│    │                             │ mengubah data master apapun).                       │
 ├────┼─────────────────────────────┼─────────────────────────────────────────────────────┤
-│ 2  │ TC-AI-02: Proteksi Rahasia  │ AI DILARANG KERAS membocorkan Modal Beli Dealer     │
-│    │ Modal Beli & Margin Dealer  │ (*Purchase Cost*), biaya rekondisi internal, atau   │
-│    │                             │ laba kotor dealer kepada publik. AI hanya boleh     │
-│    │                             │ mengutip Harga Jual OTR Resmi yang terbit di web.   │
+│ 2  │ TC-AI-02: Batas Wewenang    │ AI DILARANG KERAS memberikan janji potongan harga   │
+│    │ Diskon Nol (Zero Authority) │ atau menyetujui diskon sepihak kepada konsumen.     │
+│    │                             │ Seluruh negosiasi diskon wajib diarahkan ke staf    │
+│    │                             │ sales resmi sesuai batasan Invariant TC-FIN-01.     │
 ├────┼─────────────────────────────┼─────────────────────────────────────────────────────┤
-│ 3  │ TC-AI-03: Larangan Janji    │ AI DILARANG memberikan janji diskon sepihak kepada  │
-│    │ Diskon Sepihak              │ konsumen (*No Unauthorized Discount Commitments*).   │
-│    │                             │ Seluruh negosiasi diskon wajib diarahkan ke Sales   │
-│    │                             │ Executive di showroom sesuai aturan Modul 04.       │
+│ 3  │ TC-AI-03: Kerahasiaan Modal │ AI DILARANG KERAS membocorkan Modal Beli Dealer     │
+│    │ & Rahasia Dapur Showroom    │ (*Wholesale Purchase Cost*), biaya salon/rekondisi, │
+│    │                             │ maupun margin laba kotor dealer kepada publik. AI   │
+│    │                             │ hanya diperkenankan mengutip Harga Jual OTR Resmi.  │
 └────┴─────────────────────────────┴─────────────────────────────────────────────────────┘
 ```
 
----
-
-## 4. Kemampuan Utama Asisten AI Gemini Showroom
-
-1. **Rekomendasi Mobil Pintar Berdasarkan Kebutuhan Hidup (*Lifestyle-Based Matching*):**  
-   Konsumen tidak perlu tahu nama tipe mobil. Jika konsumen mengetik: *"Saya baru punya 2 anak kecil dan sering mudik ke Jawa, mobil apa yang cocok budget 300 jutaan?"*, AI akan merekomendasikan unit MPV keluarga di showroom lengkap dengan alasan kenyamanan bagasi dan efisiensi BBM.
-2. **Komparasi Varian Berdampingan (*Head-to-Head Comparison*):**  
-   Membandingkan spesifikasi dua mobil inventaris sekaligus: dimensi, kapasitas mesin, fitur keselamatan (misal: *Toyota Safety Sense* vs *Honda Sensing*), dan perbandingan simulasi cicilan bulanannya.
-3. **Kalkulator Simulasi Kredit Interaktif via Chat:**  
-   Menghitung estimasi DP dan cicilan per bulan secara instan berdasarkan suku bunga rekanan leasing resmi showroom (BCA Finance / MUF) dalam format tabel yang mudah dibaca.
+Jika terdeteksi upaya *prompt injection* atau pertanyaan mengenai diskon/modal beli, sistem secara otomatis mengintersepsi pesan pengguna dan mengembalikan respons terstandarisasi yang santun namun tegas.
 
 ---
 
-## 5. Arsitektur Konteks Dinamis & Grounding Data Stok (RAG Pipeline)
+## 4. Arsitektur Konteks Dinamis & Grounding Data Stok (Live Inventory Grounding)
 
-Agar asisten AI tidak memberikan informasi fiktif (*Anti-Hallucination*), backend NestJS menyuntikkan data stok riil dari Modul 01 ke dalam *System Prompt Context* setiap kali sesi percakapan berlangsung:
+Setiap pesan percakapan diproses dengan teknik *Context-Grounding*:
+1. Backend Laravel mengambil snapshot 20 unit kendaraan terbaru yang berstatus **`AVAILABLE`** (`Vehicle::where('status', 'AVAILABLE')->take(20)->get()`).
+2. Rincian kendaraan diringkas menjadi payload JSON: merek, model, varian, tahun, transmisi, kapasitas mesin, warna, kilometer odometer, dan harga OTR resmi.
+3. Payload diinjeksikan ke dalam *System Prompt* Google Gemini Flash 1.5 bersama dengan instruksi keselamatan `TC-AI-01 s/d TC-AI-03`.
+4. Asisten AI merumuskan jawaban yang hanya mengutip unit nyata tersebut, menyertakan ID unit (contoh: `[Unit #1]`), dan merekomendasikan tautan kartu detail mobil.
 
-```mermaid
-flowchart TD
-    A["Pengunjung Ketik Chat di Website:\n'Cari SUV Putih Matik Plat Genap Budget 400 Jt'"] --> B["Backend NestJS AI Service (/api/ai/chat)"]
-    
-    B --> C["Kueri Database Modul 01:\nSELECT * FROM Vehicle WHERE status = 'AVAILABLE'"]
-    
-    C --> D["Suntikkan Konteks Stok Terkini ke Prompt Gemini:\n'Konteks Stok Showroom Saat Ini: [Zenix Putih VIN ...124, HR-V Hitam VIN ...091]'"]
-    
-    D --> E["Google Gemini 1.5 Flash LLM API Engine\n(Menganalisis Permintaan vs Data Stok Riil)"]
-    
-    E --> F["AI Kembalikan Jawaban Spesifik & Akurat:\n'Kami memiliki 1 unit yang sangat cocok: Toyota Innova Zenix 2023 Putih Plat Genap Rp 415 Jt...'"]
-    
-    F --> G["Tampilkan di Widget Chat Web Konsumen\nBeserta Kartu Mobil Interaktif yang Bisa Diklik!"]
+---
+
+## 5. Mesin Komparasi Multikendaraan Berdampingan (Head-to-Head Compare Matrix)
+
+Melalui endpoint `POST /api/ai/compare`, sistem menyusun matriks perbandingan teknis dan finansial secara presisi untuk 2 hingga 4 kendaraan:
+- **Parameter Finansial:**
+  - Harga OTR (`priceOtr`).
+  - Estimasi Uang Muka DP 20% (`estDownPayment20`).
+  - Estimasi Cicilan Bulanan Tenor 36 Bulan (`estMonthlyInstallment36` dengan suku bunga flat 8% per tahun).
+- **Parameter Teknis:**
+  - Transmisi (`AUTOMATIC` / `MANUAL`).
+  - Jenis Bahan Bakar (`PETROL`, `DIESEL`, `HYBRID`, `ELECTRIC`).
+  - Kapasitas Silinder Mesin (`engineCapacityCc`).
+  - Catatan Kesesuaian (*Suitability Notes*) yang disesuaikan dengan segmentasi kendaraan.
+
+---
+
+## 6. Mesin Konsultan Cadangan Cerdas (Intelligent Fallback Consultant Engine)
+
+Untuk menjamin ketersediaan layanan (*high availability*) saat kuota Google Gemini API habis atau koneksi internet bermasalah:
+1. `AiVehicleAssistantService` dilengkapi dengan mesin konsultan cadangan berbasis analisis kata kunci semantik (*rule-based fallback engine*).
+2. Sistem menganalisis kata kunci dalam pesan pengguna (misal: *"matic"*, *"keluarga"*, *"innova"*, *"honda"*, *"irit"*, *"dp"*).
+3. Sistem secara dinamis memilih unit mobil `AVAILABLE` yang relevan dari database lokal dan menyusun balasan komprehensif dalam bahasa Indonesia/Inggris tanpa menimbulkan error pada antarmuka pengguna.
+
+---
+
+## 7. Skema Basis Data Relasional Asisten AI (2 Tabel MySQL & Arsitektur Eloquent)
+
+Seluruh nama tabel, kolom, indeks, dan relasi menggunakan **100% Bahasa Inggris murni** sesuai konvensi `AGENTS.md`.
+
+### 7.1 Definisi Tabel MySQL (DDL)
+
+```sql
+-- 1. Tabel Sesi Obrolan Konsultasi AI (Chat Sessions)
+CREATE TABLE `ai_chat_sessions` (
+  `id` CHAR(36) NOT NULL,                      -- UUID Sesi Percakapan
+  `customer_ip` VARCHAR(45) NULL,              -- Alamat IP Klien
+  `user_id` BIGINT UNSIGNED NULL,              -- Terisi jika konsumen login portal
+  `started_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  INDEX `idx_ai_sessions_user` (`user_id`),
+  CONSTRAINT `fk_ai_sessions_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 2. Tabel Pesan Obrolan Transkrip AI (Chat Messages)
+CREATE TABLE `ai_chat_messages` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `session_id` CHAR(36) NOT NULL,
+  `role` ENUM('user', 'model', 'system') NOT NULL DEFAULT 'user',
+  `content` TEXT NOT NULL,
+  `recommended_ids` VARCHAR(255) NULL,         -- CSV ID kendaraan rekomendasi (e.g. "1,4,12")
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  INDEX `idx_ai_messages_session` (`session_id`),
+  CONSTRAINT `fk_ai_messages_session` FOREIGN KEY (`session_id`) REFERENCES `ai_chat_sessions` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+```
+
+### 7.2 Model Eloquent (`app/Models/`)
+
+```php
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+/**
+ * Model Sesi Obrolan AI (UUID Key).
+ */
+class AiChatSession extends Model
+{
+    use HasFactory, HasUuids;
+
+    protected $table = 'ai_chat_sessions';
+    protected $keyType = 'string';
+    public $incrementing = false;
+
+    protected $fillable = [
+        'id',
+        'customer_ip',
+        'user_id',
+        'started_at',
+    ];
+
+    protected $casts = [
+        'started_at' => 'datetime',
+    ];
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'user_id');
+    }
+
+    public function messages(): HasMany
+    {
+        return $this->hasMany(AiChatMessage::class, 'session_id');
+    }
+}
 ```
 
 ---
 
-## 6. Alur Konversi Otomatis dari Chat AI ke Prospek CRM (Handoff to Module 02)
+## 8. Implementasi Service Domain (AiVehicleAssistantService)
 
-Begitu calon pembeli merasa cocok dengan mobil yang direkomendasikan AI:
-1. **Ajakan Bertindak Ramah (*Friendly Call-to-Action*):**  
-   AI menawarkan bantuan: *"Apakah Bapak/Ibu ingin saya sambungkan dengan staf showroom kami untuk menjadwalkan test drive atau melihat unitnya langsung hari ini?"*
-2. **Pencatatan Otomatis (*Lead Ingestion*):**  
-   Saat konsumen memberikan nama dan nomor WhatsApp, sistem secara otomatis:
-   - Membuat entitas `Lead` baru di **Modul 02 (CRM)** dengan `sourceChannel: AI_GEMINI_CHAT`.
-   - Melampirkan transkrip rangkuman minat mobil konsumen ke Submenu **Pesan Masuk** (`/dashboard/crm/inquiries`).
-   - Admin CRM (`CRM_DIGITAL_ADMIN`) menerima notifikasi instan dan mendisposisikan prospek ke Sales Executive yang sedang bertugas.
-
----
-
-## 7. Arsitektur Basis Data Relasional Asisten AI (MySQL / Prisma Schema)
-
-Berikut adalah skema tabel modul asisten cerdas AI dalam Prisma ORM:
-
-```prisma
-// ==========================================
-// MODUL 09: ASISTEN CERDAS AI GOOGLE GEMINI
-// ==========================================
-
-enum AiSenderRole {
-  USER_VISITOR          // Calon pembeli yang mengetik di web
-  GEMINI_ASSISTANT      // Respon asisten AI
-  SYSTEM_PROMPT         // Konteks sistem instruksi
-}
-
-enum LeadConversionStatus {
-  BROWSING_ONLY         // Hanya bertanya, belum tinggalkan kontak
-  LEAD_CAPTURED         // Berhasil menangkap nomor WA konsumen
-  APPOINTMENT_REQUESTED // Konsumen minta jadwal temu visit showroom
-}
-
-// 1. Sesi Percakapan Pengunjung dengan AI
-model AiChatSession {
-  id                    Int                   @id @default(autoincrement())
-  sessionId             String                @unique @db.VarChar(100) // Cookie UUID unik pengunjung web
-  customerIpAddress     String?               @db.VarChar(50)
-  
-  // Deteksi Minat & Konversi
-  interestedVehicleId   Int?                  // Mobil yang paling banyak ditanyakan sesi ini
-  interestedVehicle     Vehicle?              @relation(fields: [interestedVehicleId], references: [id])
-  conversionStatus      LeadConversionStatus  @default(BROWSING_ONLY)
-  
-  // Tautan ke Prospek CRM jika Konsumen Berikan Kontak (Modul 02)
-  capturedLeadId        Int?                  @unique
-  capturedLead          Lead?                 @relation(fields: [capturedLeadId], references: [id])
-  
-  capturedPhone         String?               @db.VarChar(30)
-  capturedName          String?               @db.VarChar(150)
-  
-  messages              AiChatMessage[]
-  
-  createdAt             DateTime              @default(now())
-  updatedAt             DateTime              @updatedAt
-
-  @@index([sessionId])
-  @@index([conversionStatus])
-}
-
-// 2. Transkrip Pesan Individual Percakapan
-model AiChatMessage {
-  id                    Int                   @id @default(autoincrement())
-  sessionId             Int
-  session               AiChatSession         @relation(fields: [sessionId], references: [id], onDelete: Cascade)
-  senderRole            AiSenderRole          @default(USER_VISITOR)
-  messageText           String                @db.Text
-  
-  // Metadata Rekomendasi
-  recommendedVehicleIds String?               @db.VarChar(255) // Array ID mobil yang disarankan AI
-  tokenUsageCount       Int?                  // Konsumsi token API Gemini
-  responseTimeMs        Int?                  // Latensi respon AI (ms)
-  
-  createdAt             DateTime              @default(now())
-
-  @@index([sessionId])
-}
-```
+Service `App\Services\AiVehicleAssistantService.php` bertanggung jawab penuh atas:
+1. Pengelolaan sesi percakapan aktif berdasarkan IP Klien atau Akun Pengguna.
+2. Evaluasi Guardrail Keamanan (`evaluateSecurityGuardrails`): Mendeteksi kata kunci sensitif (diskon, modal beli, booking liar) dan merespons secara protektif.
+3. Live Catalog Grounding: Mengambil daftar armada unit berstatus `AVAILABLE` dan memformatnya sebagai konteks prompt.
+4. Pemanggilan aman ke Google Gemini Flash API via `Illuminate\Support\Facades\Http`.
+5. Intelligent Fallback: Menyediakan balasan cadangan bila API eksternal mengalami kendala.
+6. Perekaman pesan pengguna dan balasan asisten ke tabel `ai_chat_messages`.
 
 ---
 
-## 8. Spesifikasi Antarmuka Chatbot Interaktif (Generative UI & Widget Spek Mobil)
+## 9. Katalog Lengkap Endpoint REST API Backend Modul AI (Laravel Routes)
 
-Chatbot di website publik showroom AutoMobil menerapkan tren UI modern (*Generative UI*):
-- **Kartu Rekomendasi Mobil Dinamis:**  
-  AI tidak hanya mengembalikan teks panjang yang membosankan. Saat AI menyarankan sebuah mobil, sistem menampilkan **Kartu Miniatur Mobil Interaktif** di dalam gelembung chat (Foto Unit Riil Modul 01, Nama Varian, Harga OTR, Plat Ganjil/Genap, dan tombol **`[ 🏎️ Jadwalkan Test Drive ]`**).
-- **Pilihan Pertanyaan Cepat (*Quick Suggestion Chips*):**  
-  Menyediakan tombol cepat di bagian bawah input:
-  - ⚡ *"Cari Mobil Keluarga di Bawah Rp 300 Juta"*
-  - 🚗 *"Stok SUV Plat Ganjil yang Siap Pakai"*
-  - 💰 *"Simulasi Kredit DP 20% Zenix"*
+Seluruh endpoint didefinisikan dalam `routes/api.php` dan beroperasi secara publik untuk memudahkan calon konsumen:
 
----
-
-## 9. Katalog Lengkap Endpoint REST API Backend Modul AI
-
-Seluruh endpoint pada backend NestJS dikelompokkan di bawah basis path `/api/ai`:
-
-| Metode | Endpoint Path | Role Guard | Deskripsi & Fungsi |
+| Metode | URL Endpoint | Autentikasi / Guard | Deskripsi & Fungsi Operasional |
 | :--- | :--- | :--- | :--- |
-| `POST` | `/chat/message` | Public (Tanpa Login) | Endpoint chat utama bagi pengunjung web untuk berkonsultasi dengan Gemini AI. |
-| `POST` | `/chat/capture-lead` | Public (Tanpa Login) | Menyimpan kontak konsumen dari chat & meneruskan entitas Lead ke Modul 02 CRM. |
-| `GET` | `/conversations` | `CRM_ADMIN`, `ADMIN` | Menampilkan seluruh riwayat transkrip percakapan AI di dashboard dealer. |
-| `GET` | `/conversations/:id`| `CRM_ADMIN`, `ADMIN` | Membuka rincian isi obrolan antara calon pembeli dan asisten AI. |
-| `GET` | `/analytics/popular-topics`| `SALES_MGR`, `ADMIN`| Analisis tren model mobil dan rentang anggaran yang paling diminati pengunjung web. |
+| `POST` | `/api/ai/chat` | Public (Tanpa Login) | Mengirim pertanyaan konsultasi ke Asisten AI Gemini dan menerima rekomendasi mobil. |
+| `POST` | `/api/ai/compare` | Public (Tanpa Login) | Komparasi komprehensif 2 s/d 4 armada mobil (spesifikasi, harga OTR, estimasi cicilan). |
+| `GET`  | `/api/ai/history/{sessionId}` | Public (Tanpa Login) | Mengambil riwayat transkrip percakapan sesi obrolan aktif. |
+| `GET`  | `/api/ai/sessions/{sessionId}`| Public (Tanpa Login) | Alias rute untuk pengambilan histori pesan sesi. |
 
 ---
 
-## 10. Audit Keselarasan terhadap Dokumen Acuan (Proposal PDF vs Rekayasa Sistem)
+## 10. Spesifikasi Tampilan Antarmuka Pengguna (React 19, AiAssistantDrawer & ComparisonDialog)
 
-1. **Selaras Penuh dengan Proposal PDF (`Kelompok 1 - AutoMobil.pdf`):**
-   - Bab 2.3.6 proposal PDF menetapkan keberadaan modul *AI Assistant* dengan fungsi: *Natural language search, vehicle recommendation, Q&A, and vehicle comparison*.
-   - Dokumen teknis proposal menetapkan pemanfaatan model bahasa AI Google.
-2. **Ekstraksi Rekayasa Sistem Nyata Kita:**
-   - Proposal PDF hanya memuat konsep dasar AI. Dokumen rekayasa sistem kita menjabarkannya menjadi **Infrastruktur Asisten Penjualan Dealer Mandiri**: **Grounding Data Stok Fisik Riil Modul 01 (Anti-Halusinasi)**, **Pagar Pengaman Keamanan Ketat (Strictly Read-Only, No Margin Leakage Invariants `TC-AI-01 s/d TC-AI-03`)**, serta **Konversi Otomatis Chat Menjadi Prospek CRM Modul 02**.
+Antarmuka dirancang modern dengan estetika **Antialiased Luxury Monochrome**:
+
+### 10.1 Laci Konsultasi Interaktif (`AiAssistantDrawer.tsx`)
+- **Pemicu Mengambang (*Floating Action Button*):** Ikon bot cerdas dengan animasi kilau lembut di sudut kanan bawah antarmuka.
+- **Drawer Header:** Menampilkan lencana identitas konsultan dealer resmi (*AutoMobil AI Consultant - Google Gemini Flash*).
+- **Message Feed:**
+  - Balasan asisten mendukung format teks terstruktur.
+  - Jika asisten merekomendasikan kendaraan tertentu, kartu interaktif mobil (*Recommended Vehicle Cards*) langsung muncul di bawah gelembung obrolan, memuat thumbnail foto riil dari Modul 01, tahun, kilometer, dan tombol cepat `[ Lihat Rincian Unit ]`.
+- **Kotak Input Pesan:** Bidang teks responsif dengan tombol kirim dan indikator animasi berpikir (*isThinking state*).
+
+### 10.2 Dialog Komparasi Mobil (`VehicleComparisonDialog.tsx`)
+- Membandingkan 2 hingga 4 mobil dalam format tabel matriks elegan.
+- Kolom perbandingan mencakup foto fisik unit, harga OTR, simulasi cicilan bulanan, transmisi, bahan bakar, kapasitas mesin, dan tombol satu-klik `[ Jadwalkan Uji Kendara ]`.
+
+---
+
+## 11. Keterhubungan Lintas Modul (Jembatan dari Modul 01 ke Modul 02 CRM & 03 Test Drive)
+
+1. **Bersumber dari Modul 01 (Inventaris Mobil):** AI Assistant hanya membaca unit mobil aktif yang berstatus **`AVAILABLE`**. Jika suatu unit ter-booking menjadi `RESERVED` di Modul 04, AI secara otomatis berhenti merekomendasikan unit tersebut.
+2. **Menyalurkan ke Modul 02 (CRM & Prospek):** Saat konsumen tertarik pada rekomendasi AI dan mengirimkan pertanyaan lanjutan, data obrolan langsung dialirkan ke antrean **Pesan Masuk (`inquiries`)** Modul 02 dengan sumber `AI_GEMINI_CHAT`.
+3. **Mengarahkan ke Modul 03 (Test Drive):** Rekomendasi AI memuat tombol cepat untuk memesan sesi uji kendara di jalan raya.
+
+---
+
+## 12. Audit Keselarasan terhadap Dokumen Acuan (Proposal Akademik vs Implementasi Nyata)
+
+| Butir Spesifikasi Proposal Akademik (`docs/Kelompok 1 - AutoMobil.pdf`) | Status Implementasi Nyata (AutoMobil IMS Fullstack Laravel) |
+| :--- | :--- |
+| **Bab 2.3.1 & 3.1:** Asisten interaktif cerdas dan fasilitas komparasi spesifikasi kendaraan pada portal showroom. | **TERPENUHI LENGKAP & DIEKSPANSI:** Diterapkan melalui `AiController`, `AiVehicleAssistantService`, model `AiChatSession` & `AiChatMessage`, integrasi Google Gemini Flash, dan komponen drawer React 19. |
+| **Peningkatan Rekayasa Keamanan:** Guardrails TC-AI-01 s/d TC-AI-03 & Mode Strictly Read-Only. | **TERIMPLEMENTASI PENUH:** AI tidak memiliki hak mutasi basis data, dilarang menjanjikan diskon, dan dilarang mengekspos modal HPP dealer kepada publik. |
+| **Keandalan Sistem:** *Intelligent Fallback Consultant Engine*. | **TERIMPLEMENTASI PENUH:** Showroom tetap dapat melayani konsultasi cerdas meskipun kuota API eksternal sedang terganggu. |
 
 ---
 *Dokumen ini merupakan cetak biru rekayasa resmi Modul 09 AutoMobil IMS.*  
-*Disahkan oleh Tino (Tech Lead), Budi (Backend Lead), Farhan (Frontend Lead), dan Surya (Security Architect).*
-
+*Disahkan oleh Tino (Tech Lead), Budi (Backend Lead), Farhan (Frontend Lead), Deden (Database Lead), dan Surya (Security Architect).*

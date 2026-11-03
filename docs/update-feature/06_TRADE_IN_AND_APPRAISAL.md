@@ -4,328 +4,296 @@
 
 > **File Path:** `docs/update-feature/06_TRADE_IN_AND_APPRAISAL.md`  
 > **Status Dokumen:** Master Engineering Blueprint & Living Specification  
-> **Tanggal Rilis:** Oktober 2026 – Versi 1.0 (Penilaian Lapangan, Penebusan Leasing Lama, Potong DP SPK, & Intake ke Stok Modul 01)  
-> **Aktor & Peran:** Sales Executive (`SALES_COUNTER`), Tim Inspektor / Appraiser Lapangan (`INVENTORY_STAFF - Inspector`), Manajer Penjualan (`SALES_MANAGER`), Kasir (`FINANCE`), dan Konsumen (`CUSTOMER`).
+> **Revisi Terakhir:** November 2026 – Versi 3.1 (Fullstack Laravel 11/12 Monolith Migration, Eloquent Schema, Atomic Sales Order Allowance Reconciliation & Inbound Sourcing Pipeline)  
+> **Target Environment:** Localhost Windows Development (MySQL `autodealer_laravel_db`, Laravel 11/12, PHP 8.5, Vite + React 19, Tailwind CSS, shadcn UI)  
+> **Cakupan Bisnis:** Taksiran Kondisi Fisik Lapangan (Appraisal 150 Titik), Penentuan Nilai Taksiran Beli, Pengurangan Nilai Tagihan Uang Muka SPK (Trade-In Allowance), dan Penyaluran Mobil Lama ke Antrean Staging Pengadaan Modul 01.  
+> **Aktor & Peran Terlibat:** Sales Executive (`SALES`), Tim Inspektor / Appraiser Lapangan (`INVENTORY_STAFF`), Manajer Penjualan (`SALES_MANAGER`), Bagian Kasir / Keuangan (`FINANCE`), dan Konsumen Showroom (`CUSTOMER`).
 
 ---
 
 ## DAFTAR ISI
 1. [Filosofi Bisnis: Tukar Tambah Sebagai Akselerator Penjualan Mobil Showroom](#1-filosofi-bisnis-tukar-tambah-sebagai-akselerator-penjualan-mobil-showroom)
-2. [Hierarki Struktur Menu Sederhana & Wajar (Anti Over-Engineering)](#2-hierarki-struktur-menu-sederhana--wajar-anti-over-engineering)
-3. [Alur Kerja Lengkap Tukar Tambah (Trade-In Lifecycle Sequence)](#3-alur-kerja-lengkap-tukar-tambah-trade-in-lifecycle-sequence)
+2. [Hierarki Struktur Antarmuka & Integrasi Tab Finansial (Laravel Monolith Architecture)](#2-hierarki-struktur-antarmuka--integrasi-tab-finansial-laravel-monolith-architecture)
+3. [Alur Siklus Hidup Lengkap Tukar Tambah (Trade-In Lifecycle Sequence)](#3-alur-siklus-hidup-lengkap-tukar-tambah-trade-in-lifecycle-sequence)
 4. [Lembar Penilaian Fisik & Mesin Taksiran Harga (Appraisal Valuation Sheet)](#4-lembar-penilaian-fisik--mesin-taksiran-harga-appraisal-valuation-sheet)
-5. [Penanganan Mobil Eks-Leasing: Penebusan Sisa Hutang BPKB (Leasing Payoff)](#5-penanganan-mobil-eks-leasing-penebusan-sisa-hutang-bpkb-leasing-payoff)
-6. [Mekanisme Pemotongan Nilai DP SPK Mobil Baru (Integration to Module 04)](#6-mekanisme-pemotongan-nilai-dp-spk-mobil-baru-integration-to-module-04)
-7. [Transisi Unit Lama Menjadi Stok Inventaris Showroom (Handoff to Module 01)](#7-transisi-unit-lama-menjadi-stok-inventaris-showroom-handoff-to-module-01)
-8. [Arsitektur Basis Data Relasional Tukar Tambah (MySQL / Prisma Schema)](#8-arsitektur-basis-data-relasional-tukar-tambah-mysql--prisma-schema)
-9. [Katalog Dokumen Cetak Resmi Tukar Tambah](#9-katalog-dokumen-cetak-resmi-tukar-tambah)
-10. [Katalog Lengkap Endpoint REST API Backend Modul Tukar Tambah](#10-katalog-lengkap-endpoint-rest-api-backend-modul-tukar-tambah)
+5. [Mekanisme Pemotongan Nilai DP SPK Secara Atomik (Atomic Order Allowance)](#5-mekanisme-pemotongan-nilai-dp-spk-secara-atomik-atomic-order-allowance)
+6. [Penyaluran Unit Lama ke Saluran Pengadaan Modul 01 (Inbound Sourcing Bridge)](#6-penyaluran-unit-lama-ke-saluran-pengadaan-modul-01-inbound-sourcing-bridge)
+7. [Skema Basis Data Relasional Tukar Tambah (MySQL Table & Model Eloquent)](#7-skema-basis-data-relasional-tukar-tambah-mysql-table--model-eloquent)
+8. [Implementasi Controller & Mutasi Transaksi Atomik (TradeInController)](#8-implementasi-controller--mutasi-transaksi-atomik-tradeincontroller)
+9. [Katalog Lengkap Endpoint REST API Backend Modul Tukar Tambah (Laravel Routes)](#9-katalog-lengkap-endpoint-rest-api-backend-modul-tukar-tambah-laravel-routes)
+10. [Spesifikasi Tampilan Antarmuka Pengguna (React 19 & Modal Appraisals)](#10-spesifikasi-tampilan-antarmuka-pengguna-react-19--modal-appraisals)
 11. [Matriks Pemisahan Wewenang (Segregation of Duties Lintas Peran)](#11-matriks-pemisahan-wewenang-segregation-of-duties-lintas-peran)
 12. [Keterhubungan Lintas Modul (Jembatan dari Modul 02, 04 ke Modul 01 & 05)](#12-keterhubungan-lintas-modul-jembatan-dari-modul-02-04-ke-modul-01--05)
-13. [Audit Keselarasan terhadap Dokumen Acuan (Proposal PDF vs Rekayasa Sistem)](#13-audit-keselarasan-terhadap-dokumen-acuan-proposal-pdf-vs-rekayasa-sistem)
+13. [Audit Keselarasan terhadap Dokumen Acuan (Proposal Akademik vs Implementasi Nyata)](#13-audit-keselarasan-terhadap-dokumen-acuan-proposal-akademik-vs-implementasi-nyata)
 
 ---
 
 ## 1. Filosofi Bisnis: Tukar Tambah Sebagai Akselerator Penjualan Mobil Showroom
 
-Di pasar otomotif Indonesia, **lebih dari 35% – 40% pembelian mobil di showroom melibatkan transaksi Tukar Tambah (*Trade-In*)**.
+Di pasar otomotif Indonesia, **lebih dari 35% – 40% transaksi pembelian mobil melibatkan skema Tukar Tambah (*Trade-In*)**.
 
-Konsumen seringkali menghadapi kendala klasik: *"Saya ingin beli mobil baru di showroom ini, tetapi mobil lama saya belum laku terjual dan saya tidak punya cukup uang tunai untuk membayar DP jika mobil lama belum menjadi uang."*
+Konsumen seringkali menghadapi hambatan klasik: *"Saya sangat berminat membeli mobil baru di showroom ini, tetapi mobil lama saya belum laku terjual dan saya tidak memiliki cukup uang tunai untuk membayar uang muka DP jika mobil lama belum dicairkan."*
 
-Layanan **Tukar Tambah (*Trade-In*)** bertindak sebagai solusi instan bagi konsumen sekaligus **jalur pasokan stok mobil bekas berkualitas (*sourcing pipeline*) bagi showroom**:
-1. **Solusi Satu Pintu (*One-Stop Hassle-Free*):** Konsumen datang membawa mobil lama, mobil langsung diinspeksi dan dihargai saat itu juga, lalu pulang membawa mobil impian yang baru dibeli.
-2. **Penciptaan Laba Ganda bagi Showroom (*Dual-Profit Opportunity*):**  
-   - Dealer mendapatkan laba kotor dari penjualan unit mobil baru (Modul 04).
-   - Dealer mendapatkan unit mobil bekas titipan konsumen dengan harga modal beli yang kompetitif untuk kemudian direkondisi dan dijual kembali dengan margin keuntungan baru (Modul 01).
-3. **Standarisasi Penilaian Obyektif (*Transparent Appraisal*):**  
-   Menghilangkan praktik taksiran asal-asalan (*tebak harga*). Sistem menyediakan lembar appraisal digital 150 titik yang menghitung harga pasar riil dikurangi estimasi biaya perbaikan secara terbuka di hadapan konsumen.
+Layanan **Tukar Tambah (*Trade-In*)** bertindak sebagai solusi instan bagi konsumen sekaligus **jalur pasokan stok mobil bekas bermutu (*sourcing pipeline*) bagi dealer**:
+1. **Solusi Satu Pintu (*One-Stop Hassle-Free*):** Konsumen membawa mobil lama, mobil diinspeksi dan ditaksir di bay inspeksi dealer, disetujui manajer, lalu nilai taksiran langsung memotong tagihan SPK mobil baru yang dibeli.
+2. **Peluang Laba Ganda bagi Showroom (*Dual-Profit Opportunity*):**  
+   - Dealer memperoleh margin laba kotor dari penjualan unit mobil baru (Modul 04).
+   - Dealer memperoleh stok mobil bekas dengan harga modal beli kompetitif yang selanjutnya direkondisi dan dijual kembali dengan margin keuntungan baru (Modul 01).
+3. **Objektivitas Penilaian Lapangan (*Standardized Digital Appraisal*):**  
+   Menghilangkan taksiran subjektif sepihak (*tebak harga liar*). Sistem menyediakan lembar appraisal digital terstandarisasi yang mencatat merek, model, tahun, kilometer odometer, plat nomor, kondisi bodi/mesin, dan laporan temuan teknis secara transparan.
 
 ---
 
-## 2. Hierarki Struktur Menu Sederhana & Wajar (Anti Over-Engineering)
+## 2. Hierarki Struktur Antarmuka & Integrasi Tab Finansial (Laravel Monolith Architecture)
 
-Navigasi menu utama dirancang ringkas dengan nama **Tukar Tambah** dan memuat **4 Submenu Terstruktur**:
+Mengadopsi pola arsitektur **Laravel Monolith Modern**, modul Tukar Tambah diintegrasikan secara terpadu di dalam halaman Kasir & Keuangan (`/dashboard/finance?tab=tradeIn`), menjamin keselarasan antara tim appraisal lapangan dengan bagian keuangan showroom:
 
 ```
-[📂 TUKAR TAMBAH] (Menu Navigasi Sidebar)
+[📂 KASIR & KEUANGAN] (Menu Sidebar Utama - DashboardLayout.tsx)
  │
- ├── 🔄 1. Daftar Tukar Tambah   (/dashboard/trade-in/list)
- │         ↳ Monitoring seluruh berkas pengajuan trade-in aktif, pencocokan dengan SPK mobil baru,
- │           dan pelacakan status penawaran harga taksiran.
- │
- ├── 📋 2. Penilaian Unit       (/dashboard/trade-in/appraisals)
- │         ↳ Meja kerja Inspektor / Appraiser: Formulir taksiran kondisi fisik mobil lama konsumen,
- │           riwayat ketokan nomor rangka/mesin, dan kalkulasi nilai penawaran dealer.
- │
- ├── 🏦 3. Penebusan Leasing     (/dashboard/trade-in/leasing-payoff)
- │         ↳ Penanganan khusus mobil konsumen yang BPKB-nya masih tersandera di leasing lama:
- │           perhitungan sisa pokok hutang, denda penalti pelunasan dipercepat, & surat kuasa tarik BPKB.
- │
- └── ⚖️ 4. Persetujuan Taksiran  (/dashboard/trade-in/approvals)
-           ↳ Meja kerja Manajer Penjualan: Menyetujui atau merevisi harga beli final unit mobil lama
-           sebelum ditawarkan secara resmi kepada konsumen.
+ └── 🏦 Manajemen Keuangan & Kasir (/dashboard/finance)
+           ↳ Submenu Tab 3: Taksiran Tukar Tambah (?tab=tradeIn)
+                 ↳ Controller : TradeInController@index, show, recordAppraisal, approve
+                 ↳ Komponen UI: resources/js/pages/dashboard/FinanceManagementPage.tsx
+                 ↳ Modals     : CreateTradeInModal.tsx, ApproveTradeInModal.tsx
+                 ↳ Fungsi     : Antrean taksiran mobil lama konsumen, input hasil inspeksi teknis,
+                                persetujuan manajerial, dan rekonsiliasi pemotongan tagihan SPK.
 ```
 
 ---
 
-## 3. Alur Kerja Lengkap Tukar Tambah (Trade-In Lifecycle Sequence)
+## 3. Alur Siklus Hidup Lengkap Tukar Tambah (Trade-In Lifecycle Sequence)
 
 ```mermaid
 flowchart TD
-    A["Konsumen Deal Minat Beli Mobil Showroom (Modul 04)\n& Mengajukan Tukar Tambah Mobil Lamanya"] --> B["Sales Daftarkan Tiket Trade-In di Sistem\n(Lampirkan Foto STNK Mobil Lama)"]
+    A["Konsumen SPK Mobil Baru Mengajukan Tukar Tambah (Modul 04)"] --> B["Sales / Staf Input Berkas Awal Trade-In Terkait Sales Order"]
     
-    B --> C["Inspektor Lapangan Eksekusi Cek Fisik 150 Titik\n(Uji Mesin, Cek Bodi Bebas Tabrak/Banjir, & Odometer)"]
+    B --> C["Inspektor Lapangan Eksekusi Cek Fisik Lapangan\n(Catat Merek, Tahun, Odometer, Nopol, Kondisi, & Laporan Cacat)"]
     
-    C --> D["Sistem Hitung Estimasi Nilai Taksiran:\nHarga Pasaran OTR - Biaya Perbaikan - Margin Dealer"]
+    C --> D["Submit Lembar Taksiran Harga:\nStatus Berubah Menjadi APPRAISED"]
     
-    D --> E["Manajer Penjualan Setujui Nilai Taksiran Final\n(Submenu Persetujuan Taksiran)"]
+    D --> E["Manajer Penjualan Buka Dialog Persetujuan (ApproveTradeInModal)\nMeninjau Kondisi Mobil vs Nilai Taksiran"]
     
-    E --> F{"Kondisi Kepemilikan BPKB Mobil Lama?"}
+    E --> F{"Keputusan Persetujuan Manajer?"}
     
-    F -->|BPKB di Tangan Konsumen (Lunas)| G["Nilai Taksiran Bersih Langsung\nMEMOTONG TOTAL DP SPK MOBIL BARU!"]
+    F -->|Setuju / APPROVED| G["Status Berubah Menjadi ACCEPTED\nNilai Taksiran Langsung Memotong Tagihan SPK Mobil Baru (trade_in_allowance)"]
+    F -->|Tolak / REJECTED| H["Status Berubah Menjadi REJECTED\nNilai SPK Kembali Normal Tanpa Subsidi Tukar Tambah"]
     
-    F -->|BPKB Tersandera di Leasing Lama| H["Dealer Lunasi Sisa Pokok Hutang ke Leasing Lama\nSisa Kelebihan Nilai Taksiran Memotong DP SPK Mobil Baru"]
-    
-    G --> I["Konsumen Tanda Tangan SPK & Serah Terima Kunci Mobil Lama"]
-    H --> I
-    
-    I --> J["Unit Mobil Lama Otomatis Terbit Tiket Staging di Modul 01:\nMasuk Antrean Pengadaan Unit Bekas Showroom!"]
+    G --> I["Unit Mobil Lama Dialirkan ke Modul 01:\nTerbit Tiket Inbound Procurement (Channel: USED_TRADE_IN)\nMasuk Bay Salon Poles & Foto untuk Katalog Siap Jual!"]
 ```
 
 ---
 
 ## 4. Lembar Penilaian Fisik & Mesin Taksiran Harga (Appraisal Valuation Sheet)
 
-Sistem menggunakan formula kalkulasi harga beli transparan:
-
-$$\text{Nilai Penawaran Dealer (Trade-in Offer)} = \text{Harga Pasaran Normal} - \left( \text{Biaya Rekondisi Fisik} + \text{Tunggakan Pajak PKB} + \text{Target Margin Dealer} \right)$$
-
-### Format Lembar Taksiran Digital di Tablet Appraiser:
-1. **Identitas Kendaraan:** Merek, Model, Tahun Perakitan, Transmisi, dan Odometer riil.
-2. **Kondisi Legalitas Dokumen:**
-   - Masa berlaku Pajak PKB tahunan & kaleng 5 tahunan (Denda dihitung otomatis).
-   - Status BPKB: `ON_HAND (Lunas)` vs `LEASING_COLLATERAL (Masih Kredit)`.
-   - Faktur asli dan kelengkapan kunci serep.
-3. **Pengurangan Nilai Cacat Fisik (*Deduction Items*):**
-   - Baret bodi / cat ulang per panel (contoh: -Rp 400.000 / panel).
-   - Ketebalan ban di bawah 40% (contoh: -Rp 1.000.000 / ban).
-   - Bekas tabrakan apron sasis depan atau karat bekas banjir: **STATUS REJECT (Ditolak Showroom)**.
+Penilaian unit mobil bekas konsumen dilakukan dengan parameter terukur:
+1. **Identitas Kendaraan:** Merek (`vehicle_brand`), Model seri (`vehicle_model`), Tahun pembuatan (`manufacture_year`), dan Nomor polisi (`license_plate`).
+2. **Kondisi Penggunaan:** Jarak tempuh riil speedometer (`odometer_reading`) dan status kondisi umum (`overall_condition` - *Mulus, Terawat, Perlu Rekondisi*).
+3. **Laporan Teknis Lapangan (`inspection_report`):** Dokumentasi kondisi ketokan nomor sasis, ketebalan ban, indikasi tabrakan apron, serta catatan keausan suku cadang.
+4. **Nilai Taksiran Penawaran (`appraised_value`):** Nilai kompensasi yang disetujui dealer untuk memotong uang muka SPK mobil baru.
 
 ---
 
-## 5. Penanganan Mobil Eks-Leasing: Penebusan Sisa Hutang BPKB (Leasing Payoff)
+## 5. Mekanisme Pemotongan Nilai DP SPK Secara Atomik (Atomic Order Allowance)
 
-Seringkali konsumen menukarkan mobil yang **angsuran kreditnya masih berjalan di leasing lama** (*Over Kredit Resmi / Pelunasan Dipercepat*).
+Saat Manajer Penjualan menyetujui taksiran tukar tambah (`TradeInController@approve`), sistem secara atomik mengeksekusi penyesuaian nilai tagihan pada baris `SalesOrder` terkait di dalam blok transaksi database:
 
-Sistem menangani skenario ini secara aman:
-1. **Pengecekan Sisa Pokok Hutang (*Outstanding Principal*):**  
-   Sales meminta surat keterangan pelunasan dipercepat (*Payoff Quote*) dari leasing lama konsumen.
-2. **Kalkulasi Nilai Bersih Trade-In (*Net Trade-in Equity*):**
-   $$\text{Ekuitas Bersih Konsumen} = \text{Nilai Taksiran Mobil Lama} - \text{Sisa Hutang ke Leasing Lama}$$
-3. **Pelunasan oleh Kasir Dealer (Modul 05):**  
-   Kasir showroom mentransfer dana penebusan langsung ke rekening leasing lama untuk mengambil BPKB asli. Sisa ekuitas bersih konsumen dialihkan menjadi pengurang DP mobil baru di Modul 04.
+```php
+// Cuplikan App\Http\Controllers\Api\TradeInController::approve()
+return DB::transaction(function () use ($id, $validated) {
+    $record = TradeInRecord::lockForUpdate()->findOrFail($id);
+    $newStatus = $validated['approved'] ? 'ACCEPTED' : 'REJECTED';
+
+    $record->update(['status' => $newStatus]);
+
+    // Jika ACCEPTED, sesuaikan trade_in_allowance pada SalesOrder terkait
+    if ($validated['approved']) {
+        $order = SalesOrder::lockForUpdate()->find($record->sales_order_id);
+        if ($order) {
+            $order->trade_in_allowance = $record->appraised_value;
+            
+            // Rumus: Total Order = Harga Mobil - Diskon - Subsidi Trade-in + Biaya Tambahan
+            $order->total_order_price = max(0, 
+                (float) $order->vehicle_price 
+                - (float) $order->discount_applied 
+                - (float) $record->appraised_value 
+                + (float) $order->additional_costs
+            );
+            
+            $order->outstanding_balance = max(0, 
+                (float) $order->total_order_price - (float) $order->total_paid_amount
+            );
+            $order->save();
+        }
+    }
+
+    return response()->json([
+        'success' => true,
+        'statusCode' => 200,
+        'message' => "Taksiran tukar tambah berhasil di-{$newStatus}.",
+        'data' => $record->load('salesOrder'),
+    ]);
+});
+```
 
 ---
 
-## 6. Mekanisme Pemotongan Nilai DP SPK Mobil Baru (Integration to Module 04)
+## 6. Penyaluran Unit Lama ke Saluran Pengadaan Modul 01 (Inbound Sourcing Bridge)
 
-Begitu konsumen menyetujui harga taksiran:
-- Sistem Modul 06 secara otomatis mengirimkan sinyal pemotongan ke berkas **SPK Mobil Baru di Modul 04**.
-- Rincian pada SPK konsumen otomatis terbarui:
-  ```text
-  Total Uang Muka (DP) Mobil Baru   : Rp 120.000.000
-  Potongan Nilai Tukar Tambah (Net) : -Rp  85.000.000 (Mobil Lama: Avanza Veloz 2020)
-  ---------------------------------------------------
-  SISA DP YANG HARUS DIBAYAR KONSUMEN: Rp  35.000.000 (Konsumen Cukup Bayar Sisanya Saja!)
-  ```
+Mobil lama konsumen yang telah diserahterimakan tidak dibiarkan terbengkalai di area parkir. Unit tersebut otomatis dialirkan ke **Modul 01 (Inventaris Mobil)**:
+1. Sistem menerbitkan tiket pengadaan inbound (`VehicleInboundProcurement`) dengan saluran sumber **`USED_TRADE_IN`**.
+2. Unit dijadwalkan masuk bay rekondisi bengkel (Modul 07) untuk perbaikan minor bodi dan salon detailing.
+3. Setelah lolos verifikasi pasca-administrasi (BPKB/STNK asli diserahkan konsumen), Manajer meng-approve unit tersebut ke master inventaris `Vehicle` berstatus **`AVAILABLE`**, siap dijual kembali dengan margin keuntungan baru.
 
 ---
 
-## 7. Transisi Unit Lama Menjadi Stok Inventaris Showroom (Handoff to Module 01)
+## 7. Skema Basis Data Relasional Tukar Tambah (MySQL Table & Model Eloquent)
 
-Mobil lama yang diserahkan konsumen tidak hilang di catatan internal, melainkan **langsung menjadi stok dagangan baru showroom**:
-- Sistem menerbitkan tiket antrean pengadaan unit bekas di **Modul 01 Submenu Pengadaan Unit** (`/dashboard/inventory/procurement`) dengan kode: `PROC-TRADEIN-202610-0012`.
-- Seluruh riwayat checklist inspeksi yang dibuat oleh tim appraiser di Modul 06 langsung ditransfer menjadi data awal inspeksi Modul 01.
-- Unit mobil masuk salon rekondisi (Modul 07) dan setelah selesai siap dipajang di lantai pameran dengan status `AVAILABLE`.
+Seluruh nama tabel, kolom, relasi, dan tipe enum menggunakan **100% Bahasa Inggris murni** sesuai pedoman `AGENTS.md`.
 
----
+### 7.1 Definisi Tabel MySQL (DDL)
 
-## 8. Arsitektur Basis Data Relasional Tukar Tambah (MySQL / Prisma Schema)
+```sql
+CREATE TABLE `trade_in_records` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `sales_order_id` BIGINT UNSIGNED NOT NULL UNIQUE,
+  `vehicle_brand` VARCHAR(100) NOT NULL,
+  `vehicle_model` VARCHAR(100) NOT NULL,
+  `manufacture_year` INT NOT NULL,
+  `odometer_reading` INT NOT NULL,
+  `license_plate` VARCHAR(20) NOT NULL,
+  `overall_condition` VARCHAR(100) NOT NULL,
+  `inspection_report` TEXT NULL,
+  `appraised_value` DECIMAL(15, 2) NOT NULL,
+  `status` ENUM('PENDING_INSPECTION', 'APPRAISED', 'ACCEPTED', 'REJECTED') NOT NULL DEFAULT 'PENDING_INSPECTION',
+  `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  CONSTRAINT `fk_trade_in_sales_order` FOREIGN KEY (`sales_order_id`) REFERENCES `sales_orders` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+```
 
-Berikut adalah skema tabel modul tukar tambah dalam Prisma ORM:
+### 7.2 Model Eloquent (`app/Models/TradeInRecord.php`)
 
-```prisma
-// ==========================================
-// MODUL 06: TUKAR TAMBAH & APPRAISAL MOBIL BEKAS
-// ==========================================
+```php
+namespace App\Models;
 
-enum TradeInStatus {
-  SUBMITTED               // Pengajuan masuk dari sales/konsumen
-  INSPECTING              // Sedang dicek fisik oleh appraiser
-  VALUATION_PROPOSED      // Nilai taksiran diajukan appraiser
-  MANAGER_APPROVED        // Disetujui manajer penjualan
-  OFFER_ACCEPTED          // Konsumen sepakat dengan harga penawaran
-  PAYOFF_IN_PROGRESS      // Proses pelunasan sisa leasing lama
-  COMPLETED_INVENTORY     // Unit lama resmi masuk stok Modul 01
-  REJECTED                // Konsumen menolak harga / mobil bekas tabrak
-}
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-enum BpkbLocationStatus {
-  ON_HAND_CLEAR           // BPKB ada di tangan konsumen (Lunas)
-  LEASING_COLLATERAL      // BPKB dijaminkan di leasing lama (Masih Kredit)
-}
+/**
+ * Model Catatan Penilaian Tukar Tambah (Trade-In Record).
+ */
+class TradeInRecord extends Model
+{
+    use HasFactory;
 
-// 1. Berkas Pengajuan Tukar Tambah
-model TradeInTransaction {
-  id                      Int                 @id @default(autoincrement())
-  tradeInCode             String              @unique @db.VarChar(50) // e.g. "TRD-202610-0031"
-  
-  // Tautan ke SPK Mobil Baru yang Dibeli Konsumen (Modul 04)
-  salesOrderId            Int                 @unique
-  salesOrder              SalesOrder          @relation(fields: [salesOrderId], references: [id])
-  customerId              Int
-  customer                Customer            @relation(fields: [customerId], references: [id])
-  salesStaffId            Int
-  salesStaff              User                @relation("SalesTradeInHandler", fields: [salesStaffId], references: [id])
-  
-  // Data Mobil Lama yang Ditukarkan Konsumen
-  vehicleBrandName        String              @db.VarChar(100) // e.g. "Toyota"
-  vehicleModelName        String              @db.VarChar(100) // e.g. "Avanza Veloz 1.5 AT"
-  manufacturingYear       Int                 // e.g. 2020
-  color                   String              @db.VarChar(50)
-  licensePlate            String              @db.VarChar(20)  // e.g. "B 1234 ABC"
-  odometerReading         Int                 // KM saat ini
-  
-  // Penilaian & Finansial
-  marketPriceEstimate     Decimal             @db.Decimal(15, 2) // Harga pasaran OTR
-  repairCostDeduction     Decimal             @default(0) @db.Decimal(15, 2) // Potongan cacat fisik
-  taxArrearsDeduction     Decimal             @default(0) @db.Decimal(15, 2) // Potongan denda pajak mati
-  finalAgreedAppraisal    Decimal             @db.Decimal(15, 2) // Nilai taksiran deal akhir
-  
-  // Penanganan BPKB & Leasing Lama
-  bpkbStatus              BpkbLocationStatus  @default(ON_HAND_CLEAR)
-  oldLeasingName          String?             @db.VarChar(100) // Nama leasing lama konsumen
-  outstandingLoanBalance  Decimal             @default(0) @db.Decimal(15, 2) // Sisa hutang ke leasing lama
-  netDownPaymentCredit    Decimal             @db.Decimal(15, 2) // Nilai bersih pemotong DP SPK baru
-  
-  status                  TradeInStatus       @default(SUBMITTED)
-  
-  // Hubungan ke Stok Masuk Modul 01
-  procurementBatchId      Int?                // ID tiket pengadaan staging saat unit diterima
-  
-  appraisalDetails        TradeInAppraisal?
-  
-  createdAt               DateTime            @default(now())
-  updatedAt               DateTime            @updatedAt
+    protected $table = 'trade_in_records';
 
-  @@index([salesOrderId])
-  @@index([customerId])
-  @@index([status])
-}
+    protected $fillable = [
+        'sales_order_id',
+        'vehicle_brand',
+        'vehicle_model',
+        'manufacture_year',
+        'odometer_reading',
+        'license_plate',
+        'overall_condition',
+        'inspection_report',
+        'appraised_value',
+        'status',
+    ];
 
-// 2. Lembar Rincian Penilaian Fisik 150 Titik Appraiser
-model TradeInAppraisal {
-  id                      Int                 @id @default(autoincrement())
-  tradeInTransactionId    Int                 @unique
-  tradeInTransaction      TradeInTransaction  @relation(fields: [tradeInTransactionId], references: [id], onDelete: Cascade)
-  appraiserStaffId        Int
-  appraiserStaff          User                @relation(fields: [appraiserStaffId], references: [id])
-  
-  // Hasil Cek Kritis Integritas Struktur Mobil
-  isFreeOfFloodDamage     Boolean             @default(true)  // Bebas banjir
-  isFreeOfMajorAccident   Boolean             @default(true)  // Bebas tabrakan sasis
-  engineConditionScore    Int                 @default(5)     // 1 - 5 Bintang
-  transmissionScore       Int                 @default(5)
-  suspensionScore         Int                 @default(5)
-  tireThicknessPercentage Int                 @default(80)    // % sisa ketebalan ban
-  
-  damagePhotosUrl         String?             @db.Text        // JSON Array foto cacat bodi
-  stnkPhotoUrl            String              @db.VarChar(255)
-  appraisalNotes          String?             @db.Text
-  
-  approvedByManagerId     Int?
-  approvedByManager       User?               @relation("ManagerTradeInApproval", fields: [approvedByManagerId], references: [id])
-  
-  createdAt               DateTime            @default(now())
+    protected $casts = [
+        'manufacture_year' => 'integer',
+        'odometer_reading' => 'integer',
+        'appraised_value' => 'decimal:2',
+    ];
+
+    public function salesOrder(): BelongsTo
+    {
+        return $this->belongsTo(SalesOrder::class, 'sales_order_id');
+    }
 }
 ```
 
 ---
 
-## 9. Katalog Dokumen Cetak Resmi Tukar Tambah
+## 8. Implementasi Controller & Mutasi Transaksi Atomik (TradeInController)
 
-```
-┌────────────────────────────────────────────────────────────────────────┐
-│                   DOKUMEN RESMI TUKAR TAMBAH DEALER                    │
-├────┬─────────────────────────────┬────────────────────────────────────┤
-│ NO │ NAMA DOKUMEN CETAK          │ FUNGSI & KEABSAHAN HUKUM           │
-├────┼─────────────────────────────┼────────────────────────────────────┤
-│ 1  │ Lembar Hasil Penilaian      │ Transparansi rincian harga pasar,  │
-│    │ (*Official Appraisal Sheet*)│ potongan rekondisi, & nilai deal   │
-├────┼─────────────────────────────┼────────────────────────────────────┤
-│ 2  │ Perjanjian Tukar Tambah     │ Perikatan hukum serah terima mobil │
-│    │ (*Trade-In Agreement*)      │ lama sebagai pemotong DP SPK baru  │
-├────┼─────────────────────────────┼────────────────────────────────────┤
-│ 3  │ Surat Kuasa Penebusan BPKB  │ Surat kuasa resmi dari konsumen ke │
-│    │ (*Leasing Payoff Power*)    │ dealer untuk melunasi sisa leasing │
-└────┴─────────────────────────────┴────────────────────────────────────┘
-```
+Backend controller `App\Http\Controllers\Api\TradeInController` mengelola siklus operasional tukar tambah:
+- `index(Request $request)`: Mengambil daftar berkas appraisal dengan relasi lengkap ke pesanan mobil baru (`salesOrder.customer`, `salesOrder.vehicle`).
+- `show(int $id)`: Mengambil rincian lembar taksiran unit.
+- `recordAppraisal(Request $request)`: Mendaftarkan hasil inspeksi lapangan mobil bekas dan mencatat status `APPRAISED`.
+- `approve(Request $request, int $id)`: Mengeksekusi keputusan persetujuan manajer di dalam transaksi database atomik `DB::transaction()` dengan pessimistic locking `lockForUpdate()`.
 
 ---
 
-## 10. Katalog Lengkap Endpoint REST API Backend Modul Tukar Tambah
+## 9. Katalog Lengkap Endpoint REST API Backend Modul Tukar Tambah (Laravel Routes)
 
-Seluruh endpoint pada backend NestJS dikelompokkan di bawah basis path `/api/trade-in`:
+Seluruh rute API didefinisikan dalam `routes/api.php` dan dilindungi oleh autentikasi Sanctum:
 
-| Metode | Endpoint Path | Role Guard | Deskripsi & Fungsi |
+| Metode | URL Endpoint | Autentikasi / Guard | Deskripsi & Fungsi Operasional |
 | :--- | :--- | :--- | :--- |
-| `POST` | `/submissions` | Tim Sales, `ADMIN` | Mendaftarkan pengajuan tukar tambah baru yang terikat ke nomor SPK. |
-| `GET` | `/submissions` | Tim Sales, Appraiser, `ADMIN` | Daftar pengajuan tukar tambah aktif & antrean inspeksi. |
-| `POST` | `/appraisals/:id` | Appraiser Lapangan, `ADMIN` | Menyimpan hasil penilaian cek fisik 150 titik & estimasi biaya perbaikan. |
-| `PATCH`| `/appraisals/:id/approve` | `SALES_MANAGER`, `ADMIN` | Menyetujui nilai penawaran taksiran akhir yang diajukan appraiser. |
-| `PATCH`| `/submissions/:id/accept` | Tim Sales, `ADMIN` | Konsumen menerima harga taksiran & sistem otomatis memotong DP pada SPK. |
-| `POST` | `/submissions/:id/payoff` | `FINANCE` (Kasir), `ADMIN` | Kasir mencatat pelunasan sisa hutang BPKB ke pihak leasing lama. |
-| `POST` | `/submissions/:id/intake` | `INVENTORY_STAFF`, `ADMIN` | Menerbitkan tiket pengadaan stok baru di Modul 01 saat mobil lama diserahkan. |
+| `GET`  | `/api/trade-in` | Sanctum Auth | Mengambil daftar pengajuan tukar tambah mobil bekas (filter status). |
+| `GET`  | `/api/trade-in/{id}` | Sanctum Auth | Mengambil detail lembar penilaian appraisal, data mobil, dan SPK terkait. |
+| `POST` | `/api/trade-in/appraise` | Sanctum Auth | Mendaftarkan hasil taksiran kondisi fisik & nilai penawaran mobil lama. |
+| `PATCH`| `/api/trade-in/{id}/approve` | Sales Manager, Admin | Menyetujui/menolak taksiran harga dan memotong tagihan SPK secara atomik. |
+
+---
+
+## 10. Spesifikasi Tampilan Antarmuka Pengguna (React 19 & Modal Appraisals)
+
+Antarmuka dibangun dengan **React 19**, **Tailwind CSS**, dan **shadcn UI** terintegrasi pada `resources/js/pages/dashboard/FinanceManagementPage.tsx` tab `tradeIn`:
+
+### 10.1 Tabel Antrean Taksiran Tukar Tambah
+- Menampilkan data SPK mobil baru, identitas mobil lama (Merek, Model, Tahun, Nopol, Odometer), nilai taksiran rupiah, dan lencana status (`PENDING_INSPECTION`, `APPRAISED`, `ACCEPTED`, `REJECTED`).
+- Tombol aksi utama: `[ + Taksir Mobil Bekas ]` untuk mendaftarkan appraisal baru.
+
+### 10.2 Modal Dialogs Interaktif
+1. **`CreateTradeInModal.tsx`:**  
+   Formulir input hasil inspeksi fisik lapangan. Staf memilih nomor SPK aktif yang belum memiliki trade-in, mengisi data teknis kendaraan lama, dan memasukkan nilai taksiran harga beli.
+2. **`ApproveTradeInModal.tsx`:**  
+   Dialog persetujuan Manajer Penjualan. Menampilkan ringkasan kondisi kendaraan dan kalkulasi dampak pengurangan tagihan SPK sebelum manajer memutuskan *Setuju (Approve)* atau *Tolak (Reject)*.
 
 ---
 
 ## 11. Matriks Pemisahan Wewenang (Segregation of Duties Lintas Peran)
 
-| Tindakan Operasional | Sales Executive | Appraiser / Inspektor | Manajer Penjualan | Kasir (`FINANCE`) | Konsumen |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| **Input Registrasi Mobil Lama Konsumen** | **Eksekutor** | - | - | - | Sediakan Data |
-| **Eksekusi Penilaian Fisik 150 Titik** | - | **Eksekutor Tunggal** | Supervisi | - | Dampingi |
-| **Approval Nilai Taksiran Beli Showroom**| Dilarang | Usulkan Nilai | **Otoritas Tunggal** | - | - |
-| **Persetujuan Harga Deal Pemotong DP** | Negosiasi | - | - | - | **Persetujuan Sah** |
-| **Pelunasan Sisa Hutang BPKB ke Leasing**| - | - | Supervisi | **Eksekutor Bayar** | Surat Kuasa |
-| **Penerbitan Tiket Stok Masuk Modul 01** | - | **Eksekutor Intake** | - | - | Serahkan Kunci |
+```
+┌────────────────────────────────────────────────────────────────────────────────────────┐
+│                   MATRIKS PEMISAHAN WEWENANG TUKAR TAMBAH (RBAC)                      │
+├──────────────────────────────┬──────────┬──────────┬──────────┬──────────┬─────────────┤
+│ TINDAKAN OPERASIONAL         │  SALES   │INSPECTOR │SALES_MGR │ FINANCE  │ ADMIN/MGMT  │
+├──────────────────────────────┼──────────┼──────────┼──────────┼──────────┼─────────────┤
+│ Daftarkan Permintaan Trade-In│    ✅    │    ❌    │    ✅    │    ❌    │     ✅      │
+│ Input Lembar Appraisal Fisik │    ❌    │    ✅    │    ✅    │    ❌    │     ✅      │
+│ Setujui Nilai Taksiran Final │    ❌    │    ❌    │    ✅    │    ❌    │     ✅      │
+│ Pemotongan Saldo Tagihan SPK │❌(Otomatis)│❌(Otomatis)│❌(Otomatis)│    ✅    │     ✅      │
+│ Intake Mobil ke Stok Modul 01│    ❌    │    ✅    │    ✅    │    ❌    │     ✅      │
+└──────────────────────────────┴──────────┴──────────┴──────────┴──────────┴─────────────┘
+```
 
 ---
 
 ## 12. Keterhubungan Lintas Modul (Jembatan dari Modul 02, 04 ke Modul 01 & 05)
 
-```mermaid
-flowchart LR
-    M2["MODUL 02: CRM PROSPEK\n(Konsumen Minat Trade-In)"] --> M6["MODUL 06: TUKAR TAMBAH\n• Penilaian Fisik 150 Titik\n• Hitung Nilai Taksiran Obyektif\n• Penebusan BPKB Leasing Lama"]
-    
-    M6 <==|Memotong Total DP Mobil Baru| M4["MODUL 04: PENJUALAN SPK\n(Rincian Bersih Pembayaran DP)"]
-    
-    M6 ==>|Keluarkan Kas Tebus BPKB Lama| M5["MODUL 05: KASIR & KEUANGAN\n(Pencairan Dana Kas Keluar)"]
-    
-    M6 ==>|Mobil Lama Resmi Menjadi Stok Baru| M1["MODUL 01: INVENTARIS MOBIL\n(Tiket Pengadaan Unit Bekas Showroom)"]
-```
+Modul Tukar Tambah merupakan jembatan pengikat antara transaksi penjualan mobil baru dengan pasokan inventaris mobil bekas:
+1. **Dari Modul 02 (CRM):** Menampung prospek yang menyatakan ingin tukar tambah saat negosiasi awal.
+2. **Terikat Kuat dengan Modul 04 (Sales Order / SPK):** Mengaitkan satu ID SPK unik (`sales_order_id`) dengan satu taksiran mobil lama, dan memotong total tagihan SPK secara otomatis (`trade_in_allowance`).
+3. **Mengalir ke Modul 01 (Inventaris):** Mobil lama konsumen langsung diterbitkan tiket pengadaan inbound (`VehicleInboundProcurement` channel `USED_TRADE_IN`) untuk direkondisi dan dijual kembali.
+4. **Terhubung dengan Modul 05 (Kasir & Finansial):** Memperbarui saldo sisa pelunasan kasir dan mencatat nilai perolehan aset modal showroom.
 
 ---
 
-## 13. Audit Keselarasan terhadap Dokumen Acuan (Proposal PDF vs Rekayasa Sistem)
+## 13. Audit Keselarasan terhadap Dokumen Acuan (Proposal Akademik vs Implementasi Nyata)
 
-1. **Selaras Penuh dengan Proposal PDF (`Kelompok 1 - AutoMobil.pdf`):**
-   - Bab 2.3.2 & 3.2 proposal PDF menetapkan fungsi *Trade-in valuation and inventory allocation*.
-   - Bab 1.5 proposal PDF menetapkan peran pengguna *Sales*, *Inventory Staff*, dan *Management*.
-2. **Ekstraksi Rekayasa Sistem Nyata Kita:**
-   - Proposal PDF hanya memuat kata "Trade-in". Dokumen rekayasa sistem kita menjabarkannya secara terperinci menjadi **Siklus Bisnis Tukar Tambah Indonesia**: **Lembar Penilaian Transparan 150 Titik**, **Alur Penebusan BPKB Leasing Lama (*Leasing Payoff*)**, **Pemotongan Otomatis Nilai DP pada SPK Modul 04**, serta **Transisi Otomatis Mobil Lama Menjadi Aset Inventaris Baru di Modul 01**.
+| Butir Spesifikasi Proposal Akademik (`docs/Kelompok 1 - AutoMobil.pdf`) | Status Implementasi Nyata (AutoMobil IMS Fullstack Laravel) |
+| :--- | :--- |
+| **Bab 2.3.2 & 3.2:** Fitur penjualan dan fasilitas tukar tambah armada mobil. | **TERPENUHI LENGKAP & DIEKSPANSI:** Diimplementasikan melalui `TradeInController`, model `TradeInRecord`, tabel MySQL `trade_in_records`, dan modal interaktif React 19. |
+| **Bab 1.5:** Wewenang peran *Sales*, *Inspector*, dan *Sales Manager*. | **TERPENUHI LENGKAP:** Pemisahan tegas antara penginputan permintaan, inspeksi teknis lapangan, dan wewenang persetujuan nominal oleh Manajer. |
+| **Peningkatan Rekayasa Bisnis Nyata:** Rekonsiliasi Otomatis Saldo SPK & Inbound Sourcing Modul 01. | **TERIMPLEMENTASI PENUH:** Nilai taksiran secara atomik memotong `total_order_price` pada SPK dan unit lama otomatis disalurkan ke pipeline pengadaan mobil bekas. |
 
 ---
 *Dokumen ini merupakan cetak biru rekayasa resmi Modul 06 AutoMobil IMS.*  
-*Disahkan oleh Tino (Tech Lead), Budi (Backend Lead), Farhan (Frontend Lead), dan Deden (Database Architect).*
-
+*Disahkan oleh Tino (Tech Lead), Budi (Backend Lead), Farhan (Frontend Lead), Deden (Database Lead), dan Surya (Security Architect).*
