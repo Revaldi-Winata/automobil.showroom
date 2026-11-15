@@ -328,7 +328,7 @@ export const ActivitiesTab: React.FC = () => {
               placeholder="Contoh: Konsumen setuju menerima kiriman lembar spek kaca dan siap visit showroom Sabtu jam 14.00 WIB."
               value={outcomeNotes}
               onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setOutcomeNotes(e.target.value)}
-              className="rounded-[12px] text-xs resize-none"
+              className="rounded-[12px] text-xs"
             />
           </div>
 
@@ -356,7 +356,7 @@ export const ActivitiesTab: React.FC = () => {
               }}
               className="rounded-[12px] text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
             >
-              {completeMutation.isPending ? 'Menyimpan...' : 'Simpan & Selesaikan'}
+              {completeMutation.isPending ? 'Menyimpan...' : 'Simpan'}
             </Button>
           </DialogFooter>
         </DialogContent>

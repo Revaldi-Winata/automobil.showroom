@@ -8,10 +8,10 @@
     --background: 210 20% 98%;        /* #F8FAFC - Non-glare slate canvas */
     --foreground: 240 10% 3.9%;       /* #09090B - Deep charcoal primary text */
 
-    --card: 0 0% 100%;                /* #FFFFFF - Card surface */
+    --card: 210 60% 99.5%;            /* #FCFDFE - Calibrated off-white card surface */
     --card-foreground: 240 10% 3.9%;
 
-    --popover: 0 0% 100%;
+    --popover: 210 60% 99.5%;         /* #FCFDFE - Calibrated off-white popover */
     --popover-foreground: 240 10% 3.9%;
 
     --primary: 240 5.9% 10%;          /* #18181B - Primary CTA button */
@@ -37,14 +37,14 @@
   }
 
   .dark {
-    /* Skymetrics Luxury Monochrome - Dark Mode (No pure #000000) */
-    --background: 240 10% 4%;         /* #09090B - Dark canvas */
+    /* Skymetrics Luxury Monochrome - Dark Mode (Deep charcoal navy, zero pure black/white) */
+    --background: 222 47% 6%;         /* #090D16 - Deep charcoal navy canvas */
     --foreground: 0 0% 98%;          /* #FAFAFA - Soft white text */
 
-    --card: 240 5.9% 10%;             /* #18181B - Dark card surface */
+    --card: 222 39% 11%;              /* #111827 / #151E32 - Elevated dark card surface */
     --card-foreground: 0 0% 98%;
 
-    --popover: 240 5.9% 10%;
+    --popover: 222 39% 11%;           /* Elevated dark popover surface */
     --popover-foreground: 0 0% 98%;
 
     --primary: 0 0% 98%;              /* Soft white button in dark mode */
@@ -98,3 +98,25 @@
     @apply bg-muted-foreground/40;
   }
 }
+
+/* Continuous Marquee Animation for OJK Partners */
+@keyframes marquee-scroll {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-marquee-continuous {
+  animation: marquee-scroll 32s linear infinite;
+  display: flex;
+  width: max-content;
+}
+
+/* Ensure marquee never pauses on hover */
+.animate-marquee-continuous:hover {
+  animation-play-state: running !important;
+}
+

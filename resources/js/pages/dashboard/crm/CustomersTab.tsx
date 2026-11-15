@@ -70,12 +70,18 @@ export const CustomersTab: React.FC = () => {
 
   // Form states for Add Wishlist
   const [wishBrandId, setWishBrandId] = useState<string>('ALL');
-  const wishModelId = 'ALL';
+  const [wishModelId, setWishModelId] = useState<string>('ALL');
+  const [wishTransmission, setWishTransmission] = useState<string>('ALL');
   const [wishYearMin, setWishYearMin] = useState<string>('2021');
   const [wishYearMax, setWishYearMax] = useState<string>('2025');
   const [wishColor, setWishColor] = useState<string>('');
   const [wishBudget, setWishBudget] = useState<string>('');
   const [wishNotes, setWishNotes] = useState<string>('');
+
+  const handleBrandChange = (val: string) => {
+    setWishBrandId(val);
+    setWishModelId('ALL');
+  };
 
   // 1. Fetch Customers
   const { data: customersData, isLoading, refetch } = useQuery({
@@ -106,6 +112,14 @@ export const CustomersTab: React.FC = () => {
     enabled: isAddWishlistOpen,
   });
   const brands = brandsData?.data || [];
+
+  // 3b. Fetch Models dynamically for selected brand
+  const { data: modelsData, isLoading: isLoadingModels } = useQuery({
+    queryKey: ['models-for-brand', wishBrandId],
+    queryFn: () => vehicleApi.getModels(wishBrandId !== 'ALL' ? Number(wishBrandId) : undefined),
+    enabled: isAddWishlistOpen && wishBrandId !== 'ALL',
+  });
+  const models = modelsData?.data || [];
 
   // 4. Fetch Wishlist Matches
   const { data: matchesData } = useQuery({
@@ -153,6 +167,7 @@ export const CustomersTab: React.FC = () => {
         customerId: selectedCustomerId,
         desiredBrandId: wishBrandId !== 'ALL' ? Number(wishBrandId) : undefined,
         desiredModelId: wishModelId !== 'ALL' ? Number(wishModelId) : undefined,
+        desiredTransmission: wishTransmission !== 'ALL' ? wishTransmission : undefined,
         desiredYearMin: wishYearMin ? Number(wishYearMin) : undefined,
         desiredYearMax: wishYearMax ? Number(wishYearMax) : undefined,
         desiredColor: wishColor.trim() || undefined,
@@ -163,14 +178,19 @@ export const CustomersTab: React.FC = () => {
     onSuccess: (res: any) => {
       queryClient.invalidateQueries({ queryKey: ['crm-customer-detail', selectedCustomerId] });
       queryClient.invalidateQueries({ queryKey: ['wishlist-matches'] });
-      toast.success(res.message || 'Wishlist mobil impian berhasil disimpan.');
+      toast.success(res?.message || t('crm.wishlist.savedSuccess'));
       setIsAddWishlistOpen(false);
+      setWishBrandId('ALL');
+      setWishModelId('ALL');
+      setWishTransmission('ALL');
+      setWishYearMin('2021');
+      setWishYearMax('2025');
       setWishNotes('');
       setWishColor('');
       setWishBudget('');
     },
     onError: (err: any) => {
-      toast.error(err.response?.data?.message || 'Gagal menyimpan wishlist.');
+      toast.error(err.response?.data?.message || t('crm.wishlist.savedError'));
     },
   });
 
@@ -602,7 +622,7 @@ export const CustomersTab: React.FC = () => {
                 value={custAddress}
                 onChange={(e) => setCustAddress(e.target.value)}
                 placeholder="Jl. Senopati No. 88, Kebayoran Baru"
-                className="rounded-[12px] text-xs resize-none"
+                className="rounded-[12px] text-xs"
               />
             </div>
 
@@ -611,7 +631,7 @@ export const CustomersTab: React.FC = () => {
                 Batal
               </Button>
               <Button type="submit" size="sm" disabled={addCustomerMutation.isPending} className="rounded-[12px] text-xs bg-primary text-primary-foreground">
-                {addCustomerMutation.isPending ? 'Menyimpan...' : 'Simpan Pelanggan'}
+                {addCustomerMutation.isPending ? 'Menyimpan...' : 'Simpan'}
               </Button>
             </DialogFooter>
           </form>
@@ -624,7 +644,7 @@ export const CustomersTab: React.FC = () => {
           <DialogHeader>
             <div className="flex items-center gap-2">
               <Heart className="h-5 w-5 text-rose-500 fill-rose-500" />
-              <DialogTitle className="text-base font-bold text-foreground">Tambah Kriteria Mobil Idaman</DialogTitle>
+              <DialogTitle className="text-base font-bold text-foreground">{t('crm.wishlist.modalTitle')}</DialogTitle>
             </div>
           </DialogHeader>
 
@@ -636,13 +656,13 @@ export const CustomersTab: React.FC = () => {
             className="space-y-3 pt-2 text-xs"
           >
             <div className="space-y-1">
-              <label className="font-medium text-foreground">Merek Mobil (Brand)</label>
-              <Select value={wishBrandId} onValueChange={setWishBrandId}>
+              <label className="font-medium text-foreground">{t('crm.wishlist.brand')}</label>
+              <Select value={wishBrandId} onValueChange={handleBrandChange}>
                 <SelectTrigger className="rounded-[12px] text-xs">
-                  <SelectValue placeholder="Semua Merek" />
+                  <SelectValue placeholder={t('crm.wishlist.allBrands')} />
                 </SelectTrigger>
                 <SelectContent className="rounded-[14px]">
-                  <SelectItem value="ALL" className="text-xs">Semua Merek</SelectItem>
+                  <SelectItem value="ALL" className="text-xs">{t('crm.wishlist.allBrands')}</SelectItem>
                   {brands.map((b: any) => (
                     <SelectItem key={b.id} value={String(b.id)} className="text-xs">{b.name}</SelectItem>
                   ))}
@@ -650,9 +670,44 @@ export const CustomersTab: React.FC = () => {
               </Select>
             </div>
 
+            <div className="space-y-1">
+              <label className="font-medium text-foreground">{t('crm.wishlist.model')}</label>
+              <Select
+                value={wishModelId}
+                onValueChange={setWishModelId}
+                disabled={wishBrandId === 'ALL' || isLoadingModels}
+              >
+                <SelectTrigger className="rounded-[12px] text-xs">
+                  <SelectValue placeholder={wishBrandId === 'ALL' ? t('crm.wishlist.selectBrandFirst') : t('crm.wishlist.allModels')} />
+                </SelectTrigger>
+                <SelectContent className="rounded-[14px]">
+                  <SelectItem value="ALL" className="text-xs">{t('crm.wishlist.allModels')}</SelectItem>
+                  {models.map((m: any) => (
+                    <SelectItem key={m.id} value={String(m.id)} className="text-xs">{m.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1">
+              <label className="font-medium text-foreground">{t('crm.wishlist.transmission')}</label>
+              <Select value={wishTransmission} onValueChange={setWishTransmission}>
+                <SelectTrigger className="rounded-[12px] text-xs">
+                  <SelectValue placeholder={t('crm.wishlist.allTransmissions')} />
+                </SelectTrigger>
+                <SelectContent className="rounded-[14px]">
+                  <SelectItem value="ALL" className="text-xs">{t('crm.wishlist.allTransmissions')}</SelectItem>
+                  <SelectItem value="MANUAL" className="text-xs">Manual</SelectItem>
+                  <SelectItem value="AUTOMATIC" className="text-xs">Automatic (AT)</SelectItem>
+                  <SelectItem value="CVT" className="text-xs">CVT</SelectItem>
+                  <SelectItem value="DUAL_CLUTCH" className="text-xs">Dual-Clutch (DCT)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
             <div className="grid grid-cols-2 gap-2">
               <div className="space-y-1">
-                <label className="font-medium text-foreground">Tahun Minimal</label>
+                <label className="font-medium text-foreground">{t('crm.wishlist.yearMin')}</label>
                 <Input
                   type="number"
                   value={wishYearMin}
@@ -661,7 +716,7 @@ export const CustomersTab: React.FC = () => {
                 />
               </div>
               <div className="space-y-1">
-                <label className="font-medium text-foreground">Tahun Maksimal</label>
+                <label className="font-medium text-foreground">{t('crm.wishlist.yearMax')}</label>
                 <Input
                   type="number"
                   value={wishYearMax}
@@ -673,16 +728,16 @@ export const CustomersTab: React.FC = () => {
 
             <div className="grid grid-cols-2 gap-2">
               <div className="space-y-1">
-                <label className="font-medium text-foreground">Warna Diinginkan</label>
+                <label className="font-medium text-foreground">{t('crm.wishlist.color')}</label>
                 <Input
                   value={wishColor}
                   onChange={(e) => setWishColor(e.target.value)}
-                  placeholder="Contoh: Hitam / Putih"
+                  placeholder={t('crm.wishlist.colorPlaceholder')}
                   className="rounded-[12px] text-xs"
                 />
               </div>
               <div className="space-y-1">
-                <label className="font-medium text-foreground">Maksimal Budget (IDR)</label>
+                <label className="font-medium text-foreground">{t('crm.wishlist.maxBudget')}</label>
                 <Input
                   type="number"
                   value={wishBudget}
@@ -694,22 +749,22 @@ export const CustomersTab: React.FC = () => {
             </div>
 
             <div className="space-y-1">
-              <label className="font-medium text-foreground">Catatan Kriteria Khusus</label>
+              <label className="font-medium text-foreground">{t('crm.wishlist.notes')}</label>
               <Textarea
                 rows={2}
                 value={wishNotes}
                 onChange={(e) => setWishNotes(e.target.value)}
-                placeholder="Contoh: Harus plat genap Jakarta, siap pakai mudik."
-                className="rounded-[12px] text-xs resize-none"
+                placeholder={t('crm.wishlist.notesPlaceholder')}
+                className="rounded-[12px] text-xs"
               />
             </div>
 
             <DialogFooter className="pt-2">
               <Button type="button" variant="ghost" size="sm" onClick={() => setIsAddWishlistOpen(false)} className="rounded-[12px] text-xs">
-                Batal
+                {t('common.cancel') || 'Batal'}
               </Button>
-              <Button type="submit" size="sm" disabled={addWishlistMutation.isPending} className="rounded-[12px] text-xs bg-rose-600 hover:bg-rose-700 text-white">
-                {addWishlistMutation.isPending ? 'Menyimpan...' : 'Simpan Wishlist'}
+              <Button type="submit" size="sm" disabled={addWishlistMutation.isPending} className="rounded-[12px] text-xs bg-rose-600 hover:bg-rose-700 text-zinc-50 font-medium">
+                {addWishlistMutation.isPending ? 'Menyimpan...' : 'Simpan'}
               </Button>
             </DialogFooter>
           </form>

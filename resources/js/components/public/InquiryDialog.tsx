@@ -301,7 +301,7 @@ export const InquiryDialog: React.FC<InquiryDialogProps> = ({
               >
                 {mutation.isPending ? (
                   <>
-                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    <Loader2 className="h-4 w-4 mr-2 animate-pulse" />
                     {t('inquiry.submitting')}
                   </>
                 ) : (

@@ -2,9 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Models\Booking;
 use App\Models\Brand;
 use App\Models\Customer;
 use App\Models\Lead;
+use App\Models\SalesOrder;
 use App\Models\SparePart;
 use App\Models\SparePartCategory;
 use App\Models\TestDrive;
@@ -309,6 +311,113 @@ class BusinessInvariantsTest extends TestCase
         ], $this->managerUser);
 
         $this->assertEquals('ISSUED', $quotation3->status);
+    }
+
+    /**
+     * Uji pembatalan Booking mengembalikan status unit fisik ke AVAILABLE secara atomik.
+     */
+    public function test_booking_cancellation_restores_vehicle_to_available(): void
+    {
+        $bookingService = app(VehicleBookingService::class);
+
+        $booking = $bookingService->createBooking([
+            'customer_id' => $this->customer->id,
+            'vehicle_id' => $this->availableVehicle->id,
+            'booking_fee' => 5000000,
+            'notes' => 'Test booking for cancellation',
+        ], $this->salesUser);
+
+        $this->availableVehicle->refresh();
+        $this->assertEquals('RESERVED', $this->availableVehicle->status);
+
+        $cancelled = $bookingService->cancelBooking($booking->id, $this->salesUser, 'Customer membatalkan pembelian');
+
+        $this->assertEquals('CANCELLED', $cancelled->status);
+        $this->availableVehicle->refresh();
+        $this->assertEquals('AVAILABLE', $this->availableVehicle->status);
+    }
+
+    /**
+     * Uji pemindaian kadaluwarsa 7 hari (releaseExpiredBookings) memulihkan unit ke AVAILABLE.
+     */
+    public function test_release_expired_bookings_restores_vehicle(): void
+    {
+        $bookingService = app(VehicleBookingService::class);
+
+        $booking = $bookingService->createBooking([
+            'customer_id' => $this->customer->id,
+            'vehicle_id' => $this->availableVehicle->id,
+            'booking_fee' => 5000000,
+            'expires_at' => now()->subDay(), // Telah lewat batas waktu
+        ], $this->salesUser);
+
+        $this->availableVehicle->refresh();
+        $this->assertEquals('RESERVED', $this->availableVehicle->status);
+
+        $result = $bookingService->releaseExpiredBookings($this->adminUser);
+
+        $this->assertGreaterThanOrEqual(1, $result['count']);
+        $booking->refresh();
+        $this->assertEquals('EXPIRED', $booking->status);
+        $this->availableVehicle->refresh();
+        $this->assertEquals('AVAILABLE', $this->availableVehicle->status);
+    }
+
+    /**
+     * Uji transisi status SPK menjadi DELIVERED memutasi unit menjadi SOLD dan Lead menjadi SOLD.
+     */
+    public function test_sales_order_delivered_transitions_vehicle_and_lead_to_sold(): void
+    {
+        $bookingService = app(VehicleBookingService::class);
+
+        // Buat lead
+        $lead = Lead::create([
+            'lead_code' => 'LD-TEST-SOLD',
+            'customer_id' => $this->customer->id,
+            'assigned_sales_id' => $this->salesUser->id,
+            'interested_vehicle_id' => $this->availableVehicle->id,
+            'source' => 'WALK_IN',
+            'status' => 'NEGOTIATION',
+            'budget_range' => 500000000,
+        ]);
+
+        $booking = $bookingService->createBooking([
+            'customer_id' => $this->customer->id,
+            'vehicle_id' => $this->availableVehicle->id,
+            'booking_fee' => 5000000,
+        ], $this->salesUser);
+
+        $order = SalesOrder::create([
+            'order_number' => 'SO-TEST-0001',
+            'customer_id' => $this->customer->id,
+            'vehicle_id' => $this->availableVehicle->id,
+            'sales_id' => $this->salesUser->id,
+            'booking_id' => $booking->id,
+            'vehicle_price' => 500000000,
+            'discount_applied' => 0,
+            'trade_in_allowance' => 0,
+            'booking_fee_credit' => 5000000,
+            'additional_costs' => 0,
+            'total_order_price' => 500000000,
+            'total_paid_amount' => 500000000,
+            'outstanding_balance' => 0,
+            'status' => 'PAID',
+            'order_date' => now(),
+        ]);
+
+        // Kirim patch status DELIVERED via API
+        $response = $this->actingAs($this->salesUser, 'sanctum')
+            ->patchJson("/api/sales/orders/{$order->id}/status", [
+                'status' => 'DELIVERED',
+                'notes' => 'BASTK selesai ditandatangani di kediaman pembeli.',
+            ]);
+
+        $response->assertStatus(200);
+        $this->availableVehicle->refresh();
+        $this->assertEquals('SOLD', $this->availableVehicle->status);
+
+        $lead->refresh();
+        $this->assertEquals('SOLD', $lead->status);
     }
 
     /**

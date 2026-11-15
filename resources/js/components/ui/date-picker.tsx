@@ -18,6 +18,8 @@ export interface DatePickerProps {
   placeholder?: string;
   className?: string;
   disabled?: boolean;
+  minDate?: Date;
+  maxDate?: Date;
 }
 
 export const DatePicker: React.FC<DatePickerProps> = ({
@@ -26,6 +28,8 @@ export const DatePicker: React.FC<DatePickerProps> = ({
   placeholder = 'Pilih tanggal...',
   className,
   disabled = false,
+  minDate,
+  maxDate,
 }) => {
   const [open, setOpen] = React.useState(false);
   const parsedDate = value ? (typeof value === 'string' ? new Date(value) : value) : undefined;
@@ -38,7 +42,7 @@ export const DatePicker: React.FC<DatePickerProps> = ({
           variant="outline"
           disabled={disabled}
           className={cn(
-            'w-full h-9 justify-start text-left text-xs font-normal rounded-[8px] bg-background border-border/70 hover:bg-muted/50 px-3',
+            'w-full h-9 justify-start text-left text-xs font-normal rounded-lg bg-white border-border/80 hover:bg-muted/50 px-3 shadow-xs',
             !parsedDate && 'text-muted-foreground',
             className
           )}
@@ -54,6 +58,8 @@ export const DatePicker: React.FC<DatePickerProps> = ({
       <PopoverContent className="w-auto p-0 rounded-[14px] border-border/80 shadow-lg" align="start">
         <Calendar
           selected={parsedDate}
+          minDate={minDate}
+          maxDate={maxDate}
           onSelect={(date) => {
             onChange?.(date);
             setOpen(false);

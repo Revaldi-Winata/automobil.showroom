@@ -41,11 +41,17 @@ export const CompleteTestDriveDialog: React.FC<CompleteTestDriveDialogProps> = (
 
   const [customerFeedback, setCustomerFeedback] = useState<string>('');
   const [salesNotes, setSalesNotes] = useState<string>('');
+  const [endOdometer, setEndOdometer] = useState<string>('');
+  const [postConditionStatus, setPostConditionStatus] = useState<'AMAN_NORMAL' | 'BARET_RINGAN' | 'INSIDEN_RUSAK'>('AMAN_NORMAL');
+  const [incidentNotes, setIncidentNotes] = useState<string>('');
   const [proceedToQuotation, setProceedToQuotation] = useState<boolean>(true);
 
   const resetForm = () => {
     setCustomerFeedback('');
     setSalesNotes('');
+    setEndOdometer('');
+    setPostConditionStatus('AMAN_NORMAL');
+    setIncidentNotes('');
     setProceedToQuotation(true);
   };
 
@@ -54,18 +60,24 @@ export const CompleteTestDriveDialog: React.FC<CompleteTestDriveDialogProps> = (
       if (!testDrive) return;
 
       if (!customerFeedback.trim()) {
-        throw new Error(t('testDrives.validationFeedbackRequired'));
+        throw new Error(t('testDrives.validationFeedbackRequired') || 'Ulasan feedback pelanggan wajib diisi.');
       }
 
-      return testDriveApi.completeTestDrive(testDrive.id, {
+      if (!endOdometer.trim()) {
+        throw new Error('KM Odometer akhir wajib diisi untuk rekam jejak armada.');
+      }
+
+      return testDriveApi.completeTestDriveSession(testDrive.id, {
+        endOdometer: Number(endOdometer),
+        postConditionStatus,
+        incidentNotes: incidentNotes.trim() || undefined,
         customerFeedback: customerFeedback.trim(),
         salesNotes: salesNotes.trim() || undefined,
-        proceedToQuotation,
       });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['test-drives'] });
-      toast.success(t('testDrives.completeSuccess'));
+      toast.success('Sesi uji kendara berhasil diselesaikan dan log KM/kondisi telah dicatat!');
       const finishedItem = testDrive;
       resetForm();
       onOpenChange(false);
@@ -133,6 +145,58 @@ export const CompleteTestDriveDialog: React.FC<CompleteTestDriveDialogProps> = (
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4 pt-1">
+          {/* Log Odometer & Kondisi Pasca Uji Kendara */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 p-3 rounded-[14px] bg-zinc-50 border border-zinc-200/80">
+            <div className="space-y-1">
+              <Label className="text-xs font-semibold text-zinc-900">
+                KM Odometer Akhir <span className="text-rose-500">*</span>
+              </Label>
+              <Input
+                type="number"
+                required
+                placeholder={testDrive.startOdometer ? `Contoh: ${testDrive.startOdometer + 10}` : 'Contoh: 45210'}
+                value={endOdometer}
+                onChange={(e) => setEndOdometer(e.target.value)}
+                className="font-mono text-xs rounded-lg h-9 bg-white"
+              />
+              {testDrive.startOdometer && endOdometer && Number(endOdometer) >= testDrive.startOdometer && (
+                <p className="text-[11px] font-mono text-emerald-600">
+                  Total jarak: +{Number(endOdometer) - testDrive.startOdometer} KM
+                </p>
+              )}
+            </div>
+
+            <div className="space-y-1">
+              <Label className="text-xs font-semibold text-zinc-900">
+                Kondisi Fisik Pasca Uji Kendara <span className="text-rose-500">*</span>
+              </Label>
+              <select
+                value={postConditionStatus}
+                onChange={(e) => setPostConditionStatus(e.target.value as any)}
+                className="w-full h-9 rounded-lg border border-zinc-300 bg-white text-xs px-2.5 font-medium"
+              >
+                <option value="AMAN_NORMAL">Aman & Normal (Tanpa Kendala)</option>
+                <option value="BARET_RINGAN">Baret Ringan / Lecet Halus</option>
+                <option value="INSIDEN_RUSAK">Insiden / Butuh Perbaikan Bengkel</option>
+              </select>
+            </div>
+
+            {postConditionStatus === 'INSIDEN_RUSAK' && (
+              <div className="sm:col-span-2 space-y-1 bg-rose-50 p-2.5 rounded-lg border border-rose-200">
+                <p className="text-[11px] font-semibold text-rose-700">
+                  Catatan: Mobil akan otomatis diubah statusnya menjadi "Perbaikan Bengkel" untuk diperiksa teknisi.
+                </p>
+                <Textarea
+                  value={incidentNotes}
+                  onChange={(e) => setIncidentNotes(e.target.value)}
+                  placeholder="Jelaskan kendala mesin atau benturan yang terjadi di jalan..."
+                  className="text-xs bg-white rounded-lg"
+                  rows={2}
+                />
+              </div>
+            )}
+          </div>
+
           {/* Ulasan & Kesan Pelanggan (Wajib) */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">

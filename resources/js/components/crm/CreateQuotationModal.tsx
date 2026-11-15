@@ -15,6 +15,7 @@ import {
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
+import { Textarea } from '../ui/textarea';
 import {
   Select,
   SelectContent,
@@ -274,13 +275,13 @@ export const CreateQuotationModal: React.FC<CreateQuotationModalProps> = ({
             <Label htmlFor="quo-notes" className="text-xs font-semibold">
               {t('crm.quotation.notes')}
             </Label>
-            <textarea
+            <Textarea
               id="quo-notes"
               rows={2}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder={t('crm.quotation.notesPlaceholder')}
-              className="w-full rounded-[12px] border border-input bg-transparent px-3 py-2 text-xs shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+              className="w-full rounded-[12px] text-xs"
             />
           </div>
 
@@ -301,10 +302,10 @@ export const CreateQuotationModal: React.FC<CreateQuotationModalProps> = ({
               {quotationMutation.isPending ? (
                 <>
                   <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
-                  {t('crm.modal.saving')}
+                  Menyimpan...
                 </>
               ) : (
-                t('crm.quotation.submit')
+                'Simpan'
               )}
             </Button>
           </DialogFooter>

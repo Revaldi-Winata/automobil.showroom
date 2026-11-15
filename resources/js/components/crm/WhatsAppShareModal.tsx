@@ -28,8 +28,8 @@ export const WhatsAppShareModal: React.FC<WhatsAppShareModalProps> = ({ lead, is
   const priceFormatted = vehicle?.price
     ? `Rp ${Number(vehicle.price).toLocaleString('id-ID')}`
     : lead.budgetRange
-    ? `Rp ${Number(lead.budgetRange).toLocaleString('id-ID')}`
-    : 'Hubungi Sales';
+      ? `Rp ${Number(lead.budgetRange).toLocaleString('id-ID')}`
+      : 'Hubungi Sales';
 
   const platePolicy = vehicle?.platePolicy ? `Plat ${vehicle.platePolicy}` : 'Plat Bebas';
   const taxInfo = vehicle?.taxAnnualExpiryDate
@@ -38,18 +38,18 @@ export const WhatsAppShareModal: React.FC<WhatsAppShareModalProps> = ({ lead, is
 
   const defaultMessage = `Halo Bapak/Ibu ${lead.customer?.fullName || 'Pelanggan'}, terima kasih telah menghubungi AutoMobil Showroom.
 
-Berikut rincian mobil idaman yang Bapak/Ibu tanyakan:
-🚗 Unit: ${vehicleName}
-💰 Harga OTR: ${priceFormatted} (Nego Ramah di Showroom)
-🔢 Kebijakan Plat: ${platePolicy}
-📅 Status Legalitas: ${taxInfo}
-✅ Sertifikasi Fisik: Lolos Inspeksi 150-Titik (Bebas Banjir & Tabrakan)
+Berikut rincian informasi kendaraan yang Bapak/Ibu minati:
+- Unit: ${vehicleName}
+- Harga Penawaran: ${priceFormatted} (Tersedia opsi negosiasi showroom)
+- Kebijakan Plat: ${platePolicy}
+- Legalitas & Pajak: ${taxInfo}
+- Jaminan Inspeksi: Lolos Sertifikasi 150 Titik (Bebas Banjir & Bebas Benturan Berat)
 
-Kapan Bapak/Ibu ada waktu luang untuk kami jadwalkan melihat unit dan test drive di showroom kami?
+Kapan Bapak/Ibu berkenan untuk kami jadwalkan sesi tinjauan unit dan test drive di showroom?
 
-Salam hangat,
+Salam hormat,
 ${lead.assignedSales?.fullName || 'Tim Konsultan'} - AutoMobil Showroom
-📍 Jl. Otomotif Raya No. 1, Jakarta`;
+Alamat: Jl. Otomotif Raya No. 1, Jakarta`;
 
   const [messageText, setMessageText] = useState(defaultMessage);
 
@@ -114,7 +114,7 @@ ${lead.assignedSales?.fullName || 'Tim Konsultan'} - AutoMobil Showroom
             rows={8}
             value={messageText}
             onChange={(e) => setMessageText(e.target.value)}
-            className="rounded-[12px] font-sans text-xs leading-relaxed resize-none border-border/70"
+            className="rounded-[12px] font-sans text-xs leading-relaxed border-border/70"
           />
         </div>
 

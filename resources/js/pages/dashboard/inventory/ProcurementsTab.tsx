@@ -25,6 +25,7 @@ import {
   ShieldCheck,
   Eye,
   MoreHorizontal,
+  Filter,
 } from 'lucide-react';
 
 interface ProcurementsTabProps {
@@ -39,7 +40,8 @@ export const ProcurementsTab: React.FC<ProcurementsTabProps> = ({
 }) => {
   const navigate = useNavigate();
   const [search, setSearch] = useState('');
-  const [stageFilter, setStageFilter] = useState<string>('ALL');
+  const [adminStatusFilter, setAdminStatusFilter] = useState<string>('ALL');
+  const [approvalStatusFilter, setApprovalStatusFilter] = useState<string>('ALL');
 
   // Modal states
   const [selectedItem, setSelectedItem] = useState<VehicleProcurementItem | null>(null);
@@ -52,11 +54,12 @@ export const ProcurementsTab: React.FC<ProcurementsTabProps> = ({
   const [selectedDetailId, setSelectedDetailId] = useState<number | null>(null);
 
   const { data: procurementsData, isLoading } = useQuery({
-    queryKey: ['procurements-list', search, stageFilter],
+    queryKey: ['procurements-list', search, adminStatusFilter, approvalStatusFilter],
     queryFn: () =>
       procurementApi.getProcurements({
         search: search || undefined,
-        stage: stageFilter === 'ALL' ? undefined : stageFilter,
+        adminStatus: adminStatusFilter === 'ALL' ? undefined : adminStatusFilter,
+        approvalStatus: approvalStatusFilter === 'ALL' ? undefined : approvalStatusFilter,
         limit: 50,
       }),
   });
@@ -69,31 +72,31 @@ export const ProcurementsTab: React.FC<ProcurementsTabProps> = ({
 
   const items: VehicleProcurementItem[] = procurementsData?.data || [];
 
-  const getStageBadge = (stage: ProcurementStage) => {
-    switch (stage) {
-      case 'PRE_ADMIN_DRAFT':
-        return <Badge variant="outline" className="text-zinc-600 bg-zinc-100 dark:bg-zinc-800 border-zinc-300 dark:border-zinc-700 font-mono text-[10px] rounded-[4px]">PRE_ADMIN_DRAFT</Badge>;
-      case 'PRE_ADMIN_VERIFIED':
-        return <Badge variant="outline" className="text-sky-600 bg-sky-50 dark:bg-sky-950/30 border-sky-300 dark:border-sky-800 font-mono text-[10px] rounded-[4px]">PRE_ADMIN_VERIFIED</Badge>;
-      case 'SCHEDULED_TOWING':
-        return <Badge variant="outline" className="text-indigo-600 bg-indigo-50 dark:bg-indigo-950/30 border-indigo-300 font-mono text-[10px] rounded-[4px]">SCHEDULED_TOWING</Badge>;
-      case 'ARRIVED_IN_BAY':
-        return <Badge variant="outline" className="text-amber-600 bg-amber-50 dark:bg-amber-950/30 border-amber-300 font-mono text-[10px] rounded-[4px]">ARRIVED_IN_BAY</Badge>;
-      case 'IN_INSPECTION':
-        return <Badge variant="outline" className="text-orange-600 bg-orange-50 dark:bg-orange-950/30 border-orange-300 font-mono text-[10px] rounded-[4px]">IN_INSPECTION</Badge>;
-      case 'INSPECTION_COMPLETE':
-        return <Badge variant="outline" className="text-blue-600 bg-blue-50 dark:bg-blue-950/30 border-blue-300 font-mono text-[10px] rounded-[4px]">INSPECTION_COMPLETE</Badge>;
-      case 'POST_ADMIN_REVIEW':
-        return <Badge variant="outline" className="text-purple-600 bg-purple-50 dark:bg-purple-950/30 border-purple-300 font-mono text-[10px] rounded-[4px]">POST_ADMIN_REVIEW</Badge>;
-      case 'PENDING_APPROVAL':
-        return <Badge variant="outline" className="text-amber-700 bg-amber-100 dark:bg-amber-950/50 border-amber-400 font-mono text-[10px] rounded-[4px]">PENDING_APPROVAL</Badge>;
-      case 'APPROVED':
-        return <Badge variant="outline" className="text-emerald-600 bg-emerald-50 dark:bg-emerald-950/30 border-emerald-300 font-mono text-[10px] rounded-[4px]">APPROVED</Badge>;
-      case 'REJECTED':
-        return <Badge variant="outline" className="text-rose-600 bg-rose-50 dark:bg-rose-950/30 border-rose-300 font-mono text-[10px] rounded-[4px]">REJECTED</Badge>;
-      default:
-        return <Badge variant="outline" className="text-[10px] font-mono rounded-[4px]">{stage}</Badge>;
-    }
+  const renderMenuStatusBadges = (item: VehicleProcurementItem) => {
+    const adminSt = item.adminStatus ?? 'DRAFT';
+    const inspSt = item.inspectionStatus ?? 'PENDING';
+    const apprSt = item.approvalStatus ?? (item.stage === 'APPROVED' ? 'APPROVED' : item.stage === 'REJECTED' ? 'REJECTED' : 'PENDING');
+
+    return (
+      <div className="flex flex-col gap-1">
+        <div className="flex flex-wrap items-center gap-1">
+          <Badge className={`text-[10px] font-mono select-text rounded-md ${adminSt === 'COMPLETE' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-amber-50 text-amber-700 border-amber-200'}`}>
+            Admin: {adminSt}
+          </Badge>
+          <Badge className={`text-[10px] font-mono select-text rounded-md ${inspSt === 'COMPLETED' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-amber-50 text-amber-700 border-amber-200'}`}>
+            Inspeksi: {inspSt}
+          </Badge>
+          <Badge className={`text-[10px] font-mono select-text rounded-md ${apprSt === 'APPROVED' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : apprSt === 'REJECTED' ? 'bg-rose-50 text-rose-700 border-rose-200' : 'bg-zinc-100 text-zinc-700 border-zinc-200'}`}>
+            {apprSt}
+          </Badge>
+        </div>
+        {item.hasDiscrepancy && (
+          <Badge className="bg-amber-50 text-amber-700 border-amber-200 text-[10px] w-fit select-text rounded-md">
+            Selisih Kedatangan
+          </Badge>
+        )}
+      </div>
+    );
   };
 
   return (
@@ -111,26 +114,39 @@ export const ProcurementsTab: React.FC<ProcurementsTabProps> = ({
             />
           </div>
 
-          <Select value={stageFilter} onValueChange={setStageFilter}>
-            <SelectTrigger className="w-[190px] h-9 text-xs rounded-[8px] bg-background border-border/70">
-              <SelectValue placeholder="Filter Tahapan" />
+          <Select value={adminStatusFilter} onValueChange={setAdminStatusFilter}>
+            <SelectTrigger className="w-[180px] h-8 text-xs rounded-lg bg-background border-border/80">
+              <div className="flex items-center gap-1.5 truncate">
+                <Filter className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                <SelectValue placeholder="Status Admin" />
+              </div>
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="ALL">Semua Tahapan</SelectItem>
-              <SelectItem value="PRE_ADMIN_DRAFT">PRE_ADMIN_DRAFT</SelectItem>
-              <SelectItem value="PRE_ADMIN_VERIFIED">PRE_ADMIN_VERIFIED</SelectItem>
-              <SelectItem value="ARRIVED_IN_BAY">ARRIVED_IN_BAY</SelectItem>
-              <SelectItem value="INSPECTION_COMPLETE">INSPECTION_COMPLETE</SelectItem>
-              <SelectItem value="PENDING_APPROVAL">PENDING_APPROVAL</SelectItem>
-              <SelectItem value="APPROVED">APPROVED</SelectItem>
-              <SelectItem value="REJECTED">REJECTED</SelectItem>
+              <SelectItem value="ALL">Semua Status Admin</SelectItem>
+              <SelectItem value="DRAFT">Admin: DRAFT</SelectItem>
+              <SelectItem value="COMPLETE">Admin: COMPLETE</SelectItem>
+            </SelectContent>
+          </Select>
+
+          <Select value={approvalStatusFilter} onValueChange={setApprovalStatusFilter}>
+            <SelectTrigger className="w-[180px] h-8 text-xs rounded-lg bg-background border-border/80">
+              <div className="flex items-center gap-1.5 truncate">
+                <Filter className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                <SelectValue placeholder="Status Approval" />
+              </div>
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ALL">Semua Approval</SelectItem>
+              <SelectItem value="PENDING">Approval: PENDING</SelectItem>
+              <SelectItem value="APPROVED">Approval: APPROVED</SelectItem>
+              <SelectItem value="REJECTED">Approval: REJECTED</SelectItem>
             </SelectContent>
           </Select>
         </div>
       </div>
 
       {/* Tickets Table */}
-      <div className="bg-card rounded-[16px] border border-border/70 overflow-hidden shadow-xs">
+      <div className="bg-card rounded-[14px] border border-border/80 overflow-hidden shadow-xs">
         <Table>
           <TableHeader className="bg-muted/40">
             <TableRow>
@@ -139,7 +155,7 @@ export const ProcurementsTab: React.FC<ProcurementsTabProps> = ({
               <TableHead className="min-w-[140px] text-xs font-semibold">Kondisi & Sumber</TableHead>
               <TableHead className="min-w-[150px] text-xs font-semibold">Penjual / Vendor</TableHead>
               <TableHead className="min-w-[160px] text-xs font-semibold whitespace-nowrap">Modal Beli (HPP)</TableHead>
-              <TableHead className="min-w-[170px] text-xs font-semibold">Tahapan Alur Staging</TableHead>
+              <TableHead className="min-w-[200px] text-xs font-semibold">Status Pengadaan</TableHead>
               <TableHead className="w-12 text-xs font-semibold text-center">Aksi</TableHead>
             </TableRow>
           </TableHeader>
@@ -202,9 +218,9 @@ export const ProcurementsTab: React.FC<ProcurementsTabProps> = ({
                   </TableCell>
 
                   <TableCell>
-                    {getStageBadge(item.stage)}
+                    {renderMenuStatusBadges(item)}
                     {item.latestInspectionGrade && (
-                      <div className="mt-1 text-[11px] font-mono text-emerald-600 font-semibold">
+                      <div className="mt-1 text-[11px] font-mono text-emerald-700 font-semibold">
                         Predikat: {item.latestInspectionGrade}
                       </div>
                     )}
@@ -216,78 +232,63 @@ export const ProcurementsTab: React.FC<ProcurementsTabProps> = ({
                         <Button
                           variant="ghost"
                           size="icon"
-                          className="h-8 w-8 rounded-[8px] hover:bg-muted"
+                          className="h-8 w-8 rounded-lg hover:bg-muted"
                           title="Menu Aksi"
                         >
                           <MoreHorizontal className="h-4 w-4 text-muted-foreground" />
                         </Button>
                       </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end" className="w-52 rounded-[12px]">
+                      <DropdownMenuContent align="end" className="w-52 rounded-lg">
                         <DropdownMenuItem
                           onClick={() => {
                             setSelectedDetailId(item.id);
                             setDetailModalOpen(true);
                           }}
-                          className="text-xs cursor-pointer gap-2 py-2"
+                          className="text-xs cursor-pointer gap-2 px-2.5 py-1.5 min-h-[28px] rounded-md"
                         >
-                          <Eye className="h-4 w-4 text-muted-foreground" />
+                          <Eye className="h-3.5 w-3.5 text-muted-foreground" />
                           <span>Lihat Detail Berkas</span>
                         </DropdownMenuItem>
 
                         {(role === 'ADMIN' || role === 'INVENTORY_STAFF') &&
-                          item.stage === 'PRE_ADMIN_DRAFT' && (
-                            <DropdownMenuItem
-                              onClick={() => {
-                                setSelectedItem(item);
-                                setAuditStage('STAGE_1_PRE_ARRIVAL');
-                                setAuditModalOpen(true);
-                              }}
-                              className="text-xs cursor-pointer gap-2 py-2 text-sky-600 dark:text-sky-400"
-                            >
-                              <FileCheck className="h-4 w-4" />
-                              <span>Audit Dokumen (Tahap 1)</span>
-                            </DropdownMenuItem>
-                          )}
-
-                        {(role === 'ADMIN' || role === 'WORKSHOP_STAFF' || role === 'INVENTORY_STAFF') &&
-                          item.stage !== 'APPROVED' &&
-                          item.stage !== 'REJECTED' && (
-                            <DropdownMenuItem
-                              onClick={() => {
-                                navigate(`/dashboard/inventory/inspections/${item.id}`);
-                              }}
-                              className="text-xs cursor-pointer gap-2 py-2 text-amber-600 dark:text-amber-400"
-                            >
-                              <Wrench className="h-4 w-4" />
-                              <span>Uji Fisik 150-Titik</span>
-                            </DropdownMenuItem>
-                          )}
-
-                        {(role === 'ADMIN' || role === 'INVENTORY_STAFF') &&
-                          item.stage === 'INSPECTION_COMPLETE' && (
+                          (item.approvalStatus ?? item.stage) !== 'APPROVED' && (
                             <DropdownMenuItem
                               onClick={() => {
                                 setSelectedItem(item);
                                 setAuditStage('STAGE_2_POST_ARRIVE');
                                 setAuditModalOpen(true);
                               }}
-                              className="text-xs cursor-pointer gap-2 py-2 text-purple-600 dark:text-purple-400"
+                              className="text-xs cursor-pointer gap-2 px-2.5 py-1.5 min-h-[28px] rounded-md text-blue-700"
                             >
-                              <FileCheck className="h-4 w-4" />
-                              <span>Audit Dokumen (Tahap 2)</span>
+                              <FileCheck className="h-3.5 w-3.5" />
+                              <span>Verifikasi Berkas Admin</span>
+                            </DropdownMenuItem>
+                          )}
+
+                        {(role === 'ADMIN' || role === 'WORKSHOP_STAFF' || role === 'INVENTORY_STAFF') &&
+                          (item.approvalStatus ?? item.stage) !== 'APPROVED' &&
+                          (item.approvalStatus ?? item.stage) !== 'REJECTED' && (
+                            <DropdownMenuItem
+                              onClick={() => {
+                                navigate(`/dashboard/inventory/inspections/${item.id}`);
+                              }}
+                              className="text-xs cursor-pointer gap-2 px-2.5 py-1.5 min-h-[28px] rounded-md text-amber-700"
+                            >
+                              <Wrench className="h-3.5 w-3.5" />
+                              <span>Inspeksi Fisik Unit</span>
                             </DropdownMenuItem>
                           )}
 
                         {(role === 'ADMIN' || role === 'MANAGEMENT') &&
-                          item.stage === 'PENDING_APPROVAL' && (
+                          (item.approvalStatus ?? (item.stage === 'APPROVED' || item.stage === 'REJECTED' ? item.stage : 'PENDING')) === 'PENDING' && (
                             <DropdownMenuItem
                               onClick={() => {
                                 setSelectedItem(item);
                                 setApprovalModalOpen(true);
                               }}
-                              className="text-xs cursor-pointer gap-2 py-2 text-emerald-600 dark:text-emerald-400 font-semibold"
+                              className="text-xs cursor-pointer gap-2 px-2.5 py-1.5 min-h-[28px] rounded-md text-emerald-700 font-semibold"
                             >
-                              <ShieldCheck className="h-4 w-4" />
+                              <ShieldCheck className="h-3.5 w-3.5" />
                               <span>Sahkan Masuk Stok</span>
                             </DropdownMenuItem>
                           )}

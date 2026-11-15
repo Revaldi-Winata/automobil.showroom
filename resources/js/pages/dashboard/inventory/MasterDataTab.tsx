@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { vehicleApi } from '../../../services/api';
+import { useToast } from '../../../context/ToastContext';
 import { Brand, VehicleModel, VehicleVariant } from '../../../types/vehicle';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '../../../components/ui/table';
 import { Badge } from '../../../components/ui/badge';
@@ -14,6 +15,7 @@ import {
   Search,
   Plus,
   Globe,
+  AlertTriangle,
 } from 'lucide-react';
 
 interface MasterDataTabProps {
@@ -24,6 +26,7 @@ interface MasterDataTabProps {
 
 export const MasterDataTab: React.FC<MasterDataTabProps> = ({ variants, brands, models }) => {
   const queryClient = useQueryClient();
+  const { toast } = useToast();
 
   const [activeTab, setActiveTab] = useState<'variants' | 'models' | 'brands'>('variants');
   const [search, setSearch] = useState('');
@@ -53,6 +56,88 @@ export const MasterDataTab: React.FC<MasterDataTabProps> = ({ variants, brands, 
   const [newVariantSeats, setNewVariantSeats] = useState<number>(7);
   const [newVariantBasePrice, setNewVariantBasePrice] = useState<number>(450000000);
 
+  // Confirm Discard Dialog State
+  const [discardModal, setDiscardModal] = useState<{ open: boolean; type: 'brand' | 'model' | 'variant' | null }>({
+    open: false,
+    type: null,
+  });
+
+  const isBrandDirty = newBrandName.trim().length > 0 || newBrandCountry !== 'Jepang' || newBrandLogo.trim().length > 0;
+  const isModelDirty = newModelName.trim().length > 0 || newModelCategory !== 'SUV';
+  const isVariantDirty =
+    newVariantName.trim().length > 0 ||
+    newVariantYear !== 2026 ||
+    newVariantEngineCc !== 1987 ||
+    newVariantTransmission !== 'AUTOMATIC' ||
+    newVariantFuelType !== 'PETROL' ||
+    newVariantSeats !== 7 ||
+    newVariantBasePrice !== 450000000;
+
+  const handleBrandOpenChange = (open: boolean) => {
+    if (!open && isBrandDirty) {
+      setDiscardModal({ open: true, type: 'brand' });
+    } else {
+      setBrandModalOpen(open);
+      if (!open) {
+        setNewBrandName('');
+        setNewBrandCountry('Jepang');
+        setNewBrandLogo('');
+      }
+    }
+  };
+
+  const handleModelOpenChange = (open: boolean) => {
+    if (!open && isModelDirty) {
+      setDiscardModal({ open: true, type: 'model' });
+    } else {
+      setModelModalOpen(open);
+      if (!open) {
+        setNewModelName('');
+        setNewModelCategory('SUV');
+      }
+    }
+  };
+
+  const handleVariantOpenChange = (open: boolean) => {
+    if (!open && isVariantDirty) {
+      setDiscardModal({ open: true, type: 'variant' });
+    } else {
+      setVariantModalOpen(open);
+      if (!open) {
+        setNewVariantName('');
+        setNewVariantYear(2026);
+        setNewVariantEngineCc(1987);
+        setNewVariantTransmission('AUTOMATIC');
+        setNewVariantFuelType('PETROL');
+        setNewVariantSeats(7);
+        setNewVariantBasePrice(450000000);
+      }
+    }
+  };
+
+  const handleConfirmDiscard = () => {
+    if (discardModal.type === 'brand') {
+      setNewBrandName('');
+      setNewBrandCountry('Jepang');
+      setNewBrandLogo('');
+      setBrandModalOpen(false);
+    } else if (discardModal.type === 'model') {
+      setNewModelName('');
+      setNewModelCategory('SUV');
+      setModelModalOpen(false);
+    } else if (discardModal.type === 'variant') {
+      setNewVariantName('');
+      setNewVariantYear(2026);
+      setNewVariantEngineCc(1987);
+      setNewVariantTransmission('AUTOMATIC');
+      setNewVariantFuelType('PETROL');
+      setNewVariantSeats(7);
+      setNewVariantBasePrice(450000000);
+      setVariantModalOpen(false);
+    }
+    setDiscardModal({ open: false, type: null });
+  };
+
   // Sync initial dropdown selections when props load
   React.useEffect(() => {
     if (brands.length > 0 && !newModelBrandId) {
@@ -76,10 +161,10 @@ export const MasterDataTab: React.FC<MasterDataTabProps> = ({ variants, brands, 
       setBrandModalOpen(false);
       setNewBrandName('');
       setNewBrandLogo('');
-      alert('Merek / Brand baru berhasil didaftarkan ke katalog master!');
+      toast.success('Merek / Brand baru berhasil didaftarkan ke katalog master!');
     },
     onError: (err: any) => {
-      alert(err.response?.data?.message || 'Gagal menambahkan merek.');
+      toast.error(err.response?.data?.message || 'Gagal menambahkan merek.');
     },
   });
 
@@ -94,10 +179,10 @@ export const MasterDataTab: React.FC<MasterDataTabProps> = ({ variants, brands, 
       queryClient.invalidateQueries({ queryKey: ['models-list'] });
       setModelModalOpen(false);
       setNewModelName('');
-      alert('Model kendaraan baru berhasil didaftarkan!');
+      toast.success('Model kendaraan baru berhasil didaftarkan!');
     },
     onError: (err: any) => {
-      alert(err.response?.data?.message || 'Gagal menambahkan model.');
+      toast.error(err.response?.data?.message || 'Gagal menambahkan model.');
     },
   });
 
@@ -117,10 +202,10 @@ export const MasterDataTab: React.FC<MasterDataTabProps> = ({ variants, brands, 
       queryClient.invalidateQueries({ queryKey: ['variants-list'] });
       setVariantModalOpen(false);
       setNewVariantName('');
-      alert('Varian teknis mobil baru berhasil didaftarkan ke katalog master!');
+      toast.success('Varian teknis mobil baru berhasil didaftarkan ke katalog master!');
     },
     onError: (err: any) => {
-      alert(err.response?.data?.message || 'Gagal menambahkan varian.');
+      toast.error(err.response?.data?.message || 'Gagal menambahkan varian.');
     },
   });
 
@@ -366,7 +451,7 @@ export const MasterDataTab: React.FC<MasterDataTabProps> = ({ variants, brands, 
       </Tabs>
 
       {/* DIALOG 1: TAMBAH MEREK (BRAND) */}
-      <Dialog open={brandModalOpen} onOpenChange={setBrandModalOpen}>
+      <Dialog open={brandModalOpen} onOpenChange={handleBrandOpenChange}>
         <DialogContent className="max-w-md bg-card border border-border/80 rounded-[20px] p-6 shadow-xl">
           <DialogHeader>
             <DialogTitle className="text-base font-bold text-foreground flex items-center gap-2">
@@ -422,7 +507,7 @@ export const MasterDataTab: React.FC<MasterDataTabProps> = ({ variants, brands, 
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={() => setBrandModalOpen(false)}
+                onClick={() => handleBrandOpenChange(false)}
                 className="rounded-[8px] h-9 text-xs"
               >
                 Batal
@@ -441,7 +526,7 @@ export const MasterDataTab: React.FC<MasterDataTabProps> = ({ variants, brands, 
       </Dialog>
 
       {/* DIALOG 2: TAMBAH MODEL KENDARAAN */}
-      <Dialog open={modelModalOpen} onOpenChange={setModelModalOpen}>
+      <Dialog open={modelModalOpen} onOpenChange={handleModelOpenChange}>
         <DialogContent className="max-w-md bg-card border border-border/80 rounded-[20px] p-6 shadow-xl">
           <DialogHeader>
             <DialogTitle className="text-base font-bold text-foreground flex items-center gap-2">
@@ -516,7 +601,7 @@ export const MasterDataTab: React.FC<MasterDataTabProps> = ({ variants, brands, 
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={() => setModelModalOpen(false)}
+                onClick={() => handleModelOpenChange(false)}
                 className="rounded-[8px] h-9 text-xs"
               >
                 Batal
@@ -535,7 +620,7 @@ export const MasterDataTab: React.FC<MasterDataTabProps> = ({ variants, brands, 
       </Dialog>
 
       {/* DIALOG 3: TAMBAH VARIAN SPESIFIKASI */}
-      <Dialog open={variantModalOpen} onOpenChange={setVariantModalOpen}>
+      <Dialog open={variantModalOpen} onOpenChange={handleVariantOpenChange}>
         <DialogContent className="max-w-lg bg-card border border-border/80 rounded-[20px] p-6 shadow-2xl">
           <DialogHeader>
             <DialogTitle className="text-base font-bold text-foreground flex items-center gap-2">
@@ -674,7 +759,7 @@ export const MasterDataTab: React.FC<MasterDataTabProps> = ({ variants, brands, 
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={() => setVariantModalOpen(false)}
+                onClick={() => handleVariantOpenChange(false)}
                 className="rounded-[8px] h-9 text-xs"
               >
                 Batal
@@ -689,6 +774,49 @@ export const MasterDataTab: React.FC<MasterDataTabProps> = ({ variants, brands, 
               </Button>
             </DialogFooter>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* MODAL KONFIRMASI BUANG DRAF MASTER DATA */}
+      <Dialog
+        open={discardModal.open}
+        onOpenChange={(open) => {
+          if (!open) {
+            setDiscardModal({ open: false, type: null });
+          }
+        }}
+      >
+        <DialogContent className="max-w-md bg-white border border-border/80 rounded-[14px] p-5 shadow-2xl">
+          <DialogHeader>
+            <DialogTitle className="text-base font-bold text-foreground flex items-center gap-2">
+              <AlertTriangle className="h-5 w-5 text-amber-500" />
+              Buang Draf Master Data?
+            </DialogTitle>
+            <p className="text-xs text-muted-foreground leading-relaxed pt-1">
+              Anda telah menginput data formulir master {discardModal.type === 'brand' ? 'merek/brand' : discardModal.type === 'model' ? 'model seri' : 'varian spesifikasi'}. Jika Anda membatalkan sekarang, data yang telah diketik tidak akan tersimpan ke katalog master.
+            </p>
+          </DialogHeader>
+
+          <DialogFooter className="gap-2 sm:gap-0 pt-3">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setDiscardModal({ open: false, type: null })}
+              className="rounded-[8px] h-9 text-xs font-medium"
+            >
+              Lanjut Mengedit
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              onClick={handleConfirmDiscard}
+              className="rounded-[8px] h-9 text-xs font-semibold"
+            >
+              Buang & Tutup
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

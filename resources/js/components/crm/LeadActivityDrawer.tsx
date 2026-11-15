@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useLanguage } from '../../context/LanguageContext';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
@@ -26,6 +27,7 @@ import {
   Send,
   Plus,
   CheckCircle2,
+  Car,
 } from 'lucide-react';
 
 interface LeadActivityDrawerProps {
@@ -53,6 +55,7 @@ export const LeadActivityDrawer: React.FC<LeadActivityDrawerProps> = ({
   onMoveStage,
 }) => {
   const { t, language } = useLanguage();
+  const navigate = useNavigate();
   const { role } = useAuth();
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -135,6 +138,31 @@ export const LeadActivityDrawer: React.FC<LeadActivityDrawerProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [onClose]);
 
+  const handleScheduleTestDrive = () => {
+    if (!lead) return;
+    const params = new URLSearchParams();
+    params.set('leadId', String(lead.id));
+    if (lead.customer?.fullName) params.set('customerName', lead.customer.fullName);
+    if (lead.customer?.phone) params.set('customerPhone', lead.customer.phone);
+    const vehicleId = (lead as any).interested_vehicle_id ?? lead.interestedVehicleId;
+    if (vehicleId) params.set('vehicleId', String(vehicleId));
+    navigate(`/dashboard/test-drives?${params.toString()}`);
+    onClose();
+  };
+
+  const handleBookUnit = () => {
+    if (!lead) return;
+    const params = new URLSearchParams();
+    params.set('tab', 'bookings');
+    params.set('leadId', String(lead.id));
+    if (lead.customer?.fullName) params.set('customerName', lead.customer.fullName);
+    if (lead.customer?.phone) params.set('customerPhone', lead.customer.phone);
+    const vehicleId = (lead as any).interested_vehicle_id ?? lead.interestedVehicleId;
+    if (vehicleId) params.set('vehicleId', String(vehicleId));
+    navigate(`/dashboard/sales?${params.toString()}`);
+    onClose();
+  };
+
   if (!leadId) return null;
 
   return (
@@ -199,11 +227,11 @@ export const LeadActivityDrawer: React.FC<LeadActivityDrawerProps> = ({
 
         {/* Action CTA Bar */}
         <div className="px-5 py-3 border-b border-border/40 bg-muted/20 flex items-center justify-between gap-2 flex-wrap">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <Button
               size="sm"
               onClick={() => setIsQuotationOpen(true)}
-              className="h-8 px-3 rounded-[10px] text-xs font-semibold gap-1.5 shadow-sm"
+              className="h-8 px-3 rounded-[14px] text-xs font-semibold gap-1.5 shadow-sm"
             >
               <FileText className="h-3.5 w-3.5" />
               <span>{t('crm.drawer.createQuotation')}</span>
@@ -212,8 +240,28 @@ export const LeadActivityDrawer: React.FC<LeadActivityDrawerProps> = ({
             <Button
               variant="outline"
               size="sm"
+              onClick={handleScheduleTestDrive}
+              className="h-8 px-3 rounded-[14px] text-xs font-semibold gap-1.5 border-border/70 hover:bg-muted"
+            >
+              <Calendar className="h-3.5 w-3.5 text-blue-500" />
+              <span>{t('crm.drawer.scheduleTestDrive')}</span>
+            </Button>
+
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleBookUnit}
+              className="h-8 px-3 rounded-[14px] text-xs font-semibold gap-1.5 border-border/70 hover:bg-muted"
+            >
+              <Car className="h-3.5 w-3.5 text-emerald-500" />
+              <span>{t('crm.drawer.bookUnit')}</span>
+            </Button>
+
+            <Button
+              variant="outline"
+              size="sm"
               onClick={() => setIsFollowUpOpen(true)}
-              className="h-8 px-3 rounded-[10px] text-xs font-semibold gap-1.5"
+              className="h-8 px-3 rounded-[14px] text-xs font-semibold gap-1.5"
             >
               <Plus className="h-3.5 w-3.5" />
               <span>{t('crm.drawer.addFollowUp')}</span>

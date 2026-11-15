@@ -29,6 +29,9 @@ import { Calendar, ShieldCheck, Loader2 } from 'lucide-react';
 interface CreateTestDriveModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  initialVehicleId?: number;
+  initialCustomerId?: number;
+  initialBookingSource?: 'OFFLINE_WALKIN' | 'SALES_ONLINE' | 'CUSTOMER_SELF';
 }
 
 /**
@@ -39,16 +42,25 @@ interface CreateTestDriveModalProps {
 export const CreateTestDriveModal: React.FC<CreateTestDriveModalProps> = ({
   open,
   onOpenChange,
+  initialVehicleId,
+  initialCustomerId,
+  initialBookingSource = 'OFFLINE_WALKIN',
 }) => {
   const { t } = useLanguage();
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
-  const [selectedVehicleId, setSelectedVehicleId] = useState<string>('');
+  const [bookingSource, setBookingSource] = useState<'OFFLINE_WALKIN' | 'SALES_ONLINE' | 'CUSTOMER_SELF'>(initialBookingSource);
+  const [selectedVehicleId, setSelectedVehicleId] = useState<string>(initialVehicleId ? String(initialVehicleId) : '');
   const [selectedLeadId, setSelectedLeadId] = useState<string>('');
   const [driverLicenseNo, setDriverLicenseNo] = useState<string>('');
   const [scheduledDate, setScheduledDate] = useState<string>('');
   const [assignedSalesId, setAssignedSalesId] = useState<string>('');
+
+  React.useEffect(() => {
+    if (initialVehicleId) setSelectedVehicleId(String(initialVehicleId));
+    if (initialBookingSource) setBookingSource(initialBookingSource);
+  }, [initialVehicleId, initialBookingSource, open]);
 
   // 1. Ambil daftar kendaraan showroom yang berstatus AVAILABLE
   const { data: vehiclesData, isLoading: isLoadingVehicles } = useQuery({
@@ -107,6 +119,7 @@ export const CreateTestDriveModal: React.FC<CreateTestDriveModalProps> = ({
         customerId: chosenLead.customerId,
         scheduledDate: isoDate,
         driverLicenseNo: driverLicenseNo.trim(),
+        bookingSource,
         assignedSalesId: assignedSalesId ? Number(assignedSalesId) : undefined,
       });
     },

@@ -60,3 +60,21 @@ scratch/
 /public/storage
 /storage/*.key
 
+# AI Agents & Project Internal Docs
+.agents/
+AGENTS.md
+PROJECT.md
+PROJECTS.md
+PUBLIC_SHOWROOM*.md
+TEST_INFRA.md
+TEST_READY.md
+TO-DO.md
+docs/
+e2e/
+
+# Ad-hoc Test & Verification Artifacts
+tests/interactive_verification_results.json
+tests/showroom_e2e/
+tests/showroom_interactive_browser_verifier.mjs
+tests/stress_test_crm_frontend.mjs
+

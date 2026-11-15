@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { procurementApi } from '../../../services/api';
+import { useToast } from '../../../context/ToastContext';
 import { VehicleProcurementItem, VehicleStatus } from '../../../types/vehicle';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '../../../components/ui/dialog';
 import { Button } from '../../../components/ui/button';
@@ -23,6 +24,7 @@ export const GateApprovalModal: React.FC<GateApprovalModalProps> = ({
   procurement,
 }) => {
   const queryClient = useQueryClient();
+  const { toast } = useToast();
 
   const [sellingPrice, setSellingPrice] = useState<number>(procurement?.targetSellingPrice || 0);
   const [yardSlotLocation, setYardSlotLocation] = useState<string>('Hall Utama - Display Slot A1');
@@ -33,6 +35,32 @@ export const GateApprovalModal: React.FC<GateApprovalModalProps> = ({
 
   const [isRejectMode, setIsRejectMode] = useState<boolean>(false);
   const [rejectionReason, setRejectionReason] = useState<string>('');
+  const [confirmDiscardOpen, setConfirmDiscardOpen] = useState<boolean>(false);
+
+  const defaultApprovalNotes = 'Persetujuan disahkan: Dokumen administrasi lengkap, lolos uji fisik 150-titik, unit resmi diterbitkan ke katalog showroom.';
+  const defaultSlot = 'Hall Utama - Display Slot A1';
+
+  const isFormDirty =
+    (procurement && Number(sellingPrice) !== Number(procurement.targetSellingPrice)) ||
+    yardSlotLocation !== defaultSlot ||
+    approvalNotes !== defaultApprovalNotes ||
+    rejectionReason.trim().length > 0;
+
+  const handleModalCloseAttempt = (nextOpen: boolean) => {
+    if (!nextOpen && isFormDirty) {
+      setConfirmDiscardOpen(true);
+      return;
+    }
+    onOpenChange(nextOpen);
+  };
+
+  const { data: detailData } = useQuery({
+    queryKey: ['procurement-detail', procurement?.id],
+    queryFn: () => procurementApi.getProcurementById(procurement!.id),
+    enabled: Boolean(open && procurement?.id),
+  });
+
+  const inboundPhotos: any[] = detailData?.photos || [];
 
   React.useEffect(() => {
     if (procurement) {
@@ -52,12 +80,13 @@ export const GateApprovalModal: React.FC<GateApprovalModalProps> = ({
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['procurements-list'] });
+      queryClient.invalidateQueries({ queryKey: ['approvals-list'] });
       queryClient.invalidateQueries({ queryKey: ['admin-vehicles'] });
       onOpenChange(false);
-      alert('PENGESAHAN SUKSES: Unit kendaraan resmi diterbitkan ke tabel katalog inventaris showroom!');
+      toast.success('Unit kendaraan resmi disahkan dan diterbitkan ke Stok Showroom!');
     },
     onError: (err: any) => {
-      alert(err.response?.data?.message || 'Gagal mengesahkan pengadaan unit.');
+      toast.error(err.response?.data?.message || 'Gagal mengesahkan pengadaan unit.');
     },
   });
 
@@ -70,25 +99,27 @@ export const GateApprovalModal: React.FC<GateApprovalModalProps> = ({
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['procurements-list'] });
+      queryClient.invalidateQueries({ queryKey: ['approvals-list'] });
       onOpenChange(false);
-      alert('Pengadaan unit berhasil ditolak.');
+      toast.success('Pengadaan unit berhasil ditolak.');
     },
     onError: (err: any) => {
-      alert(err.response?.data?.message || 'Gagal menolak pengadaan.');
+      toast.error(err.response?.data?.message || 'Gagal menolak pengadaan.');
     },
   });
 
   if (!procurement) return null;
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-xl bg-[#FAFAFA] dark:bg-[#141517] border-zinc-200 dark:border-zinc-800 rounded-[20px] p-6 shadow-2xl">
+    <>
+      <Dialog open={open} onOpenChange={handleModalCloseAttempt}>
+      <DialogContent className="max-w-xl max-h-[85vh] overflow-y-auto bg-white border-border/80 rounded-[14px] p-5 shadow-2xl">
         <DialogHeader>
-          <DialogTitle className="text-xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50 flex items-center gap-2">
-            <ShieldCheck className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
+          <DialogTitle className="text-xl font-bold tracking-tight text-zinc-900 flex items-center gap-2">
+            <ShieldCheck className="h-5 w-5 text-emerald-600" />
             Persetujuan Masuk Inventaris Showroom
           </DialogTitle>
-          <p className="text-xs text-zinc-500 dark:text-zinc-400">
+          <p className="text-xs text-zinc-500">
             Tiket #{procurement.ticketNumber} – {procurement.brandName} {procurement.modelName} ({procurement.vin})
           </p>
         </DialogHeader>
@@ -136,7 +167,7 @@ export const GateApprovalModal: React.FC<GateApprovalModalProps> = ({
             onSubmit={(e) => {
               e.preventDefault();
               if (Number(sellingPrice) < Number(procurement.purchaseCost)) {
-                alert('Harga penawaran tidak boleh lebih rendah dari modal beli riil (HPP)!');
+                toast.error('Harga penawaran tidak boleh lebih rendah dari modal beli riil (HPP)!');
                 return;
               }
               approveMutation.mutate();
@@ -144,26 +175,47 @@ export const GateApprovalModal: React.FC<GateApprovalModalProps> = ({
             className="space-y-4 pt-2"
           >
             {/* Quick Audit Summary Card */}
-            <div className="p-3 bg-background/80 border border-border/80 rounded-[12px] text-xs space-y-2">
-              <div className="flex justify-between items-center text-zinc-600 dark:text-zinc-400">
+            <div className="p-3 bg-zinc-50 border border-border/80 rounded-[10px] text-xs space-y-2">
+              <div className="flex justify-between items-center text-zinc-600">
                 <span>Modal Beli Riil (HPP):</span>
-                <span className="font-mono font-bold text-zinc-900 dark:text-zinc-100">
+                <span className="font-mono font-bold text-zinc-900">
                   Rp {Number(procurement.purchaseCost || 0).toLocaleString('id-ID')}
                 </span>
               </div>
-              <div className="flex justify-between items-center text-zinc-600 dark:text-zinc-400">
+              <div className="flex justify-between items-center text-zinc-600">
                 <span>Estimasi Biaya Rekondisi:</span>
-                <span className="font-mono text-zinc-900 dark:text-zinc-100">
+                <span className="font-mono text-zinc-900">
                   Rp {Number(procurement.estimatedRepairCost || 0).toLocaleString('id-ID')}
                 </span>
               </div>
-              <div className="flex justify-between items-center text-zinc-600 dark:text-zinc-400">
+              <div className="flex justify-between items-center text-zinc-600">
                 <span>Predikat Uji Fisik Lapangan:</span>
-                <Badge variant="outline" className="font-mono text-[10px] font-bold text-emerald-600 dark:text-emerald-400 rounded-[4px]">
-                  {procurement.latestInspectionGrade || 'LULUS UJI'}
+                <Badge className="bg-emerald-50 text-emerald-700 border-emerald-200 font-mono text-[10px] font-bold rounded-md select-text">
+                  {detailData?.inspectionOrder?.overallGrade || procurement.latestInspectionGrade || 'BELUM DIINSPEKSI'}
                 </Badge>
               </div>
+              {procurement.hasDiscrepancy && (
+                <div className="p-2 rounded-md bg-amber-50 border border-amber-200 text-amber-800 text-[11px]">
+                  <strong>Catatan Selisih Kedatangan:</strong> {procurement.arrivalDiscrepancyNotes || 'Ada perbedaan data saat kedatangan.'}
+                </div>
+              )}
             </div>
+
+            {/* Inspection Evidence Photos */}
+            {inboundPhotos.length > 0 && (
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold text-zinc-800">
+                  Bukti Foto Hasil Inspeksi ({inboundPhotos.length})
+                </Label>
+                <div className="grid grid-cols-4 gap-2 max-h-36 overflow-y-auto p-1">
+                  {inboundPhotos.map((p: any) => (
+                    <div key={p.id} className="relative rounded-lg overflow-hidden border border-border/80 bg-zinc-100 aspect-video">
+                      <img src={p.photoUrl || p.photo_url} alt={p.photoAngle || 'Foto'} className="w-full h-full object-cover" />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
@@ -236,15 +288,15 @@ export const GateApprovalModal: React.FC<GateApprovalModalProps> = ({
                 <Button
                   type="button"
                   variant="outline"
-                  onClick={() => onOpenChange(false)}
-                  className="rounded-[8px] h-9 text-xs"
+                  onClick={() => handleModalCloseAttempt(false)}
+                  className="rounded-lg h-9 text-xs"
                 >
                   Batal
                 </Button>
                 <Button
                   type="submit"
                   disabled={approveMutation.isPending || Number(sellingPrice) < Number(procurement.purchaseCost)}
-                  className="rounded-[8px] h-9 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5"
+                  className="rounded-lg h-9 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5"
                 >
                   <CheckCircle2 className="h-4 w-4" />
                   {approveMutation.isPending ? 'Mengesahkan...' : 'Sahkan Masuk Inventaris'}
@@ -255,5 +307,37 @@ export const GateApprovalModal: React.FC<GateApprovalModalProps> = ({
         )}
       </DialogContent>
     </Dialog>
+
+    <Dialog open={confirmDiscardOpen} onOpenChange={setConfirmDiscardOpen}>
+      <DialogContent className="max-w-sm bg-white border border-border/80 rounded-[14px] p-5 shadow-2xl">
+        <DialogHeader>
+          <DialogTitle className="text-base font-bold text-zinc-900">Batalkan Keputusan?</DialogTitle>
+          <p className="text-xs text-muted-foreground pt-1">
+            Anda sudah mengubah nominal OTR atau catatan keputusan. Yakin ingin menutup tanpa menyimpan?
+          </p>
+        </DialogHeader>
+        <DialogFooter className="gap-2 pt-3">
+          <Button type="button" variant="outline" size="sm" onClick={() => setConfirmDiscardOpen(false)} className="rounded-lg h-8 text-xs">
+            Lanjut Edit
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => {
+              setConfirmDiscardOpen(false);
+              setRejectionReason('');
+              setIsRejectMode(false);
+              setYardSlotLocation(defaultSlot);
+              setApprovalNotes(defaultApprovalNotes);
+              onOpenChange(false);
+            }}
+            className="rounded-lg h-8 text-xs bg-rose-600 hover:bg-rose-700 text-white"
+          >
+            Ya, Buang Perubahan
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+    </>
   );
 };

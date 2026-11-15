@@ -231,7 +231,7 @@ export const PipelineTab: React.FC = () => {
             }`}
           >
             <Globe className="h-3.5 w-3.5" />
-            <span>🌐 Online (Web / WA / AI)</span>
+            <span>Online (Web / WA / AI)</span>
           </Button>
 
           <Button
@@ -246,7 +246,7 @@ export const PipelineTab: React.FC = () => {
             }`}
           >
             <Building2 className="h-3.5 w-3.5" />
-            <span>🏢 Offline (Tamu Showroom)</span>
+            <span>Offline (Tamu Showroom)</span>
           </Button>
         </div>
 

@@ -13,6 +13,7 @@ class AfterSalesController extends Controller
 {
     public function summary(): JsonResponse
     {
+        $completedCount = VehicleHandover::where('status', 'COMPLETED')->count();
         $handoversCount = VehicleHandover::where('status', 'SCHEDULED')->count();
         $warrantiesCount = Warranty::where('status', 'ACTIVE')->count();
         $remindersCount = ServiceReminder::where('is_sent', false)->count();
@@ -21,6 +22,8 @@ class AfterSalesController extends Controller
             'success' => true,
             'statusCode' => 200,
             'data' => [
+                'totalCompleted' => $completedCount,
+                'totalScheduled' => $handoversCount,
                 'scheduledHandovers' => $handoversCount,
                 'activeWarranties' => $warrantiesCount,
                 'pendingReminders' => $remindersCount,
@@ -45,9 +48,30 @@ class AfterSalesController extends Controller
         ]);
     }
 
+    public function getEligibleOrders(): JsonResponse
+    {
+        $existingHandoverOrderIds = VehicleHandover::pluck('sales_order_id')->toArray();
+
+        $eligibleOrders = \App\Models\SalesOrder::with(['customer', 'vehicle.variant.model.brand'])
+            ->where('status', 'PAID')
+            ->whereNotIn('id', $existingHandoverOrderIds)
+            ->orderBy('id', 'desc')
+            ->get();
+
+        return response()->json([
+            'success' => true,
+            'statusCode' => 200,
+            'data' => $eligibleOrders,
+        ]);
+    }
+
     public function getHandoverById(int $id): JsonResponse
     {
-        $handover = VehicleHandover::with(['salesOrder.customer', 'vehicle.variant.model.brand'])->findOrFail($id);
+        $handover = VehicleHandover::with([
+            'salesOrder.customer',
+            'vehicle.variant.model.brand',
+            'vehicle.warranties',
+        ])->findOrFail($id);
 
         return response()->json([
             'success' => true,
@@ -65,6 +89,13 @@ class AfterSalesController extends Controller
         ]);
 
         $order = \App\Models\SalesOrder::findOrFail($validated['salesOrderId']);
+
+        if ($order->status !== 'PAID') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Serah terima kendaraan (BASTK) hanya dapat didaftarkan untuk Surat Pesanan (SPK) yang telah lunas (status PAID).',
+            ], 422);
+        }
 
         $handover = VehicleHandover::create([
             'sales_order_id' => $order->id,
@@ -90,39 +121,55 @@ class AfterSalesController extends Controller
             'notes' => 'nullable|string',
         ]);
 
-        $handover = VehicleHandover::findOrFail($id);
-        $handover->update([
-            'status' => 'COMPLETED',
-            'actual_handover_date' => $validated['actualHandoverDate'] ?? now(),
-            'checklist_document' => json_encode($validated['checklist']),
-            'customer_sign_url' => $validated['customerSignUrl'] ?? null,
-            'notes' => $validated['notes'] ?? $handover->notes,
-        ]);
+        $handover = VehicleHandover::with(['salesOrder', 'vehicle'])->findOrFail($id);
 
-        // Auto-generate warranty for the vehicle
-        $warrantyCode = 'WAR-' . now()->format('Ymd') . '-' . str_pad((string) mt_rand(100, 999), 3, '0', STR_PAD_LEFT);
-        Warranty::firstOrCreate(
-            ['vehicle_id' => $handover->vehicle_id],
-            [
-                'warranty_code' => $warrantyCode,
-                'duration_months' => 36,
-                'max_mileage' => 100000,
-                'start_date' => now(),
-                'end_date' => now()->addMonths(36),
-                'status' => 'ACTIVE',
-                'terms' => 'Garansi Resmi Pabrikan 3 Tahun / 100.000 KM AutoMobil IMS',
-            ]
-        );
+        return \Illuminate\Support\Facades\DB::transaction(function () use ($handover, $validated) {
+            $handover->update([
+                'status' => 'COMPLETED',
+                'actual_handover_date' => $validated['actualHandoverDate'] ?? now(),
+                'checklist_document' => json_encode($validated['checklist']),
+                'customer_sign_url' => $validated['customerSignUrl'] ?? null,
+                'notes' => $validated['notes'] ?? $handover->notes,
+            ]);
 
-        // Update sales order to DELIVERED
-        $handover->salesOrder->update(['status' => 'DELIVERED']);
-        $handover->vehicle->update(['status' => 'SOLD']);
+            // Auto-generate warranty for the vehicle
+            $warrantyCode = 'WAR-' . now()->format('Ymd') . '-' . str_pad((string) mt_rand(100, 999), 3, '0', STR_PAD_LEFT);
+            Warranty::firstOrCreate(
+                ['vehicle_id' => $handover->vehicle_id],
+                [
+                    'warranty_code' => $warrantyCode,
+                    'duration_months' => 36,
+                    'max_mileage' => 100000,
+                    'start_date' => now(),
+                    'end_date' => now()->addMonths(36),
+                    'status' => 'ACTIVE',
+                    'terms' => 'Garansi Resmi Pabrikan 3 Tahun / 100.000 KM AutoMobil IMS',
+                ]
+            );
 
-        return response()->json([
-            'success' => true,
-            'statusCode' => 200,
-            'data' => $handover->load(['salesOrder.customer', 'vehicle.variant.model.brand']),
-        ]);
+            // Auto-generate Service Reminder perdana (30 hari / 1.000 KM)
+            ServiceReminder::firstOrCreate(
+                [
+                    'customer_id' => $handover->salesOrder->customer_id,
+                    'service_mileage' => 1000,
+                ],
+                [
+                    'reminder_date' => now()->addDays(30),
+                    'reminder_notes' => 'Servis berkala perdana 1.000 KM / 1 bulan setelah penyerahan unit.',
+                    'is_sent' => false,
+                ]
+            );
+
+            // Update sales order to DELIVERED and vehicle to SOLD
+            $handover->salesOrder->update(['status' => 'DELIVERED']);
+            $handover->vehicle->update(['status' => 'SOLD']);
+
+            return response()->json([
+                'success' => true,
+                'statusCode' => 200,
+                'data' => $handover->load(['salesOrder.customer', 'vehicle.variant.model.brand']),
+            ]);
+        });
     }
 
     public function getWarranties(Request $request): JsonResponse

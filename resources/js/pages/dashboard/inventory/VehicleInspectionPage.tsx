@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { procurementApi } from '../../../services/api';
+import { useToast } from '../../../context/ToastContext';
 import { InspectionCategory, CheckResult } from '../../../types/vehicle';
 import { Button } from '../../../components/ui/button';
 import { Input } from '../../../components/ui/input';
@@ -10,6 +11,7 @@ import { Textarea } from '../../../components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../components/ui/select';
 import { Badge } from '../../../components/ui/badge';
 import { Checkbox } from '../../../components/ui/checkbox';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '../../../components/ui/dialog';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '../../../components/ui/tabs';
 import {
   ArrowLeft,
@@ -48,6 +50,8 @@ export const VehicleInspectionPage: React.FC = () => {
   const procurementId = Number(id);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const { toast } = useToast();
+  const [deleteTarget, setDeleteTarget] = useState<{ type: 'paper' | 'angle' | 'extra'; id: string; label: string } | null>(null);
 
   // Fetch procurement detail
   const { data: detailData, isLoading: isDetailLoading } = useQuery({
@@ -68,6 +72,8 @@ export const VehicleInspectionPage: React.FC = () => {
   const [isFloodFree, setIsFloodFree] = useState<boolean>(true);
   const [actualOdometer, setActualOdometer] = useState<number>(0);
   const [generalNotes, setGeneralNotes] = useState<string>('');
+  const [hasDiscrepancy, setHasDiscrepancy] = useState<boolean>(false);
+  const [arrivalDiscrepancyNotes, setArrivalDiscrepancyNotes] = useState<string>('');
   const [checklist, setChecklist] = useState<ChecklistItemState[]>([]);
 
   // 1. Physical Paper Checklist Documents (Lembar Kertas Checklist Fisik Showroom)
@@ -294,6 +300,8 @@ export const VehicleInspectionPage: React.FC = () => {
         isFloodFree,
         actualOdometer: Number(actualOdometer),
         generalNotes,
+        hasDiscrepancy,
+        arrivalDiscrepancyNotes: arrivalDiscrepancyNotes.trim() || undefined,
         items: checklist,
       });
 
@@ -354,12 +362,13 @@ export const VehicleInspectionPage: React.FC = () => {
       }
       queryClient.invalidateQueries({ queryKey: ['inspections-list'] });
       queryClient.invalidateQueries({ queryKey: ['procurements-list'] });
+      queryClient.invalidateQueries({ queryKey: ['approvals-list'] });
       queryClient.invalidateQueries({ queryKey: ['procurement-detail', procurementId] });
-      alert('Berita Acara Uji Fisik 150-Titik, berkas lembar kertas fisik, dan dokumentasi foto berhasil disimpan!');
+      toast.success('Berita Acara Uji Fisik & verifikasi kedatangan berhasil disimpan!');
       navigate('/dashboard/inventory/inspections');
     },
     onError: (err: any) => {
-      alert(err.response?.data?.message || 'Gagal menyimpan hasil uji fisik.');
+      toast.error(err.response?.data?.message || 'Gagal menyimpan hasil uji fisik.');
     },
   });
 
@@ -487,8 +496,8 @@ export const VehicleInspectionPage: React.FC = () => {
             <Badge variant="outline" className="text-[10px] font-mono rounded-[6px]">
               {detailData.transmission} • {detailData.fuelType}
             </Badge>
-            <Badge className="bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30 text-[10px] font-mono rounded-[6px]">
-              {detailData.stage}
+            <Badge className={`text-[10px] font-mono rounded-md select-text ${detailData.inspectionStatus === 'COMPLETED' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-amber-50 text-amber-700 border-amber-200'}`}>
+              Inspeksi: {detailData.inspectionStatus || 'PENDING'}
             </Badge>
           </div>
         </div>
@@ -624,8 +633,8 @@ export const VehicleInspectionPage: React.FC = () => {
                   type="button"
                   variant="ghost"
                   size="sm"
-                  onClick={() => removePaperSheet(sheet.id)}
-                  className="w-full h-7 text-[11px] text-rose-600 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/30 rounded-[6px] gap-1"
+                  onClick={() => setDeleteTarget({ type: 'paper', id: sheet.id, label: sheet.fileName })}
+                  className="w-full h-7 text-[11px] text-rose-600 hover:text-rose-700 hover:bg-rose-50 rounded-md gap-1"
                 >
                   <Trash2 className="h-3 w-3" />
                   <span>Hapus Berkas</span>
@@ -683,7 +692,7 @@ export const VehicleInspectionPage: React.FC = () => {
                     />
                     <button
                       type="button"
-                      onClick={() => removeAnglePhoto(angle.key)}
+                      onClick={() => setDeleteTarget({ type: 'angle', id: angle.key, label: angle.label })}
                       className="absolute top-1 right-1 p-1 rounded-full bg-rose-600 text-white hover:bg-rose-700 transition-colors shadow-xs"
                       title="Hapus Foto"
                     >
@@ -754,7 +763,7 @@ export const VehicleInspectionPage: React.FC = () => {
                     <span className="font-mono text-muted-foreground truncate flex-1">Temuan #{idx + 1}</span>
                     <button
                       type="button"
-                      onClick={() => removeExtraPhoto(extra.id)}
+                      onClick={() => setDeleteTarget({ type: 'extra', id: extra.id, label: extra.fileName })}
                       className="text-rose-500 hover:text-rose-600"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -897,6 +906,44 @@ export const VehicleInspectionPage: React.FC = () => {
         </Tabs>
       </div>
 
+      {/* SECTION 3.5: VERIFIKASI KESESUAIAN UNIT DATANG */}
+      <div className="p-4 rounded-[14px] bg-card border border-border/80 shadow-xs space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-bold text-foreground">
+              Verifikasi Kesesuaian Unit Datang
+            </h2>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Bandingkan unit fisik yang tiba dengan data pengiriman/pengadaan (Odometer dikirim: <span className="font-mono font-semibold text-foreground">{(detailData?.expectedOdometer ?? 0).toLocaleString('id-ID')} km</span>).
+            </p>
+          </div>
+          {actualOdometer !== (detailData?.expectedOdometer ?? 0) && (detailData?.expectedOdometer ?? 0) > 0 && (
+            <Badge className="bg-amber-50 text-amber-700 border-amber-200 text-[11px] font-mono select-text">
+              Selisih Odometer Terdeteksi
+            </Badge>
+          )}
+        </div>
+
+        <label className="flex items-center gap-2 text-xs cursor-pointer">
+          <Checkbox
+            checked={hasDiscrepancy}
+            onCheckedChange={(c) => setHasDiscrepancy(Boolean(c))}
+            className="rounded-[4px]"
+          />
+          <span className="font-medium text-foreground">
+            Ada perubahan / ketidaksesuaian antara data yang dikirim dengan fisik unit yang datang
+          </span>
+        </label>
+
+        <Textarea
+          rows={2}
+          placeholder="Catat perubahan atau selisih jika ada (misal: warna/velg berbeda, kunci cadangan tidak terbawa, atau baret baru saat pengiriman)..."
+          value={arrivalDiscrepancyNotes}
+          onChange={(e) => setArrivalDiscrepancyNotes(e.target.value)}
+          className="text-xs rounded-lg bg-background border-border/80"
+        />
+      </div>
+
       {/* SECTION 4: KESIMPULAN HASIL UJI & PREDIKAT KELAYAKAN (GRADE) */}
       <div className="p-5 rounded-[16px] bg-card border border-border/70 shadow-xs space-y-4">
         <div>
@@ -1007,6 +1054,37 @@ export const VehicleInspectionPage: React.FC = () => {
           </Button>
         </div>
       </div>
+
+      {/* Confirm Delete Inspection File Dialog */}
+      <Dialog open={Boolean(deleteTarget)} onOpenChange={(o) => !o && setDeleteTarget(null)}>
+        <DialogContent className="max-w-sm bg-white border border-border/80 rounded-[14px] p-5 shadow-2xl">
+          <DialogHeader>
+            <DialogTitle className="text-base font-bold text-zinc-900">Hapus Lampiran Foto?</DialogTitle>
+            <p className="text-xs text-muted-foreground pt-1">
+              Lampiran <strong>{deleteTarget?.label}</strong> akan dihapus dari daftar dokumentasi inspeksi ini.
+            </p>
+          </DialogHeader>
+          <DialogFooter className="gap-2 pt-3">
+            <Button type="button" variant="outline" size="sm" onClick={() => setDeleteTarget(null)} className="rounded-lg h-8 text-xs">
+              Batal
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => {
+                if (!deleteTarget) return;
+                if (deleteTarget.type === 'paper') removePaperSheet(deleteTarget.id);
+                if (deleteTarget.type === 'angle') removeAnglePhoto(deleteTarget.id);
+                if (deleteTarget.type === 'extra') removeExtraPhoto(deleteTarget.id);
+                setDeleteTarget(null);
+              }}
+              className="rounded-lg h-8 text-xs bg-rose-600 hover:bg-rose-700 text-white"
+            >
+              Ya, Hapus
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

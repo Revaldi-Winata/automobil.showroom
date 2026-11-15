@@ -14,6 +14,7 @@ import {
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
+import { Textarea } from '../ui/textarea';
 import { Checkbox } from '../ui/checkbox';
 import { Calendar, Loader2 } from 'lucide-react';
 
@@ -174,14 +175,14 @@ export const AddFollowUpDialog: React.FC<AddFollowUpDialogProps> = ({
             <Label htmlFor="fu-notes" className="text-xs font-semibold">
               {t('crm.followUp.notes')} <span className="text-destructive">*</span>
             </Label>
-            <textarea
+            <Textarea
               id="fu-notes"
               rows={3}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder={t('crm.followUp.notesPlaceholder')}
-              className={`w-full rounded-[12px] border bg-transparent px-3 py-2 text-xs shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring ${
-                errorMsg ? 'border-destructive' : 'border-input'
+              className={`w-full rounded-[12px] text-xs ${
+                errorMsg ? 'border-destructive' : ''
               }`}
             />
             {errorMsg && <p className="text-[10px] text-destructive">{errorMsg}</p>}
@@ -204,10 +205,10 @@ export const AddFollowUpDialog: React.FC<AddFollowUpDialogProps> = ({
               {followUpMutation.isPending ? (
                 <>
                   <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
-                  {t('crm.modal.saving')}
+                  Menyimpan...
                 </>
               ) : (
-                t('crm.followUp.save')
+                'Simpan'
               )}
             </Button>
           </DialogFooter>

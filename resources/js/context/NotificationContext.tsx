@@ -1,5 +1,6 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useMemo } from 'react';
 import { UserRole } from '../types/auth';
+import { useAuth } from './AuthContext';
 
 export type NotificationCategory = 'BOOKING' | 'TEST_DRIVE' | 'PAYMENT' | 'WORKSHOP' | 'CRM' | 'SYSTEM';
 
@@ -44,8 +45,8 @@ interface NotificationContextType {
 
 const NotificationContext = createContext<NotificationContextType | undefined>(undefined);
 
-// Initial seed data pesan operasional dealer mobil
-const INITIAL_NOTIFICATIONS: DealershipNotification[] = [
+// Initial seed data pesan operasional untuk Staf & Manajemen Dealer
+const STAFF_INITIAL_NOTIFICATIONS: DealershipNotification[] = [
   {
     id: 'MSG-2026-10-001',
     title: 'Pembayaran DP Menunggu Verifikasi Kasir',
@@ -146,7 +147,7 @@ const INITIAL_NOTIFICATIONS: DealershipNotification[] = [
     createdAt: '2026-10-29T12:50:00+07:00',
     read: false,
     priority: 'HIGH',
-    actionUrl: '/dashboard/workshop?tab=spareParts&filter=low_stock',
+    actionUrl: '/dashboard/spare-parts',
     actionLabel: 'Buka Gudang Bengkel',
     metadata: {
       referenceNo: 'PART-FLT-TOY-09',
@@ -170,7 +171,7 @@ const INITIAL_NOTIFICATIONS: DealershipNotification[] = [
     createdAt: '2026-10-29T11:50:00+07:00',
     read: true,
     priority: 'NORMAL',
-    actionUrl: '/dashboard/crm',
+    actionUrl: '/dashboard/crm/inquiries',
     actionLabel: 'Follow-Up di CRM',
     metadata: {
       referenceNo: 'INQ-2026-10-102',
@@ -179,65 +180,116 @@ const INITIAL_NOTIFICATIONS: DealershipNotification[] = [
       notes: 'Preferensi kontak: WhatsApp pada jam kerja',
     },
   },
+];
+
+// Initial seed data pesan khusus akun Konsumen / Pelanggan (CUSTOMER)
+const CUSTOMER_INITIAL_NOTIFICATIONS: DealershipNotification[] = [
   {
-    id: 'MSG-2026-10-006',
-    title: 'Surat Pesanan Kendaraan (SPK) Diterbitkan',
-    message: 'SPK resmi #SPK-2026-10-012 untuk unit BMW 330i M Sport Pro telah resmi diterbitkan oleh Sales Budi Hartono setelah persetujuan diskon manager disahkan.',
+    id: 'NOTIF-CUST-001',
+    title: 'Pembaruan Status Pesanan SPK Anda',
+    message: 'Surat Pesanan Kendaraan (SPK) #SPK-2026-10-099 untuk unit Honda CR-V 2.0 RS e:HEV sedang dalam tahap verifikasi kelengkapan berkala dan alokasi unit PDI 160-titik inspeksi oleh tim showroom.',
     category: 'BOOKING',
-    sourceModule: 'Modul Penjualan & SPK Showroom',
+    sourceModule: 'Layanan Pesanan & SPK',
     sender: {
-      accountName: 'Budi Hartono (Sales Executive)',
+      accountName: 'Budi Hartono (Sales Advisor)',
       accountId: 'USR-003',
-      accountRole: 'Sales Staff',
+      accountRole: 'Sales Advisor Resmi',
       email: 'budi.sales@automobil.co.id',
     },
-    targetRoles: ['ADMIN', 'SALES_MANAGER', 'FINANCE_STAFF', 'MANAGEMENT'],
-    timestamp: 'Kemarin, 16:40 WIB',
-    createdAt: '2026-10-28T16:40:00+07:00',
-    read: true,
-    priority: 'NORMAL',
-    actionUrl: '/dashboard/sales',
-    actionLabel: 'Lihat Daftar SPK',
+    targetRoles: ['CUSTOMER'],
+    timestamp: '15 menit yang lalu',
+    createdAt: new Date(Date.now() - 15 * 60 * 1000).toISOString(),
+    read: false,
+    priority: 'HIGH',
+    actionUrl: '/dashboard/my-orders',
+    actionLabel: 'Buka Surat Pesanan (SPK)',
     metadata: {
-      referenceNo: 'SPK-2026-10-012',
-      customerName: 'Kevin Leonardo',
-      vehicleName: 'BMW 330i M Sport Pro 2.0 Turbo AT',
-      amount: 1150000000,
+      referenceNo: 'SPK-2026-10-099',
+      vehicleName: 'Honda CR-V 2.0 RS e:HEV',
+      amount: 739000000,
+      notes: 'Unit fisik siap diinspeksi akhir',
     },
   },
   {
-    id: 'MSG-2026-10-007',
-    title: 'Pekerjaan Servis Berkala Bay 3 Selesai',
-    message: 'Work Order #WO-2026-10-028 untuk unit Wuling Almaz RS Pro telah diselesaikan dan melewati tahapan quality control teknisi. Kendaraan siap diserahterimakan kepada pelanggan.',
-    category: 'WORKSHOP',
-    sourceModule: 'Modul Servis Bengkel & Purna Jual',
+    id: 'NOTIF-CUST-002',
+    title: 'Konfirmasi Jadwal Uji Kendara (Test Drive)',
+    message: 'Permohonan uji kendara unit Hyundai Ioniq 5 Signature Long Range Anda telah disetujui untuk sesi hari ini pukul 15:30 WIB di Showroom Utama AutoMobil IMS.',
+    category: 'TEST_DRIVE',
+    sourceModule: 'Armada & Test Drive',
     sender: {
-      accountName: 'Bayu Prakoso (Teknisi Servis)',
-      accountId: 'STF-012',
-      accountRole: 'Technician',
-      email: 'bayu.mech@automobil.co.id',
+      accountName: 'Advisor Showroom AutoMobil',
+      accountId: 'USR-001',
+      accountRole: 'Advisor Pelanggan',
+      email: 'concierge@automobil.co.id',
     },
-    targetRoles: ['ADMIN', 'WORKSHOP_STAFF', 'MANAGEMENT'],
-    timestamp: 'Kemarin, 14:15 WIB',
-    createdAt: '2026-10-28T14:15:00+07:00',
+    targetRoles: ['CUSTOMER'],
+    timestamp: '1 jam yang lalu',
+    createdAt: new Date(Date.now() - 60 * 60 * 1000).toISOString(),
+    read: false,
+    priority: 'NORMAL',
+    actionUrl: '/dashboard/my-activity',
+    actionLabel: 'Buka Jadwal Test Drive',
+    metadata: {
+      referenceNo: 'TD-2026-10-088',
+      vehicleName: 'Hyundai Ioniq 5 Signature Long Range',
+      notes: 'Harap membawa SIM A fisik saat registrasi meja depan',
+    },
+  },
+  {
+    id: 'NOTIF-CUST-003',
+    title: 'Pengingat Servis Berkala 10.000 KM',
+    message: 'Kendaraan BMW 330i M Sport Anda direkomendasikan untuk pemeriksaan berkala 10.000 KM atau 6 bulan. Lakukan booking pit bengkel mandiri untuk mendapatkan prioritas antrean.',
+    category: 'WORKSHOP',
+    sourceModule: 'Bengkel & Purna Jual',
+    sender: {
+      accountName: 'Customer Service Bengkel',
+      accountId: 'STF-007',
+      accountRole: 'Bengkel Resmi',
+      email: 'service@automobil.co.id',
+    },
+    targetRoles: ['CUSTOMER'],
+    timestamp: 'Kemarin',
+    createdAt: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
     read: true,
     priority: 'NORMAL',
-    actionUrl: '/dashboard/workshop',
-    actionLabel: 'Buka SPK Servis',
+    actionUrl: '/dashboard/my-services',
+    actionLabel: 'Reservasi Jadwal Servis',
     metadata: {
-      referenceNo: 'WO-2026-10-028',
-      customerName: 'Siti Aminah',
-      vehicleName: 'Wuling Almaz RS Pro 1.5 Turbo CVT',
+      vehicleName: 'BMW 330i M Sport',
     },
+  },
+  {
+    id: 'NOTIF-CUST-004',
+    title: 'Jawaban Pertanyaan Chat dari Sales Advisor',
+    message: 'Tim Sales Advisor AutoMobil telah merespon pertanyaan Anda seputar opsi pembiayaan kredit bunga ringan dan ketersediaan warna unit armada showroom.',
+    category: 'CRM',
+    sourceModule: 'Chat & Konsultasi Showroom',
+    sender: {
+      accountName: 'Sales Advisor AutoMobil',
+      accountId: 'USR-004',
+      accountRole: 'Advisor Showroom',
+      email: 'sales@automobil.co.id',
+    },
+    targetRoles: ['CUSTOMER'],
+    timestamp: '2 hari yang lalu',
+    createdAt: new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString(),
+    read: true,
+    priority: 'NORMAL',
+    actionUrl: '/dashboard/chat',
+    actionLabel: 'Buka Ruang Chat',
   },
 ];
 
-const STORAGE_KEY = 'automobil_dealership_messages_v2';
-
 export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [notifications, setNotifications] = useState<DealershipNotification[]>(() => {
+  const { user } = useAuth();
+  const isCustomer = user?.role === 'CUSTOMER';
+  const storageKey = isCustomer
+    ? `automobil_customer_notifications_${user?.id || 'guest'}`
+    : 'automobil_staff_dealership_messages_v3';
+
+  const [allNotifications, setAllNotifications] = useState<DealershipNotification[]>(() => {
     try {
-      const stored = localStorage.getItem(STORAGE_KEY);
+      const stored = localStorage.getItem(storageKey);
       if (stored) {
         const parsed = JSON.parse(stored);
         if (Array.isArray(parsed) && parsed.length > 0) {
@@ -247,27 +299,56 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
     } catch (e) {
       console.warn('Failed to load notifications from localStorage', e);
     }
-    return INITIAL_NOTIFICATIONS;
+    return isCustomer ? CUSTOMER_INITIAL_NOTIFICATIONS : STAFF_INITIAL_NOTIFICATIONS;
   });
 
+  // Saat akun berganti antara staf dan customer, reload notifikasi sesuai akun
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(notifications));
+      const stored = localStorage.getItem(storageKey);
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setAllNotifications(parsed);
+          return;
+        }
+      }
+    } catch (e) {
+      console.warn('Failed to reload notifications for user', e);
+    }
+    setAllNotifications(isCustomer ? CUSTOMER_INITIAL_NOTIFICATIONS : STAFF_INITIAL_NOTIFICATIONS);
+  }, [storageKey, isCustomer]);
+
+  // Simpan perubahan ke LocalStorage
+  useEffect(() => {
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(allNotifications));
     } catch (e) {
       console.warn('Failed to persist notifications', e);
     }
+  }, [allNotifications, storageKey]);
+
+  // Filter notifikasi sesuai role akun yang aktif
+  const notifications = useMemo(() => {
+    if (!user?.role) return allNotifications;
+    return allNotifications.filter((n) => {
+      if (!n.targetRoles || n.targetRoles.length === 0) return true;
+      return n.targetRoles.includes(user.role as UserRole);
+    });
+  }, [allNotifications, user?.role]);
+
+  const unreadCount = useMemo(() => {
+    return notifications.filter((n) => !n.read).length;
   }, [notifications]);
 
-  const unreadCount = notifications.filter((n) => !n.read).length;
-
   const markAsRead = (id: string) => {
-    setNotifications((prev) =>
+    setAllNotifications((prev) =>
       prev.map((n) => (n.id === id ? { ...n, read: true } : n))
     );
   };
 
   const markAllAsRead = () => {
-    setNotifications((prev) =>
+    setAllNotifications((prev) =>
       prev.map((n) => ({ ...n, read: true }))
     );
   };

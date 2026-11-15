@@ -16,10 +16,17 @@ class VehicleInboundProcurement extends Model
 
     protected $fillable = [
         'ticket_number',
+        'do_reference_number',
         'procurement_type',
         'stage',
+        'admin_status',
+        'inspection_status',
+        'approval_status',
+        'has_discrepancy',
+        'arrival_discrepancy_notes',
         'vendor_name',
         'vendor_contact_phone',
+        'vendor_bank_account',
         'towing_expedition_name',
         'towing_plate_number',
         'towing_driver_name',
@@ -38,6 +45,8 @@ class VehicleInboundProcurement extends Model
         'purchase_cost',
         'estimated_repair_cost',
         'target_selling_price',
+        'payment_status',
+        'dp_amount',
         'bpkb_status',
         'stnk_status',
         'tax_expiry_date',
@@ -52,9 +61,11 @@ class VehicleInboundProcurement extends Model
         'manager_notes',
         'rejection_reason',
         'created_vehicle_id',
+        'trade_in_record_id',
     ];
 
     protected $casts = [
+        'has_discrepancy' => 'boolean',
         'scheduled_arrival_date' => 'datetime',
         'actual_arrival_date' => 'datetime',
         'manufacture_year' => 'integer',
@@ -63,6 +74,7 @@ class VehicleInboundProcurement extends Model
         'purchase_cost' => 'decimal:2',
         'estimated_repair_cost' => 'decimal:2',
         'target_selling_price' => 'decimal:2',
+        'dp_amount' => 'decimal:2',
         'tax_expiry_date' => 'datetime',
         'has_faktur_original' => 'boolean',
         'has_form_a' => 'boolean',
@@ -104,6 +116,16 @@ class VehicleInboundProcurement extends Model
     public function photos(): HasMany
     {
         return $this->hasMany(VehicleInboundPhoto::class, 'procurement_id');
+    }
+
+    public function consignmentContract(): HasOne
+    {
+        return $this->hasOne(ConsignmentContract::class, 'procurement_id');
+    }
+
+    public function tradeInRecord(): BelongsTo
+    {
+        return $this->belongsTo(TradeInRecord::class, 'trade_in_record_id');
     }
 }
 

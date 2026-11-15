@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import React, { useState, useRef } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { vehicleApi } from '../../../services/api';
+import { useToast } from '../../../context/ToastContext';
 import { VehicleListItem, VehicleStatus } from '../../../types/vehicle';
 import { UserRole } from '../../../types/auth';
 import { Input } from '../../../components/ui/input';
@@ -29,6 +30,12 @@ import {
   ShieldAlert,
   FileCheck2,
   Lock,
+  Camera,
+  Star,
+  Trash2,
+  UploadCloud,
+  AlertTriangle,
+  Filter,
 } from 'lucide-react';
 
 interface FleetTabProps {
@@ -59,15 +66,174 @@ export const FleetTab: React.FC<FleetTabProps> = ({
   setPlatePolicyFilter,
 }) => {
   const queryClient = useQueryClient();
+  const { toast } = useToast();
 
   // Status Modal State
   const [selectedVehicle, setSelectedVehicle] = useState<VehicleListItem | null>(null);
   const [statusModalOpen, setStatusModalOpen] = useState(false);
+  const [confirmStatusDiscardOpen, setConfirmStatusDiscardOpen] = useState(false);
   const [newStatus, setNewStatus] = useState<VehicleStatus>('AVAILABLE');
   const [reasonCategory, setReasonCategory] = useState<string>('');
   const [referenceNumber, setReferenceNumber] = useState<string>('');
   const [statusNotes, setStatusNotes] = useState<string>('');
   const [isAcknowledged, setIsAcknowledged] = useState<boolean>(false);
+
+  const isStatusDirty = Boolean(
+    selectedVehicle && (
+      newStatus !== selectedVehicle.status ||
+      reasonCategory.trim().length > 0 ||
+      referenceNumber.trim().length > 0 ||
+      statusNotes.trim().length > 0 ||
+      isAcknowledged
+    )
+  );
+
+  const closeStatusModalSafely = () => {
+    setStatusModalOpen(false);
+    setConfirmStatusDiscardOpen(false);
+    setReasonCategory('');
+    setReferenceNumber('');
+    setStatusNotes('');
+    setIsAcknowledged(false);
+  };
+
+  const handleStatusModalOpenChange = (nextOpen: boolean) => {
+    if (!nextOpen && isStatusDirty) {
+      setConfirmStatusDiscardOpen(true);
+      return;
+    }
+    if (!nextOpen) {
+      closeStatusModalSafely();
+    } else {
+      setStatusModalOpen(true);
+    }
+  };
+
+  // Photo Manager Modal State
+  const [photoModalOpen, setPhotoModalOpen] = useState(false);
+  const [photoVehicle, setPhotoVehicle] = useState<VehicleListItem | null>(null);
+  const [newPhotoUrl, setNewPhotoUrl] = useState('');
+  const [newPhotoCaption, setNewPhotoCaption] = useState('Foto Display Showroom');
+  const [newPhotoPrimary, setNewPhotoPrimary] = useState(false);
+  const [draftPhotos, setDraftPhotos] = useState<Array<{ id: string; photoUrl: string; caption: string; isPrimary: boolean; fileName: string }>>([]);
+  const [confirmDiscardOpen, setConfirmDiscardOpen] = useState(false);
+  const [photoToDelete, setPhotoToDelete] = useState<{ id: number; caption?: string } | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const hasUnsavedPhotoDraft = draftPhotos.length > 0 || newPhotoUrl.trim().length > 0;
+
+  const closePhotoModalSafely = () => {
+    setPhotoModalOpen(false);
+    setDraftPhotos([]);
+    setNewPhotoUrl('');
+    setNewPhotoCaption('Foto Display Showroom');
+    setNewPhotoPrimary(false);
+    setConfirmDiscardOpen(false);
+  };
+
+  const handlePhotoModalOpenChange = (nextOpen: boolean) => {
+    if (!nextOpen && hasUnsavedPhotoDraft) {
+      setConfirmDiscardOpen(true);
+      return;
+    }
+    if (!nextOpen) {
+      closePhotoModalSafely();
+    } else {
+      setPhotoModalOpen(true);
+    }
+  };
+
+  const { data: vehicleDetailData, refetch: refetchVehicleDetail } = useQuery({
+    queryKey: ['admin-vehicle-detail', photoVehicle?.id],
+    queryFn: () => vehicleApi.getVehicleById(photoVehicle!.id),
+    enabled: Boolean(photoModalOpen && photoVehicle?.id),
+  });
+
+  const addPhotoMutation = useMutation({
+    mutationFn: async (items: Array<{ photoUrl: string; caption?: string; isPrimary?: boolean }>) => {
+      for (const item of items) {
+        await vehicleApi.addPhoto(photoVehicle!.id, item);
+      }
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin-vehicles'] });
+      refetchVehicleDetail();
+      setDraftPhotos([]);
+      setNewPhotoUrl('');
+      setNewPhotoPrimary(false);
+      toast.success('Foto display showroom berhasil disimpan!');
+    },
+    onError: (err: any) => {
+      toast.error(err.response?.data?.message || 'Gagal mengunggah foto unit.');
+    },
+  });
+
+  const setPrimaryMutation = useMutation({
+    mutationFn: (photoId: number) => vehicleApi.setPrimaryPhoto(photoVehicle!.id, photoId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin-vehicles'] });
+      refetchVehicleDetail();
+      toast.success('Foto utama katalog publik berhasil diperbarui!');
+    },
+    onError: (err: any) => {
+      toast.error(err.response?.data?.message || 'Gagal mengatur foto utama.');
+    },
+  });
+
+  const deletePhotoMutation = useMutation({
+    mutationFn: (photoId: number) => vehicleApi.deletePhoto(photoVehicle!.id, photoId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin-vehicles'] });
+      refetchVehicleDetail();
+      setPhotoToDelete(null);
+      toast.success('Foto berhasil dihapus dari galeri unit.');
+    },
+    onError: (err: any) => {
+      toast.error(err.response?.data?.message || 'Gagal menghapus foto.');
+    },
+  });
+
+  const handlePhotoFilesSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files || files.length === 0 || !photoVehicle) return;
+    Array.from(files).forEach((file, idx) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (typeof reader.result === 'string') {
+          const resultStr = reader.result;
+          setDraftPhotos((prev) => [
+            ...prev,
+            {
+              id: Math.random().toString(36).substring(2, 9),
+              photoUrl: resultStr,
+              caption: newPhotoCaption.trim() || file.name,
+              isPrimary: idx === 0 && prev.length === 0 && newPhotoPrimary,
+              fileName: file.name,
+            },
+          ]);
+        }
+      };
+      reader.readAsDataURL(file);
+    });
+    e.target.value = '';
+  };
+
+  const handleSaveDraftPhotos = () => {
+    const itemsToSave: Array<{ photoUrl: string; caption?: string; isPrimary?: boolean }> = draftPhotos.map((d) => ({
+      photoUrl: d.photoUrl,
+      caption: d.caption,
+      isPrimary: d.isPrimary,
+    }));
+    if (newPhotoUrl.trim()) {
+      itemsToSave.push({
+        photoUrl: newPhotoUrl.trim(),
+        caption: newPhotoCaption.trim() || 'Foto Display Showroom',
+        isPrimary: itemsToSave.length === 0 ? newPhotoPrimary : false,
+      });
+    }
+    if (itemsToSave.length === 0) return;
+    addPhotoMutation.mutate(itemsToSave);
+  };
 
   // Status mutation with structured audit note
   const statusMutation = useMutation({
@@ -84,10 +250,10 @@ export const FleetTab: React.FC<FleetTabProps> = ({
       setReferenceNumber('');
       setStatusNotes('');
       setIsAcknowledged(false);
-      alert('Mutasi status unit showroom berhasil dicatat dan diverifikasi!');
+      toast.success('Mutasi status unit showroom berhasil dicatat dan diverifikasi!');
     },
     onError: (err: any) => {
-      alert(err.response?.data?.message || 'Gagal memperbarui status unit.');
+      toast.error(err.response?.data?.message || 'Gagal memperbarui status unit.');
     },
   });
 
@@ -105,31 +271,31 @@ export const FleetTab: React.FC<FleetTabProps> = ({
     switch (status) {
       case 'AVAILABLE':
         return (
-          <Badge className="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 text-[10px] font-mono font-medium rounded-[6px]">
+          <Badge className="bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px] font-mono font-medium rounded-md select-text">
             AVAILABLE
           </Badge>
         );
       case 'RESERVED':
         return (
-          <Badge className="bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30 text-[10px] font-mono font-medium rounded-[6px]">
+          <Badge className="bg-amber-50 text-amber-700 border-amber-200 text-[10px] font-mono font-medium rounded-md select-text">
             RESERVED
           </Badge>
         );
       case 'SOLD':
         return (
-          <Badge className="bg-zinc-500/15 text-zinc-600 dark:text-zinc-400 border-zinc-500/30 text-[10px] font-mono font-medium rounded-[6px]">
+          <Badge className="bg-zinc-100 text-zinc-700 border-zinc-200 text-[10px] font-mono font-medium rounded-md select-text">
             SOLD
           </Badge>
         );
       case 'INACTIVE':
         return (
-          <Badge className="bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/30 text-[10px] font-mono font-medium rounded-[6px]">
+          <Badge className="bg-rose-50 text-rose-700 border-rose-200 text-[10px] font-mono font-medium rounded-md select-text">
             INACTIVE
           </Badge>
         );
       default:
         return (
-          <Badge variant="outline" className="text-[10px] font-mono rounded-[6px]">
+          <Badge variant="outline" className="text-[10px] font-mono rounded-md select-text">
             {status}
           </Badge>
         );
@@ -230,8 +396,11 @@ export const FleetTab: React.FC<FleetTabProps> = ({
           </div>
 
           <Select value={statusFilter} onValueChange={setStatusFilter}>
-            <SelectTrigger className="w-[150px] h-9 text-xs rounded-[8px] bg-background border-border/70">
-              <SelectValue placeholder="Status Unit" />
+            <SelectTrigger className="w-[155px] h-9 text-xs rounded-[8px] bg-background border-border/70">
+              <div className="flex items-center gap-1.5 truncate">
+                <Filter className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                <SelectValue placeholder="Status Unit" />
+              </div>
             </SelectTrigger>
             <SelectContent className="rounded-[10px]">
               <SelectItem value="ALL">Semua Status</SelectItem>
@@ -243,8 +412,11 @@ export const FleetTab: React.FC<FleetTabProps> = ({
           </Select>
 
           <Select value={conditionFilter} onValueChange={setConditionFilter}>
-            <SelectTrigger className="w-[150px] h-9 text-xs rounded-[8px] bg-background border-border/70">
-              <SelectValue placeholder="Kondisi Unit" />
+            <SelectTrigger className="w-[155px] h-9 text-xs rounded-[8px] bg-background border-border/70">
+              <div className="flex items-center gap-1.5 truncate">
+                <Filter className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                <SelectValue placeholder="Kondisi Unit" />
+              </div>
             </SelectTrigger>
             <SelectContent className="rounded-[10px]">
               <SelectItem value="ALL">Semua Kondisi</SelectItem>
@@ -254,8 +426,11 @@ export const FleetTab: React.FC<FleetTabProps> = ({
           </Select>
 
           <Select value={platePolicyFilter} onValueChange={setPlatePolicyFilter}>
-            <SelectTrigger className="w-[140px] h-9 text-xs rounded-[8px] bg-background border-border/70">
-              <SelectValue placeholder="Aturan Plat" />
+            <SelectTrigger className="w-[145px] h-9 text-xs rounded-[8px] bg-background border-border/70">
+              <div className="flex items-center gap-1.5 truncate">
+                <Filter className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                <SelectValue placeholder="Aturan Plat" />
+              </div>
             </SelectTrigger>
             <SelectContent className="rounded-[10px]">
               <SelectItem value="ALL">Semua Plat</SelectItem>
@@ -320,10 +495,20 @@ export const FleetTab: React.FC<FleetTabProps> = ({
                         <div className="text-[11px] text-muted-foreground">
                           {v.variant} • {v.color}
                         </div>
-                        <div className="flex items-center gap-1.5 mt-1">
-                          <Badge variant="outline" className="text-[9px] px-1.5 py-0 h-4 font-mono rounded-[4px]">
+                        <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                          <Badge variant="outline" className="text-[9px] px-1.5 py-0 h-4 font-mono rounded-[4px] select-text">
                             {v.conditionType === 'BRAND_NEW' ? 'BARU' : 'BEKAS'}
                           </Badge>
+                          {v.ownershipType === 'CONSIGNMENT' && (
+                            <Badge className="bg-blue-50 text-blue-700 border-blue-200 text-[9px] px-1.5 py-0 h-4 font-mono rounded-[4px] select-text">
+                              TITIP JUAL
+                            </Badge>
+                          )}
+                          {v.ownershipType === 'TRADE_IN' && (
+                            <Badge className="bg-amber-50 text-amber-700 border-amber-200 text-[9px] px-1.5 py-0 h-4 font-mono rounded-[4px] select-text">
+                              TRADE-IN
+                            </Badge>
+                          )}
                           <span className="text-[10px] text-muted-foreground font-mono">
                             {Number(v.odometer || 0).toLocaleString('id-ID')} KM
                           </span>
@@ -391,10 +576,20 @@ export const FleetTab: React.FC<FleetTabProps> = ({
                             <span className="sr-only">Buka Menu Aksi</span>
                           </Button>
                         </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="w-48 rounded-[12px] p-1.5 shadow-lg border border-border/80">
+                        <DropdownMenuContent align="end" className="w-52 rounded-lg p-1 bg-white shadow-lg border border-border/80">
+                          <DropdownMenuItem
+                            onClick={() => {
+                              setPhotoVehicle(v);
+                              setPhotoModalOpen(true);
+                            }}
+                            className="text-xs cursor-pointer flex items-center gap-2 px-2.5 py-1.5 min-h-[28px] rounded-md"
+                          >
+                            <Camera className="h-3.5 w-3.5 text-zinc-700" />
+                            <span>Kelola Foto Publik</span>
+                          </DropdownMenuItem>
                           <DropdownMenuItem
                             onClick={() => openStatusModal(v)}
-                            className="text-xs cursor-pointer flex items-center gap-2 py-2 rounded-[8px]"
+                            className="text-xs cursor-pointer flex items-center gap-2 px-2.5 py-1.5 min-h-[28px] rounded-md"
                           >
                             <RotateCcw className="h-3.5 w-3.5 text-muted-foreground" />
                             <span>Mutasi Status Unit</span>
@@ -413,8 +608,8 @@ export const FleetTab: React.FC<FleetTabProps> = ({
       </div>
 
       {/* Audit-Grade Status Mutation Dialog */}
-      <Dialog open={statusModalOpen} onOpenChange={setStatusModalOpen}>
-        <DialogContent className="max-w-xl bg-card border border-border/80 rounded-[20px] p-6 shadow-2xl">
+      <Dialog open={statusModalOpen} onOpenChange={handleStatusModalOpenChange}>
+        <DialogContent className="max-w-xl max-h-[85vh] overflow-y-auto bg-white border border-border/80 rounded-[14px] p-5 shadow-2xl">
           <DialogHeader>
             <DialogTitle className="text-lg font-bold text-foreground flex items-center gap-2">
               <RotateCcw className="h-5 w-5 text-primary" />
@@ -445,7 +640,7 @@ export const FleetTab: React.FC<FleetTabProps> = ({
 
               {selectedVehicle.status === 'SOLD' ? (
                 /* Terminal Status Notice */
-                <div className="p-4 rounded-[14px] bg-rose-500/10 border border-rose-500/30 text-rose-700 dark:text-rose-300 space-y-2">
+                <div className="p-4 rounded-[10px] bg-rose-50 border border-rose-200 text-rose-800 space-y-2">
                   <div className="flex items-center gap-2 font-semibold text-xs">
                     <Lock className="h-4 w-4" />
                     <span>Unit Berstatus Terminal SOLD (Terjual)</span>
@@ -577,7 +772,7 @@ export const FleetTab: React.FC<FleetTabProps> = ({
                     <Button
                       type="button"
                       variant="outline"
-                      onClick={() => setStatusModalOpen(false)}
+                      onClick={() => handleStatusModalOpenChange(false)}
                       className="rounded-[8px] h-9 text-xs"
                     >
                       Batal
@@ -596,6 +791,274 @@ export const FleetTab: React.FC<FleetTabProps> = ({
               )}
             </div>
           )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal Konfirmasi Buang Mutasi Status */}
+      <Dialog
+        open={confirmStatusDiscardOpen}
+        onOpenChange={(open) => {
+          if (!open) setConfirmStatusDiscardOpen(false);
+        }}
+      >
+        <DialogContent className="max-w-md bg-white border border-border/80 rounded-[14px] p-5 shadow-2xl">
+          <DialogHeader>
+            <DialogTitle className="text-base font-bold text-foreground flex items-center gap-2">
+              <AlertTriangle className="h-5 w-5 text-amber-500" />
+              Buang Perubahan Mutasi Status?
+            </DialogTitle>
+            <p className="text-xs text-muted-foreground leading-relaxed pt-1">
+              Anda telah mengisi formulir mutasi status unit showroom. Jika Anda membatalkan sekarang, data audit yang baru saja diinput akan dibuang dan status unit tetap seperti semula.
+            </p>
+          </DialogHeader>
+
+          <DialogFooter className="gap-2 sm:gap-0 pt-3">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setConfirmStatusDiscardOpen(false)}
+              className="rounded-[8px] h-9 text-xs font-medium"
+            >
+              Lanjut Mengedit
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              onClick={closeStatusModalSafely}
+              className="rounded-[8px] h-9 text-xs font-semibold"
+            >
+              Buang & Tutup
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Kelola Foto Publik Dialog */}
+      <Dialog open={photoModalOpen} onOpenChange={handlePhotoModalOpenChange}>
+        <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto bg-white border border-border/80 rounded-[14px] p-5 shadow-2xl">
+          <DialogHeader>
+            <DialogTitle className="text-lg font-bold text-zinc-900 flex items-center gap-2">
+              <Camera className="h-5 w-5 text-zinc-800" />
+              Kelola Foto Showroom & Portal Publik
+            </DialogTitle>
+            {photoVehicle && (
+              <p className="text-xs text-muted-foreground">
+                {photoVehicle.brand} {photoVehicle.model} {photoVehicle.variant} •{' '}
+                <span className="font-mono">{photoVehicle.plateNumber || photoVehicle.vin}</span>
+              </p>
+            )}
+          </DialogHeader>
+
+          <div className="space-y-4 pt-2">
+            {/* Upload / Add Photo Form */}
+            <div className="p-3.5 rounded-[10px] bg-zinc-50 border border-border/80 space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <div className="text-xs font-semibold text-zinc-900">Tambah Foto Display Baru</div>
+                  <div className="text-[11px] text-muted-foreground">
+                    Pilih file foto atau tempel URL gambar, lalu klik Simpan Foto.
+                  </div>
+                </div>
+                <div>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    onChange={handlePhotoFilesSelect}
+                    className="hidden"
+                  />
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={addPhotoMutation.isPending}
+                    className="h-8 text-xs rounded-lg gap-1.5 bg-primary text-primary-foreground"
+                  >
+                    <UploadCloud className="h-3.5 w-3.5" />
+                    <span>Pilih File Foto</span>
+                  </Button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <Input
+                  placeholder="Atau tempel URL foto (https://...)"
+                  value={newPhotoUrl}
+                  onChange={(e) => setNewPhotoUrl(e.target.value)}
+                  className="h-8 text-xs rounded-lg bg-white border-border/80 sm:col-span-2"
+                />
+                <Input
+                  placeholder="Keterangan (mis. Tampak Depan)"
+                  value={newPhotoCaption}
+                  onChange={(e) => setNewPhotoCaption(e.target.value)}
+                  className="h-8 text-xs rounded-lg bg-white border-border/80"
+                />
+              </div>
+
+              <label className="flex items-center gap-2 text-xs cursor-pointer">
+                <Checkbox
+                  checked={newPhotoPrimary}
+                  onCheckedChange={(c) => setNewPhotoPrimary(Boolean(c))}
+                />
+                <span>Jadikan foto utama di Portal Publik</span>
+              </label>
+
+              {/* Draft Preview */}
+              {draftPhotos.length > 0 && (
+                <div className="pt-2 border-t border-border/60 space-y-2">
+                  <div className="text-[11px] font-semibold text-amber-700">
+                    Draf Belum Tersimpan ({draftPhotos.length} file)
+                  </div>
+                  <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+                    {draftPhotos.map((d) => (
+                      <div key={d.id} className="relative rounded-lg border border-amber-200 bg-white overflow-hidden">
+                        <img src={d.photoUrl} alt={d.fileName} className="w-full aspect-video object-cover" />
+                        <button
+                          type="button"
+                          onClick={() => setDraftPhotos((prev) => prev.filter((item) => item.id !== d.id))}
+                          className="absolute top-1 right-1 h-5 w-5 rounded bg-white/90 text-rose-700 flex items-center justify-center shadow-xs"
+                          title="Hapus dari draf"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Existing Gallery */}
+            <div className="space-y-2">
+              <div className="text-xs font-semibold text-zinc-800">
+                Galeri Unit Saat Ini ({vehicleDetailData?.data?.photos?.length || 0})
+              </div>
+              {!vehicleDetailData?.data?.photos?.length ? (
+                <div className="p-6 text-center text-xs text-muted-foreground border border-dashed border-border/80 rounded-[10px]">
+                  Belum ada foto pada unit ini. Unggah foto di atas agar tampil di Portal Publik.
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                  {vehicleDetailData.data.photos.map((p: any) => {
+                    const isPrimary = Boolean(p.isPrimary ?? p.is_primary);
+                    return (
+                      <div key={p.id} className="rounded-[10px] border border-border/80 bg-white overflow-hidden flex flex-col">
+                        <div className="relative aspect-video bg-zinc-100">
+                          <img
+                            src={p.photoUrl || p.photo_url}
+                            alt={p.caption || 'Foto Mobil'}
+                            className="w-full h-full object-cover"
+                          />
+                          {isPrimary && (
+                            <Badge className="absolute top-2 left-2 bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px] font-mono select-text">
+                              Utama
+                            </Badge>
+                          )}
+                        </div>
+                        <div className="p-2 flex items-center justify-between gap-1 text-[11px]">
+                          <span className="truncate text-zinc-600">{p.caption || 'Foto Unit'}</span>
+                          <div className="flex items-center gap-1 shrink-0">
+                            {!isPrimary && (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                title="Jadikan Foto Utama"
+                                onClick={() => setPrimaryMutation.mutate(p.id)}
+                                className="h-6 w-6 rounded-md text-amber-700 hover:bg-amber-50"
+                              >
+                                <Star className="h-3.5 w-3.5" />
+                              </Button>
+                            )}
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              title="Hapus Foto"
+                              onClick={() => setPhotoToDelete({ id: p.id, caption: p.caption })}
+                              className="h-6 w-6 rounded-md text-rose-700 hover:bg-rose-50"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+
+          <DialogFooter className="gap-2 pt-3 border-t border-border/60">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => handlePhotoModalOpenChange(false)}
+              className="rounded-lg h-9 text-xs"
+            >
+              Batal
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              disabled={!hasUnsavedPhotoDraft || addPhotoMutation.isPending}
+              onClick={handleSaveDraftPhotos}
+              className="rounded-lg h-9 text-xs font-semibold bg-primary text-primary-foreground hover:bg-primary/90"
+            >
+              {addPhotoMutation.isPending ? 'Menyimpan...' : 'Simpan Foto'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Confirm Discard Photo Draft Dialog */}
+      <Dialog open={confirmDiscardOpen} onOpenChange={setConfirmDiscardOpen}>
+        <DialogContent className="max-w-sm bg-white border border-border/80 rounded-[14px] p-5 shadow-2xl">
+          <DialogHeader>
+            <DialogTitle className="text-base font-bold text-zinc-900">Buang Draf Foto?</DialogTitle>
+            <p className="text-xs text-muted-foreground pt-1">
+              Anda memiliki draf foto yang belum disimpan. Yakin ingin menutup dan membuang draf tersebut?
+            </p>
+          </DialogHeader>
+          <DialogFooter className="gap-2 pt-3">
+            <Button type="button" variant="outline" size="sm" onClick={() => setConfirmDiscardOpen(false)} className="rounded-lg h-8 text-xs">
+              Lanjut Edit
+            </Button>
+            <Button type="button" size="sm" onClick={closePhotoModalSafely} className="rounded-lg h-8 text-xs bg-rose-600 hover:bg-rose-700 text-white">
+              Ya, Buang Draf
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Confirm Delete Saved Photo Dialog */}
+      <Dialog open={Boolean(photoToDelete)} onOpenChange={(o) => !o && setPhotoToDelete(null)}>
+        <DialogContent className="max-w-sm bg-white border border-border/80 rounded-[14px] p-5 shadow-2xl">
+          <DialogHeader>
+            <DialogTitle className="text-base font-bold text-zinc-900">Hapus Foto Unit?</DialogTitle>
+            <p className="text-xs text-muted-foreground pt-1">
+              Foto <strong>{photoToDelete?.caption || 'ini'}</strong> akan dihapus permanen dari galeri Showroom & Portal Publik.
+            </p>
+          </DialogHeader>
+          <DialogFooter className="gap-2 pt-3">
+            <Button type="button" variant="outline" size="sm" onClick={() => setPhotoToDelete(null)} className="rounded-lg h-8 text-xs">
+              Batal
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              disabled={deletePhotoMutation.isPending}
+              onClick={() => photoToDelete && deletePhotoMutation.mutate(photoToDelete.id)}
+              className="rounded-lg h-8 text-xs bg-rose-600 hover:bg-rose-700 text-white"
+            >
+              {deletePhotoMutation.isPending ? 'Menghapus...' : 'Ya, Hapus Foto'}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

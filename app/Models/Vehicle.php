@@ -24,6 +24,7 @@ class Vehicle extends Model
         'status',
         'description',
         'is_trade_in_stock',
+        'ownership_type',
         'condition_type',
         'bpkb_status',
         'stnk_status',
@@ -41,6 +42,10 @@ class Vehicle extends Model
         'purchase_cost' => 'decimal:2',
         'is_trade_in_stock' => 'boolean',
         'tax_annual_expiry_date' => 'datetime',
+    ];
+
+    protected $hidden = [
+        'purchase_cost',
     ];
 
     public function variant(): BelongsTo
@@ -91,6 +96,11 @@ class Vehicle extends Model
     public function inboundProcurement(): HasOne
     {
         return $this->hasOne(VehicleInboundProcurement::class, 'created_vehicle_id');
+    }
+
+    public function consignmentContract(): HasOne
+    {
+        return $this->hasOne(ConsignmentContract::class, 'vehicle_id');
     }
 
     public function scopeAvailable($query)

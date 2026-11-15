@@ -2,7 +2,8 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useLanguage } from '../../context/LanguageContext';
 import { useAuth } from '../../context/AuthContext';
-import { useQuery } from '@tanstack/react-query';
+import { useToast } from '../../context/ToastContext';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { salesApi } from '../../services/api';
 import {
   QuotationItem,
@@ -13,6 +14,9 @@ import { CreateQuotationModal } from '../../components/sales/CreateQuotationModa
 import { ApproveQuotationModal } from '../../components/sales/ApproveQuotationModal';
 import { CreateBookingModal } from '../../components/sales/CreateBookingModal';
 import { CreateSalesOrderModal } from '../../components/sales/CreateSalesOrderModal';
+import { ViewQuotationModal } from '../../components/sales/ViewQuotationModal';
+import { ViewSalesOrderModal } from '../../components/sales/ViewSalesOrderModal';
+import { PrintSalesOrderModal } from '../../components/sales/PrintSalesOrderModal';
 import { Card, CardContent } from '../../components/ui/card';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
@@ -38,6 +42,13 @@ import {
   Plus,
   Check,
   ArrowRight,
+  Eye,
+  Printer,
+  XCircle,
+  AlertTriangle,
+  Loader2,
+  Truck,
+  CreditCard,
 } from 'lucide-react';
 
 /**
@@ -50,6 +61,8 @@ import {
 export const SalesManagementPage: React.FC = () => {
   const { t, language } = useLanguage();
   const { role } = useAuth();
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
 
   const [searchParams, setSearchParams] = useSearchParams();
   const tabParam = searchParams.get('tab') as 'quotations' | 'bookings' | 'orders' | null;
@@ -80,10 +93,74 @@ export const SalesManagementPage: React.FC = () => {
   const [isBookingModalOpen, setIsBookingModalOpen] = useState<boolean>(false);
   const [isOrderModalOpen, setIsOrderModalOpen] = useState<boolean>(false);
 
+  // Modal Dialogs Baru
+  const [isViewQuotationModalOpen, setIsViewQuotationModalOpen] = useState<boolean>(false);
+  const [selectedQuotationForView, setSelectedQuotationForView] = useState<QuotationItem | null>(null);
+
+  const [isViewOrderModalOpen, setIsViewOrderModalOpen] = useState<boolean>(false);
+  const [selectedOrderForView, setSelectedOrderForView] = useState<SalesOrderItem | null>(null);
+
+  const [isPrintOrderModalOpen, setIsPrintOrderModalOpen] = useState<boolean>(false);
+  const [selectedOrderForPrint, setSelectedOrderForPrint] = useState<SalesOrderItem | null>(null);
+
   const [selectedQuotation, setSelectedQuotation] = useState<QuotationItem | null>(null);
   const [selectedBooking, setSelectedBooking] = useState<BookingItem | null>(null);
 
   const isManagerOrAdmin = role === 'SALES_MANAGER' || role === 'ADMIN';
+
+  // Mutasi Pembatalan Booking
+  const cancelBookingMutation = useMutation({
+    mutationFn: (bookingId: number) =>
+      salesApi.cancelBooking(bookingId, 'Dibatalkan oleh staf via dashboard'),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['bookings'] });
+      queryClient.invalidateQueries({ queryKey: ['vehicles'] });
+      toast.success(t('sales.cancelBookingSuccess'));
+    },
+    onError: (err: any) => {
+      toast.error(err?.response?.data?.message || err?.message || t('common.error'));
+    },
+  });
+
+  // Mutasi Pembersihan Booking Kadaluwarsa
+  const releaseExpiredMutation = useMutation({
+    mutationFn: () => salesApi.releaseExpiredBookings(),
+    onSuccess: (res: any) => {
+      queryClient.invalidateQueries({ queryKey: ['bookings'] });
+      queryClient.invalidateQueries({ queryKey: ['vehicles'] });
+      toast.success(res?.message || t('sales.releaseExpiredSuccess'));
+    },
+    onError: (err: any) => {
+      toast.error(err?.response?.data?.message || err?.message || t('common.error'));
+    },
+  });
+
+  const getBookingCountdown = (expiresAt: string) => {
+    const diffMs = new Date(expiresAt).getTime() - Date.now();
+    const diffDays = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+    if (diffDays < 0) {
+      return {
+        label: t('sales.countdownExpired'),
+        className: 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/30',
+        isExpired: true,
+      };
+    }
+    if (diffDays === 0) {
+      return {
+        label: t('sales.countdownToday'),
+        className: 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30',
+        isExpired: false,
+      };
+    }
+    return {
+      label: t('sales.countdownDays', { days: diffDays }),
+      className:
+        diffDays <= 2
+          ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30'
+          : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30',
+      isExpired: false,
+    };
+  };
 
   const getVehicleLabel = (v?: any) => {
     if (!v) return '-';
@@ -269,6 +346,24 @@ export const SalesManagementPage: React.FC = () => {
             />
             {t('common.refresh')}
           </Button>
+
+          {isManagerOrAdmin && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => releaseExpiredMutation.mutate()}
+              disabled={releaseExpiredMutation.isPending}
+              className="rounded-[12px] text-xs h-9 border-amber-500/30 text-amber-600 dark:text-amber-400 hover:bg-amber-500/10"
+              title="Pindai dan pulihkan unit dari booking yang melewati batas 7 hari"
+            >
+              {releaseExpiredMutation.isPending ? (
+                <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
+              ) : (
+                <AlertTriangle className="h-3.5 w-3.5 mr-1.5 text-amber-500" />
+              )}
+              {t('sales.btnReleaseExpired')}
+            </Button>
+          )}
 
           <Button
             size="sm"
@@ -557,6 +652,20 @@ export const SalesManagementPage: React.FC = () => {
                             {/* Actions */}
                             <TableCell className="text-right">
                               <div className="flex items-center justify-end gap-1.5">
+                                {/* Tombol Lihat Rincian Penawaran */}
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => {
+                                    setSelectedQuotationForView(q);
+                                    setIsViewQuotationModalOpen(true);
+                                  }}
+                                  className="h-8 rounded-[10px] text-[11px] font-semibold"
+                                >
+                                  <Eye className="h-3 w-3 mr-1" />
+                                  {t('sales.btnViewDetail')}
+                                </Button>
+
                                 {/* Tombol Persetujuan Diskon Manajer */}
                                 {q.status === 'DRAFT' && isManagerOrAdmin && (
                                   <Button
@@ -712,11 +821,25 @@ export const SalesManagementPage: React.FC = () => {
                             </span>
                           </TableCell>
 
-                          {/* Expiry */}
+                          {/* Expiry with Urgency Countdown Badge */}
                           <TableCell>
-                            <span className="font-mono text-xs text-muted-foreground block">
-                              {formatDate(b.expiresAt)}
-                            </span>
+                            <div className="space-y-1">
+                              <span className="font-mono text-xs text-foreground block">
+                                {formatDate(b.expiresAt)}
+                              </span>
+                              {b.status === 'CONFIRMED' && (() => {
+                                const countdown = getBookingCountdown(b.expiresAt);
+                                return (
+                                  <Badge
+                                    variant="outline"
+                                    className={`text-[9px] font-mono px-1.5 py-0 flex items-center gap-1 w-fit ${countdown.className}`}
+                                  >
+                                    <Clock className="h-2.5 w-2.5" />
+                                    {countdown.label}
+                                  </Badge>
+                                );
+                              })()}
+                            </div>
                           </TableCell>
 
                           {/* Status */}
@@ -731,6 +854,11 @@ export const SalesManagementPage: React.FC = () => {
                                 <CheckCircle2 className="h-3 w-3 mr-1" />
                                 {t('sales.status.CONVERTED_TO_ORDER')}
                               </Badge>
+                            ) : b.status === 'CANCELLED' ? (
+                              <Badge className="bg-rose-950/40 text-rose-400 border border-rose-800/60 rounded-[8px] text-[10px] font-mono">
+                                <XCircle className="h-3 w-3 mr-1" />
+                                {t('sales.status.CANCELLED')}
+                              </Badge>
                             ) : (
                               <Badge variant="outline" className="rounded-[8px] text-[10px] font-mono">
                                 {b.status}
@@ -740,16 +868,35 @@ export const SalesManagementPage: React.FC = () => {
 
                           {/* Actions */}
                           <TableCell className="text-right">
-                            {b.status === 'CONFIRMED' && (
-                              <Button
-                                size="sm"
-                                onClick={() => handleConvertBookingToOrder(b)}
-                                className="h-8 rounded-[10px] text-[11px] font-semibold bg-zinc-800 hover:bg-zinc-700 text-zinc-100 shadow"
-                              >
-                                <ArrowRight className="h-3 w-3 mr-1" />
-                                {t('sales.btnConvertOrder')}
-                              </Button>
-                            )}
+                            <div className="flex items-center justify-end gap-1.5">
+                              {b.status === 'CONFIRMED' && (
+                                <>
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => {
+                                      if (window.confirm(t('sales.confirmCancelBooking'))) {
+                                        cancelBookingMutation.mutate(b.id);
+                                      }
+                                    }}
+                                    disabled={cancelBookingMutation.isPending}
+                                    className="h-8 rounded-[10px] text-[11px] font-semibold text-rose-600 dark:text-rose-400 border-rose-500/30 hover:bg-rose-500/10"
+                                  >
+                                    <XCircle className="h-3 w-3 mr-1" />
+                                    {t('sales.btnCancelBooking')}
+                                  </Button>
+
+                                  <Button
+                                    size="sm"
+                                    onClick={() => handleConvertBookingToOrder(b)}
+                                    className="h-8 rounded-[10px] text-[11px] font-semibold bg-zinc-800 hover:bg-zinc-700 text-zinc-100 shadow"
+                                  >
+                                    <ArrowRight className="h-3 w-3 mr-1" />
+                                    {t('sales.btnConvertOrder')}
+                                  </Button>
+                                </>
+                              )}
+                            </div>
                           </TableCell>
                         </TableRow>
                       ))
@@ -792,18 +939,21 @@ export const SalesManagementPage: React.FC = () => {
                       <TableHead className="text-[11px] font-bold">
                         {t('sales.colStatus')}
                       </TableHead>
+                      <TableHead className="text-[11px] font-bold text-right">
+                        {t('sales.colActions')}
+                      </TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {isLoadingOrders ? (
                       <TableRow>
-                        <TableCell colSpan={7} className="text-center py-12 text-xs font-mono">
+                        <TableCell colSpan={8} className="text-center py-12 text-xs font-mono">
                           {t('common.loading')}
                         </TableCell>
                       </TableRow>
                     ) : filteredOrders.length === 0 ? (
                       <TableRow>
-                        <TableCell colSpan={7} className="text-center py-12 text-xs text-muted-foreground">
+                        <TableCell colSpan={8} className="text-center py-12 text-xs text-muted-foreground">
                           {t('sales.noOrders')}
                         </TableCell>
                       </TableRow>
@@ -855,10 +1005,72 @@ export const SalesManagementPage: React.FC = () => {
                           </TableCell>
 
                           <TableCell>
-                            <Badge className="bg-blue-950/40 text-blue-400 border border-blue-800/60 rounded-[8px] text-[10px] font-mono">
-                              <CheckCircle2 className="h-3 w-3 mr-1" />
-                              {o.status}
-                            </Badge>
+                            {o.status === 'DRAFT' && (
+                              <Badge className="bg-amber-950/40 text-amber-400 border border-amber-800/60 rounded-[8px] text-[10px] font-mono">
+                                <Clock className="h-3 w-3 mr-1" />
+                                DRAFT
+                              </Badge>
+                            )}
+                            {o.status === 'CONFIRMED' && (
+                              <Badge className="bg-blue-950/40 text-blue-400 border border-blue-800/60 rounded-[8px] text-[10px] font-mono">
+                                <CheckCircle2 className="h-3 w-3 mr-1" />
+                                CONFIRMED
+                              </Badge>
+                            )}
+                            {o.status === 'PROCESSING_FINANCE' && (
+                              <Badge className="bg-purple-950/40 text-purple-400 border border-purple-800/60 rounded-[8px] text-[10px] font-mono">
+                                <CreditCard className="h-3 w-3 mr-1" />
+                                PROSES LEASING
+                              </Badge>
+                            )}
+                            {o.status === 'PAID' && (
+                              <Badge className="bg-emerald-950/40 text-emerald-400 border border-emerald-800/60 rounded-[8px] text-[10px] font-mono">
+                                <CheckCircle2 className="h-3 w-3 mr-1" />
+                                LUNAS (PAID)
+                              </Badge>
+                            )}
+                            {o.status === 'DELIVERED' && (
+                              <Badge className="bg-emerald-700 text-white rounded-[8px] text-[10px] font-mono">
+                                <Truck className="h-3 w-3 mr-1" />
+                                DELIVERED (SOLD)
+                              </Badge>
+                            )}
+                            {o.status === 'CANCELLED' && (
+                              <Badge className="bg-rose-950/40 text-rose-400 border border-rose-800/60 rounded-[8px] text-[10px] font-mono">
+                                <XCircle className="h-3 w-3 mr-1" />
+                                CANCELLED
+                              </Badge>
+                            )}
+                          </TableCell>
+
+                          <TableCell className="text-right">
+                            <div className="flex items-center justify-end gap-1.5">
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => {
+                                  setSelectedOrderForView(o);
+                                  setIsViewOrderModalOpen(true);
+                                }}
+                                className="h-8 rounded-[10px] text-[11px] font-semibold"
+                              >
+                                <Eye className="h-3 w-3 mr-1" />
+                                {t('sales.btnViewDetail')}
+                              </Button>
+
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => {
+                                  setSelectedOrderForPrint(o);
+                                  setIsPrintOrderModalOpen(true);
+                                }}
+                                className="h-8 rounded-[10px] text-[11px] font-semibold text-zinc-800 dark:text-zinc-200"
+                              >
+                                <Printer className="h-3 w-3 mr-1" />
+                                {t('sales.btnPrintOrder')}
+                              </Button>
+                            </div>
                           </TableCell>
                         </TableRow>
                       ))
@@ -894,6 +1106,29 @@ export const SalesManagementPage: React.FC = () => {
         open={isOrderModalOpen}
         onOpenChange={setIsOrderModalOpen}
         booking={selectedBooking}
+      />
+
+      <ViewQuotationModal
+        open={isViewQuotationModalOpen}
+        onOpenChange={setIsViewQuotationModalOpen}
+        quotation={selectedQuotationForView}
+        onProceedBooking={(q) => handleProceedBookingFromQuotation(q)}
+      />
+
+      <ViewSalesOrderModal
+        open={isViewOrderModalOpen}
+        onOpenChange={setIsViewOrderModalOpen}
+        order={selectedOrderForView}
+        onOpenPrintModal={(o) => {
+          setSelectedOrderForPrint(o);
+          setIsPrintOrderModalOpen(true);
+        }}
+      />
+
+      <PrintSalesOrderModal
+        open={isPrintOrderModalOpen}
+        onOpenChange={setIsPrintOrderModalOpen}
+        order={selectedOrderForPrint}
       />
     </div>
   );

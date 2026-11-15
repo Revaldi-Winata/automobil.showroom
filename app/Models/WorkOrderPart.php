@@ -18,12 +18,14 @@ class WorkOrderPart extends Model
         'quantity',
         'unit_price',
         'subtotal',
+        'stock_deducted',
     ];
 
     protected $casts = [
         'quantity' => 'integer',
         'unit_price' => 'decimal:2',
         'subtotal' => 'decimal:2',
+        'stock_deducted' => 'boolean',
     ];
 
     public function workOrder(): BelongsTo

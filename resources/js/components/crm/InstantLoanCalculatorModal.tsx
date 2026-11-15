@@ -77,18 +77,18 @@ export const InstantLoanCalculatorModal: React.FC<InstantLoanCalculatorModalProp
   }, [otrPrice, dpPercent, tenorYears, leasing]);
 
   const handleCopySummary = () => {
-    const summaryText = `*SIMULASI KREDIT AUTOMOBIL SHOWROOM*
-🚗 Unit: ${lead?.interestedVehicle?.variant ? `${lead.interestedVehicle.variant.model?.brand?.name} ${lead.interestedVehicle.variant.name}` : 'Unit Pilihan'}
-💰 Harga OTR: Rp ${otrPrice.toLocaleString('id-ID')}
-🏢 Rekanan: ${leasing.name} (Bunga ${leasing.ratePerYear}%/thn)
+    const summaryText = `[SIMULASI KREDIT AUTOMOBIL SHOWROOM]
+Unit: ${lead?.interestedVehicle?.variant ? `${lead.interestedVehicle.variant.model?.brand?.name} ${lead.interestedVehicle.variant.name}` : 'Unit Pilihan'}
+Harga OTR: Rp ${otrPrice.toLocaleString('id-ID')}
+Lembaga Pembiayaan: ${leasing.name} (Bunga ${leasing.ratePerYear}%/thn)
 
-📊 *Rincian Simulasi:*
-• Uang Muka (DP ${dpPercent}%): Rp ${calculations.dpNominal.toLocaleString('id-ID')}
-• Tenor: ${tenorYears} Tahun (${calculations.tenorMonths} Bulan)
-• Estimasi Cicilan: *Rp ${calculations.cicilanPerBulan.toLocaleString('id-ID')} / bulan*
-• Total DP Pertama (TDP): Rp ${calculations.totalDpPertama.toLocaleString('id-ID')} (Termasuk Asuransi All-Risk & Admin)
+Rincian Simulasi:
+- Uang Muka (DP ${dpPercent}%): Rp ${calculations.dpNominal.toLocaleString('id-ID')}
+- Tenor: ${tenorYears} Tahun (${calculations.tenorMonths} Bulan)
+- Estimasi Cicilan: Rp ${calculations.cicilanPerBulan.toLocaleString('id-ID')} / bulan
+- Total DP Pertama (TDP): Rp ${calculations.totalDpPertama.toLocaleString('id-ID')} (Termasuk Asuransi All-Risk & Admin)
 
-Hubungi Sales Penanggung Jawab untuk proses survei kilat 1x24 jam disetujui!`;
+Hubungi Tim Sales AutoMobil untuk verifikasi dan persetujuan pengajuan kredit.`;
 
     navigator.clipboard.writeText(summaryText);
     setCopied(true);

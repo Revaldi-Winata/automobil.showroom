@@ -41,9 +41,14 @@ class CrmLeadService
                 [
                     'full_name' => $data['full_name'],
                     'email' => $data['email'] ?? null,
+                    'occupation' => $data['occupation'] ?? null,
                     'classification' => 'INDIVIDUAL_REGULAR',
                 ]
             );
+
+            if (!empty($data['occupation']) && empty($customer->occupation)) {
+                $customer->update(['occupation' => $data['occupation']]);
+            }
 
             $dateStr = now()->format('Ymd');
             $randSuffix = str_pad((string) mt_rand(1000, 9999), 4, '0', STR_PAD_LEFT);
@@ -56,7 +61,8 @@ class CrmLeadService
                 'interested_vehicle_id' => $data['interested_vehicle_id'] ?? null,
                 'source' => 'WALK_IN',
                 'status' => 'CONTACTED',
-                'priority_score' => 2, // Warm lead
+                'priority_score' => $data['priority_score'] ?? 2, // Warm lead default
+                'budget_range' => $data['budget_range'] ?? null,
                 'notes' => $data['notes'] ?? 'Registrasi kilat via resepsionis showroom',
             ])->load(['customer', 'assignedSales', 'interestedVehicle']);
         });
@@ -64,6 +70,7 @@ class CrmLeadService
 
     /**
      * Penugasan otomatis prospek bergilir ke staf Sales aktif (Round-Robin).
+     * Menghitung beban kerja aktif dengan mengabaikan leads dengan status SOLD atau LOST.
      */
     public function roundRobinAssign(int $leadId): Lead
     {
@@ -72,8 +79,11 @@ class CrmLeadService
 
             $salesUsers = User::where('role', 'SALES')
                 ->where('is_active', true)
-                ->withCount('assignedLeads')
-                ->orderBy('assigned_leads_count', 'asc')
+                ->withCount(['assignedLeads as active_leads_count' => function ($q) {
+                    $q->whereNotIn('status', ['SOLD', 'LOST']);
+                }])
+                ->orderBy('active_leads_count', 'asc')
+                ->orderBy('id', 'asc')
                 ->get();
 
             if ($salesUsers->isNotEmpty()) {
@@ -87,6 +97,7 @@ class CrmLeadService
 
     /**
      * Engine pencocokan otomatis mobil idaman konsumen (Wishlist Matching).
+     * Melakukan filter multi-kriteria: brand, model, rentang tahun, transmisi, warna, dan anggaran.
      */
     public function matchWishlistVehicles(?int $wishlistId = null): array
     {
@@ -113,6 +124,24 @@ class CrmLeadService
                 $vehicleQuery->whereHas('variant', function ($q) use ($wishlist) {
                     $q->where('model_id', $wishlist->desired_model_id);
                 });
+            }
+
+            if ($wishlist->desired_year_min) {
+                $vehicleQuery->where('manufacture_year', '>=', $wishlist->desired_year_min);
+            }
+
+            if ($wishlist->desired_year_max) {
+                $vehicleQuery->where('manufacture_year', '<=', $wishlist->desired_year_max);
+            }
+
+            if ($wishlist->desired_transmission) {
+                $vehicleQuery->whereHas('variant', function ($q) use ($wishlist) {
+                    $q->where('transmission', $wishlist->desired_transmission);
+                });
+            }
+
+            if ($wishlist->desired_color) {
+                $vehicleQuery->where('color', 'like', "%{$wishlist->desired_color}%");
             }
 
             if ($wishlist->max_budget) {

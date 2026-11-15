@@ -87,7 +87,7 @@ export const LostReasonModal: React.FC<LostReasonModalProps> = ({
               placeholder="Jelaskan detail pertimbangan konsumen atau kendala yang dihadapi..."
               value={details}
               onChange={(e) => setDetails(e.target.value)}
-              className="rounded-[12px] text-xs resize-none"
+              className="rounded-[12px] text-xs"
             />
           </div>
         </div>
@@ -103,7 +103,7 @@ export const LostReasonModal: React.FC<LostReasonModalProps> = ({
             disabled={isPending}
             className="rounded-[12px] text-xs bg-rose-600 hover:bg-rose-700 text-white"
           >
-            {isPending ? 'Menyimpan...' : 'Konfirmasi Batal (Lost)'}
+            {isPending ? 'Menyimpan...' : 'Simpan'}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -30,6 +30,16 @@ class SalesOrder extends Model
         'outstanding_balance',
         'status',
         'order_date',
+        'channel_source',
+        'online_sales_id',
+        'offline_sales_id',
+        'commission_rate',
+        'commission_total',
+        'commission_online_percent',
+        'commission_offline_percent',
+        'commission_online_amount',
+        'commission_offline_amount',
+        'commission_status',
     ];
 
     protected $casts = [
@@ -41,6 +51,12 @@ class SalesOrder extends Model
         'total_order_price' => 'decimal:2',
         'total_paid_amount' => 'decimal:2',
         'outstanding_balance' => 'decimal:2',
+        'commission_rate' => 'decimal:2',
+        'commission_total' => 'decimal:2',
+        'commission_online_percent' => 'decimal:2',
+        'commission_offline_percent' => 'decimal:2',
+        'commission_online_amount' => 'decimal:2',
+        'commission_offline_amount' => 'decimal:2',
         'order_date' => 'datetime',
     ];
 
@@ -57,6 +73,16 @@ class SalesOrder extends Model
     public function sales(): BelongsTo
     {
         return $this->belongsTo(User::class, 'sales_id');
+    }
+
+    public function onlineSales(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'online_sales_id');
+    }
+
+    public function offlineSales(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'offline_sales_id');
     }
 
     public function booking(): BelongsTo

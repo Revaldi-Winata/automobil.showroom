@@ -1,7 +1,9 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '../context/AuthContext';
 import { useNotifications } from '../context/NotificationContext';
+import { crmApi, testDriveApi, paymentsApi } from '../services/api';
 import { Button } from '../components/ui/button';
 import {
   Tooltip,
@@ -12,6 +14,7 @@ import {
 import {
   Car,
   LayoutDashboard,
+  User,
   Users,
   LogOut,
   ChevronRight,
@@ -24,6 +27,8 @@ import {
   TrendingUp,
   Calendar,
   Receipt,
+  FileText,
+  Lock,
   Settings,
   Menu,
   X,
@@ -36,6 +41,19 @@ import {
   PanelLeftOpen,
   Bell,
   MessageSquare,
+  Inbox,
+  CalendarCheck,
+  BrainCircuit,
+  KeyRound,
+  Building2,
+  RefreshCw,
+  Boxes,
+  Package,
+  MapPin,
+  History,
+  Palette,
+  Heart,
+  Phone,
 } from 'lucide-react';
 import {
   DropdownMenu,
@@ -124,142 +142,224 @@ export const DashboardLayout: React.FC = () => {
     };
   }, []);
 
-  // Master Hierarchical Navigation Structure (7 Kategori Berakar)
+  // Live badge queries untuk Modul 02: CRM & Prospek
+  const isCrmStaff = ['ADMIN', 'SALES', 'SALES_MANAGER', 'MANAGEMENT'].includes(role || '');
+
+  const { data: inquiriesData } = useQuery({
+    queryKey: ['unanswered-inquiries-count'],
+    queryFn: () => crmApi.getInquiries(false),
+    enabled: isCrmStaff,
+    staleTime: 60_000,
+  });
+  const unansweredInquiriesCount = Array.isArray(inquiriesData?.data) ? inquiriesData.data.length : 0;
+
+  const { data: pipelineSummaryData } = useQuery({
+    queryKey: ['pipeline-active-badge'],
+    queryFn: () => crmApi.getPipelineSummary(),
+    enabled: isCrmStaff,
+    staleTime: 60_000,
+  });
+  const activePipelineCount =
+    ((pipelineSummaryData?.data?.byStatus?.LEAD || 0) +
+      (pipelineSummaryData?.data?.byStatus?.INQUIRY || 0) +
+      (pipelineSummaryData?.data?.byStatus?.CONTACTED || 0) +
+      (pipelineSummaryData?.data?.byStatus?.INTERESTED || 0) +
+      (pipelineSummaryData?.data?.byStatus?.NEGOTIATION || 0) +
+      (pipelineSummaryData?.data?.byStatus?.BOOKING || 0));
+
+  // Live badge query untuk Modul 03: Test Drive (Sesi REQUESTED yang butuh konfirmasi sales)
+  const isTestDriveStaff = ['ADMIN', 'SALES', 'SALES_MANAGER', 'MANAGEMENT'].includes(role || '');
+  const { data: testDrivesRequestedData } = useQuery({
+    queryKey: ['test-drives-requested-count'],
+    queryFn: () => testDriveApi.getTestDrives({ status: 'REQUESTED' }),
+    enabled: isTestDriveStaff,
+    staleTime: 60_000,
+  });
+  const unconfirmedTestDrivesCount = useMemo(() => {
+    const rawData = testDrivesRequestedData?.data;
+    if (Array.isArray(rawData)) return rawData.length;
+    if (Array.isArray(rawData?.items)) return rawData.items.length;
+    return 0;
+  }, [testDrivesRequestedData]);
+
+  // Live badge query untuk Modul 05: Kasir & Pembayaran (Menunggu verifikasi kasir)
+  const isFinanceStaff = ['ADMIN', 'FINANCE_STAFF', 'MANAGEMENT'].includes(role || '');
+  const { data: financeSummaryData } = useQuery({
+    queryKey: ['financial-summary-badge'],
+    queryFn: () => paymentsApi.getFinancialSummary(),
+    enabled: isFinanceStaff,
+    staleTime: 60_000,
+  });
+  const pendingVerificationsCount =
+    Number(financeSummaryData?.data?.pendingVerificationsCount ?? financeSummaryData?.data?.pendingVerificationCount ?? 0);
+
+  // Master Hierarchical Navigation Structure (8 Kategori Berakar)
   const navGroups: NavGroup[] = useMemo(
     () => [
       {
         groupId: 'overview-intelligence',
-        groupTitle: 'Overview & Telemetri',
+        groupTitle: role === 'CUSTOMER' ? 'Garasi & Akun' : 'Overview & Telemetri',
         items: [
           {
             id: 'dashboard',
-            title: 'Dashboard',
+            title: role === 'CUSTOMER' ? 'Garasi Saya' : 'Dashboard',
             href: '/dashboard',
             icon: LayoutDashboard,
           },
           {
             id: 'messages',
-            title: 'Pesan',
+            title: role === 'CUSTOMER' ? 'Pesan & Notifikasi' : 'Pesan',
             href: '/dashboard/messages',
-            icon: MessageSquare,
+            icon: role === 'CUSTOMER' ? Bell : MessageSquare,
             badge: unreadCount > 0 ? String(unreadCount) : undefined,
             badgeVariant: 'destructive',
+            allowedRoles: ['CUSTOMER', 'ADMIN', 'SALES', 'SALES_MANAGER', 'FINANCE_STAFF', 'INVENTORY_STAFF', 'WORKSHOP_STAFF', 'SPARE_PART_STAFF', 'MANAGEMENT'],
           },
           {
-            id: 'executive-reports',
-            title: 'Pusat Laporan & KPI',
+            id: 'reports',
+            title: 'Laporan & Eksekutif',
             href: '/dashboard/reports',
             icon: BarChart3,
-            allowedRoles: ['ADMIN', 'MANAGEMENT', 'SALES_MANAGER', 'FINANCE_STAFF'],
-            children: [
-              {
-                id: 'reports-15',
-                title: '15 Laporan Operasional',
-                href: '/dashboard/reports?tab=reports',
-              },
-              {
-                id: 'reports-kpi',
-                title: 'Telemetri Eksekutif & KPI',
-                href: '/dashboard/reports?tab=kpi',
-              },
-              {
-                id: 'reports-export',
-                title: 'Pusat Ekspor CSV & JSON',
-                href: '/dashboard/reports?tab=export',
-              },
-            ],
+            allowedRoles: ['ADMIN', 'MANAGEMENT'],
           },
         ],
       },
       {
-        groupId: 'commercial-sales',
-        groupTitle: 'Komersial & Penjualan',
-        allowedRoles: ['ADMIN', 'SALES', 'SALES_MANAGER', 'FINANCE_STAFF', 'MANAGEMENT'],
+        groupId: 'customer-services',
+        groupTitle: 'Layanan Konsumen',
+        allowedRoles: ['CUSTOMER'],
         items: [
           {
-            id: 'crm-pipeline',
-            title: 'Prospek & CRM',
-            href: '/dashboard/crm',
-            icon: TrendingUp,
+            id: 'cust-catalog',
+            title: 'Katalog Showroom',
+            href: '/dashboard/catalog',
+            icon: Car,
+          },
+          {
+            id: 'cust-chat',
+            title: 'Chat Showroom',
+            href: '/dashboard/chat',
+            icon: MessageSquare,
+          },
+          {
+            id: 'cust-orders',
+            title: 'Pesanan & SPK',
+            href: '/dashboard/my-orders',
+            icon: Receipt,
+          },
+          {
+            id: 'cust-services',
+            title: 'Servis & Bengkel',
+            href: '/dashboard/my-services',
+            icon: Wrench,
+          },
+          {
+            id: 'cust-activity',
+            title: 'Test Drive & Trade-In',
+            href: '/dashboard/my-activity',
+            icon: KeyRound,
+          },
+          {
+            id: 'cust-wishlist',
+            title: 'Garasi Impian',
+            href: '/dashboard/my-wishlist',
+            icon: Heart,
+          },
+        ],
+      },
+      {
+        groupId: 'prospek-penjualan',
+        groupTitle: 'Prospek & Penjualan',
+        allowedRoles: ['ADMIN', 'SALES', 'SALES_MANAGER', 'FINANCE_STAFF', 'INVENTORY_STAFF', 'MANAGEMENT'],
+        items: [
+          {
+            id: 'crm-inquiries',
+            title: 'Pesan Masuk Web',
+            href: '/dashboard/crm/inquiries',
+            icon: Inbox,
+            badge: unansweredInquiriesCount > 0 ? String(unansweredInquiriesCount) : undefined,
+            badgeVariant: 'destructive',
             allowedRoles: ['ADMIN', 'SALES', 'SALES_MANAGER', 'MANAGEMENT'],
-            children: [
-              {
-                id: 'crm-funnel',
-                title: '1. Pipeline Prospek',
-                href: '/dashboard/crm?tab=pipeline',
-              },
-              {
-                id: 'crm-inquiries',
-                title: '2. Pesan Masuk Digital',
-                href: '/dashboard/crm?tab=inquiries',
-              },
-              {
-                id: 'crm-customers',
-                title: '3. Data Pelanggan 360°',
-                href: '/dashboard/crm?tab=customers',
-              },
-              {
-                id: 'crm-activities',
-                title: '4. Jadwal Kontak',
-                href: '/dashboard/crm?tab=activities',
-              },
-            ],
+          },
+          {
+            id: 'crm-pipeline',
+            title: 'Prospek & Tamu Showroom',
+            href: '/dashboard/crm/pipeline',
+            icon: TrendingUp,
+            badge: activePipelineCount > 0 ? String(activePipelineCount) : undefined,
+            allowedRoles: ['ADMIN', 'SALES', 'SALES_MANAGER', 'MANAGEMENT'],
           },
           {
             id: 'test-drives',
-            title: 'Jadwal Test Drive',
+            title: 'Uji Kendara (Test Drive)',
             href: '/dashboard/test-drives',
-            icon: Calendar,
+            icon: KeyRound,
+            badge: unconfirmedTestDrivesCount > 0 ? String(unconfirmedTestDrivesCount) : undefined,
+            badgeVariant: 'destructive',
             allowedRoles: ['ADMIN', 'SALES', 'SALES_MANAGER', 'MANAGEMENT'],
-            children: [
-              {
-                id: 'td-all',
-                title: 'Daftar Antrian Uji Kendara',
-                href: '/dashboard/test-drives',
-              },
-              {
-                id: 'td-confirmed',
-                title: 'Verifikasi SIM A & Selesai',
-                href: '/dashboard/test-drives?status=CONFIRMED',
-              },
-            ],
+          },
+          {
+            id: 'sales-quotations',
+            title: 'Penawaran Harga',
+            href: '/dashboard/sales/quotations',
+            icon: FileText,
+            allowedRoles: ['ADMIN', 'SALES', 'SALES_MANAGER', 'MANAGEMENT'],
           },
           {
             id: 'sales-bookings',
-            title: 'Penjualan & SPK Showroom',
-            href: '/dashboard/sales',
+            title: 'Booking Unit',
+            href: '/dashboard/sales/bookings',
+            icon: Lock,
+            allowedRoles: ['ADMIN', 'SALES', 'SALES_MANAGER', 'FINANCE_STAFF', 'MANAGEMENT'],
+          },
+          {
+            id: 'sales-orders',
+            title: 'Surat Pesanan (SPK)',
+            href: '/dashboard/sales/orders',
             icon: Receipt,
             allowedRoles: ['ADMIN', 'SALES', 'SALES_MANAGER', 'FINANCE_STAFF', 'MANAGEMENT'],
-            children: [
-              {
-                id: 'sales-quotations',
-                title: 'Penawaran Harga (Quotations)',
-                href: '/dashboard/sales?tab=quotations',
-              },
-              {
-                id: 'sales-bookings-sub',
-                title: 'Booking Unit (Reservasi)',
-                href: '/dashboard/sales?tab=bookings',
-              },
-              {
-                id: 'sales-orders-sub',
-                title: 'Surat Pesanan Kendaraan (SPK)',
-                href: '/dashboard/sales?tab=orders',
-              },
-            ],
+          },
+          {
+            id: 'after-sales-mgmt',
+            title: 'Serah Terima & Garansi',
+            href: '/dashboard/after-sales',
+            icon: ShieldCheck,
+            allowedRoles: ['ADMIN', 'SALES', 'SALES_MANAGER', 'INVENTORY_STAFF', 'MANAGEMENT'],
+          },
+          {
+            id: 'crm-customers',
+            title: 'Data Pelanggan',
+            href: '/dashboard/crm/customers',
+            icon: Users,
+            allowedRoles: ['ADMIN', 'SALES', 'SALES_MANAGER', 'MANAGEMENT'],
+          },
+          {
+            id: 'crm-activities',
+            title: 'Jadwal Kontak',
+            href: '/dashboard/crm/activities',
+            icon: CalendarCheck,
+            allowedRoles: ['ADMIN', 'SALES', 'SALES_MANAGER', 'MANAGEMENT'],
+          },
+          {
+            id: 'crm-analytics',
+            title: 'Rekap & Analisis CRM',
+            href: '/dashboard/crm/analytics',
+            icon: BrainCircuit,
+            allowedRoles: ['ADMIN', 'SALES_MANAGER', 'MANAGEMENT'],
           },
         ],
       },
       {
         groupId: 'inventory-fleet',
         groupTitle: 'Inventaris & Showroom',
+        allowedRoles: ['ADMIN', 'INVENTORY_STAFF', 'WORKSHOP_STAFF', 'MANAGEMENT'],
         items: [
           {
             id: 'inv-stock',
             title: 'Stok Mobil',
             href: '/dashboard/inventory/stock',
             icon: Car,
-            allowedRoles: ['ADMIN', 'INVENTORY_STAFF', 'SALES', 'SALES_MANAGER', 'MANAGEMENT'],
+            allowedRoles: ['ADMIN', 'INVENTORY_STAFF', 'MANAGEMENT'],
           },
           {
             id: 'inv-procurement',
@@ -294,99 +394,128 @@ export const DashboardLayout: React.FC = () => {
       {
         groupId: 'finance-settlement',
         groupTitle: 'Keuangan & Kasir Dealer',
-        allowedRoles: ['ADMIN', 'FINANCE_STAFF', 'SALES_MANAGER', 'MANAGEMENT'],
+        allowedRoles: ['ADMIN', 'FINANCE_STAFF', 'MANAGEMENT', 'INVENTORY_STAFF', 'SALES'],
         items: [
           {
-            id: 'finance-mgmt',
-            title: 'Manajemen Finansial',
-            href: '/dashboard/finance',
-            icon: Banknote,
-            allowedRoles: ['ADMIN', 'FINANCE_STAFF', 'SALES_MANAGER', 'MANAGEMENT'],
-            children: [
-              {
-                id: 'fin-payments',
-                title: 'Verifikasi Pembayaran & Invoice',
-                href: '/dashboard/finance?tab=payments',
-              },
-              {
-                id: 'fin-leasing',
-                title: 'Pembiayaan Kredit & Leasing',
-                href: '/dashboard/finance?tab=financing',
-              },
-              {
-                id: 'fin-trade-in',
-                title: 'Valuasi Tukar Tambah (Trade-In)',
-                href: '/dashboard/finance?tab=tradeIn',
-              },
-            ],
+            id: 'fin-analytics',
+            title: 'Analitik Kasir',
+            href: '/dashboard/finance/analytics',
+            icon: TrendingUp,
+            allowedRoles: ['ADMIN', 'FINANCE_STAFF', 'MANAGEMENT'],
+          },
+          {
+            id: 'fin-payments',
+            title: 'Kasir Showroom',
+            href: '/dashboard/finance/payments',
+            icon: Receipt,
+            badge: pendingVerificationsCount > 0 ? String(pendingVerificationsCount) : undefined,
+            badgeVariant: 'destructive',
+            allowedRoles: ['ADMIN', 'FINANCE_STAFF', 'MANAGEMENT'],
+          },
+          {
+            id: 'fin-workshop-cashier',
+            title: 'Kasir Bengkel',
+            href: '/dashboard/finance/workshop-cashier',
+            icon: Wrench,
+            allowedRoles: ['ADMIN', 'FINANCE_STAFF', 'MANAGEMENT'],
+          },
+          {
+            id: 'fin-sparepart-cashier',
+            title: 'Kasir Sparepart',
+            href: '/dashboard/finance/sparepart-cashier',
+            icon: Package,
+            allowedRoles: ['ADMIN', 'FINANCE_STAFF', 'MANAGEMENT'],
+          },
+          {
+            id: 'fin-leasing',
+            title: 'Aplikasi Leasing',
+            href: '/dashboard/finance/financing',
+            icon: Building2,
+            allowedRoles: ['ADMIN', 'FINANCE_STAFF', 'MANAGEMENT'],
+          },
+          {
+            id: 'fin-trade-in',
+            title: 'Tukar Tambah (Trade-In)',
+            href: '/dashboard/finance/trade-in',
+            icon: RefreshCw,
+            allowedRoles: ['ADMIN', 'FINANCE_STAFF', 'MANAGEMENT', 'INVENTORY_STAFF', 'SALES'],
+          },
+          {
+            id: 'fin-logs',
+            title: 'Log Transaksi Kasir',
+            href: '/dashboard/finance/logs',
+            icon: History,
+            allowedRoles: ['ADMIN', 'FINANCE_STAFF', 'MANAGEMENT'],
           },
         ],
       },
       {
-        groupId: 'service-workshop',
-        groupTitle: 'Bengkel & Suku Cadang',
+        groupId: 'operational-workshop',
+        groupTitle: 'Operasional Bengkel & Servis',
         allowedRoles: ['ADMIN', 'WORKSHOP_STAFF', 'MANAGEMENT'],
         items: [
           {
-            id: 'workshop-mgmt',
-            title: 'Bengkel & Servis (Workshop)',
-            href: '/dashboard/workshop',
-            icon: Wrench,
+            id: 'ws-orders',
+            title: 'Operasional & SPK Servis',
+            href: '/dashboard/workshop/orders',
+            icon: ClipboardCheck,
             allowedRoles: ['ADMIN', 'WORKSHOP_STAFF', 'MANAGEMENT'],
-            children: [
-              {
-                id: 'ws-orders',
-                title: 'Surat Perintah Kerja (SPK Servis)',
-                href: '/dashboard/workshop?tab=workOrders',
-              },
-              {
-                id: 'ws-parts',
-                title: 'Inventaris Suku Cadang',
-                href: '/dashboard/workshop?tab=spareParts',
-              },
-              {
-                id: 'ws-alerts',
-                title: 'Peringatan Stok Kritis (Safety Stock)',
-                href: '/dashboard/workshop?tab=spareParts&filter=low_stock',
-              },
-            ],
+          },
+          {
+            id: 'ws-logs',
+            title: 'Log Riwayat Servis',
+            href: '/dashboard/workshop/logs',
+            icon: History,
+            allowedRoles: ['ADMIN', 'WORKSHOP_STAFF', 'MANAGEMENT'],
+          },
+          {
+            id: 'ws-mechanics',
+            title: 'Master Data Mekanik',
+            href: '/dashboard/workshop/mechanics',
+            icon: Users,
+            allowedRoles: ['ADMIN', 'WORKSHOP_STAFF', 'MANAGEMENT'],
+          },
+          {
+            id: 'ws-analytics',
+            title: 'Analitik Bengkel',
+            href: '/dashboard/workshop/analytics',
+            icon: BarChart3,
+            allowedRoles: ['ADMIN', 'WORKSHOP_STAFF', 'MANAGEMENT'],
           },
         ],
       },
       {
-        groupId: 'after-sales',
-        groupTitle: 'Purna Jual & Penyerahan',
-        allowedRoles: ['ADMIN', 'SALES', 'SALES_MANAGER', 'INVENTORY_STAFF', 'MANAGEMENT'],
+        groupId: 'spare-parts-inventory',
+        groupTitle: 'Gudang Suku Cadang',
+        allowedRoles: ['ADMIN', 'SPARE_PART_STAFF', 'MANAGEMENT'],
         items: [
           {
-            id: 'after-sales-mgmt',
-            title: 'Purna Jual & BASTK',
-            href: '/dashboard/after-sales',
-            icon: ShieldCheck,
-            allowedRoles: ['ADMIN', 'SALES', 'SALES_MANAGER', 'INVENTORY_STAFF', 'MANAGEMENT'],
-            children: [
-              {
-                id: 'as-handovers',
-                title: 'Serah Terima BASTK 10-Titik',
-                href: '/dashboard/after-sales?tab=handovers',
-              },
-              {
-                id: 'as-warranties',
-                title: 'Sertifikat Garansi 3 Tahun',
-                href: '/dashboard/after-sales?tab=warranties',
-              },
-              {
-                id: 'as-reminders',
-                title: 'Jadwal Pengingat Servis',
-                href: '/dashboard/after-sales?tab=reminders',
-              },
-            ],
+            id: 'sp-catalog',
+            title: 'Stok & Katalog',
+            href: '/dashboard/spare-parts/inventory',
+            icon: Boxes,
+            allowedRoles: ['ADMIN', 'SPARE_PART_STAFF', 'MANAGEMENT'],
+          },
+          {
+            id: 'sp-movements',
+            title: 'Mutasi & Barang Masuk',
+            href: '/dashboard/spare-parts/stock-movements',
+            icon: RefreshCw,
+            allowedRoles: ['ADMIN', 'SPARE_PART_STAFF', 'MANAGEMENT'],
+          },
+          {
+            id: 'sp-analytics',
+            title: 'Analitik Stok',
+            href: '/dashboard/spare-parts/analytics',
+            icon: BarChart3,
+            allowedRoles: ['ADMIN', 'SPARE_PART_STAFF', 'MANAGEMENT'],
           },
         ],
       },
       {
         groupId: 'administration',
         groupTitle: 'Sistem & Pengaturan',
+        allowedRoles: ['ADMIN'],
         items: [
           {
             id: 'users-management',
@@ -397,14 +526,22 @@ export const DashboardLayout: React.FC = () => {
           },
           {
             id: 'settings',
-            title: 'Pengaturan & Preferensi',
+            title: 'Pengaturan Sistem',
             href: '/dashboard/settings',
             icon: Settings,
+            allowedRoles: ['ADMIN'],
+          },
+          {
+            id: 'ui-fixed',
+            title: 'UI/UX Fixed',
+            href: '/dashboard/ui-fixed',
+            icon: Palette,
+            allowedRoles: ['ADMIN'],
           },
         ],
       },
     ],
-    [unreadCount]
+    [unreadCount, activePipelineCount, unansweredInquiriesCount, role]
   );
 
   // Filter groups dan item berdasarkan role pengguna saat ini
@@ -483,7 +620,36 @@ export const DashboardLayout: React.FC = () => {
 
   const isSubItemActive = (sub: NavSubItem) => {
     const current = location.pathname + location.search;
-    return current === sub.href;
+    if (current === sub.href) return true;
+    if (location.pathname === sub.href) return true;
+
+    // Check for query param or path equivalence (e.g. /dashboard/crm/pipeline vs /dashboard/crm?tab=pipeline)
+    const [subPath, subQuery] = sub.href.split('?');
+    if (subQuery) {
+      const subParams = new URLSearchParams(subQuery);
+      const tab = subParams.get('tab');
+      if (tab) {
+        if (location.pathname === `${subPath}/${tab}` || location.pathname === `/dashboard/crm/${tab}`) {
+          return true;
+        }
+        const currentParams = new URLSearchParams(location.search);
+        const curTab = currentParams.get('tab') || (location.pathname === '/dashboard/crm' ? 'pipeline' : null);
+        if (curTab === tab && location.pathname.startsWith(subPath)) {
+          return true;
+        }
+      }
+    } else {
+      // sub.href is e.g. /dashboard/crm/pipeline
+      const parts = sub.href.split('/');
+      const tabName = parts[parts.length - 1];
+      const currentParams = new URLSearchParams(location.search);
+      const curTab = currentParams.get('tab') || (location.pathname === '/dashboard/crm' ? 'pipeline' : null);
+      if (curTab === tabName && (location.pathname === '/dashboard/crm' || location.pathname.startsWith('/dashboard/crm/'))) {
+        return true;
+      }
+    }
+
+    return false;
   };
 
   // Filter items berdasarkan pencarian
@@ -528,12 +694,26 @@ export const DashboardLayout: React.FC = () => {
 
   // Resolusi Breadcrumb Hierarkis Lengkap
   const breadcrumbInfo = useMemo(() => {
+    if (location.pathname === '/dashboard/settings' || location.pathname === '/dashboard/profile') {
+      return {
+        group: null,
+        parent: 'Profil Pengguna',
+        sub: null,
+      };
+    }
+    if (location.pathname.startsWith('/dashboard/messages')) {
+      return {
+        group: 'Komunikasi',
+        parent: 'Pesan Masuk',
+        sub: location.pathname !== '/dashboard/messages' ? 'Detail Pesan' : null,
+      };
+    }
     const currentFull = location.pathname + location.search;
     for (const group of navGroups) {
       for (const item of group.items) {
         if (item.children) {
           for (const sub of item.children) {
-            if (sub.href === currentFull) {
+            if (sub.href === currentFull || (sub.href !== '/dashboard' && location.pathname.startsWith(sub.href))) {
               return {
                 group: group.groupTitle,
                 parent: item.title,
@@ -542,7 +722,7 @@ export const DashboardLayout: React.FC = () => {
             }
           }
         }
-        if (location.pathname === item.href) {
+        if (location.pathname === item.href || (item.href !== '/dashboard' && location.pathname.startsWith(item.href))) {
           return {
             group: group.groupTitle,
             parent: item.title,
@@ -552,8 +732,8 @@ export const DashboardLayout: React.FC = () => {
       }
     }
     return {
-      group: 'Utama',
-      parent: 'Dashboard',
+      group: null,
+      parent: null,
       sub: null,
     };
   }, [location.pathname, location.search, navGroups]);
@@ -571,54 +751,54 @@ export const DashboardLayout: React.FC = () => {
 
       {/* Mobile Off-Canvas Navigation Drawer (<768px) */}
       <div
-        className={`fixed inset-y-0 left-0 z-50 w-80 bg-card border-r shadow-2xl flex flex-col justify-between transition-transform duration-300 ease-in-out md:hidden ${
-          mobileDrawerOpen ? 'translate-x-0' : '-translate-x-full'
-        }`}
+        className={`fixed inset-y-0 left-0 z-50 w-80 bg-card border-r shadow-2xl flex flex-col justify-between transition-transform duration-300 ease-in-out md:hidden print:hidden ${mobileDrawerOpen ? 'translate-x-0' : '-translate-x-full'
+          }`}
         role="dialog"
         aria-modal="true"
         aria-label="Mobile Navigation Drawer"
       >
         <div className="flex-1 flex flex-col min-h-0">
           {/* Mobile Drawer Header */}
-          <div className="h-16 px-4 flex items-center justify-between border-b shrink-0">
+          <div className="h-16 px-4 flex items-center justify-between border-b border-zinc-200/80 shrink-0">
             <Link
               to="/dashboard"
-              className="flex items-center gap-3"
+              className="flex items-center gap-3 min-w-0 group"
               onClick={() => setMobileDrawerOpen(false)}
             >
-              <div className="h-9 w-9 rounded-[12px] bg-primary flex items-center justify-center text-primary-foreground font-bold shadow">
-                <Car className="h-5 w-5" />
+              <div className="h-9 w-9 rounded-lg bg-zinc-900 flex items-center justify-center text-white font-bold shadow-xs transition-transform group-hover:scale-105 shrink-0">
+                <Car className="h-4.5 w-4.5" />
               </div>
-              <div>
-                <h2 className="text-sm font-bold tracking-tight">AutoMobil</h2>
+              <div className="min-w-0 flex flex-col justify-center">
+                <h2 className="text-sm font-bold tracking-tight text-zinc-900 leading-tight truncate">AutoMobil</h2>
+                <span className="text-[10px] font-medium tracking-wide uppercase text-zinc-400 leading-tight">Management System</span>
               </div>
             </Link>
             <Button
               variant="ghost"
               size="sm"
               onClick={() => setMobileDrawerOpen(false)}
-              className="h-10 w-10 min-h-[44px] min-w-[44px] p-0 rounded-[10px] text-muted-foreground hover:text-foreground flex items-center justify-center"
+              className="h-9 w-9 p-0 rounded-lg text-zinc-400 hover:text-zinc-900 hover:bg-zinc-100 flex items-center justify-center shrink-0 cursor-pointer"
               aria-label="Close navigation drawer"
             >
-              <X className="h-5 w-5" />
+              <X className="h-4.5 w-4.5" />
             </Button>
           </div>
 
           {/* In-Drawer Quick Search */}
-          <div className="p-3 border-b border-border/60 shrink-0">
+          <div className="p-3 border-b border-zinc-200/80 shrink-0">
             <div className="relative flex items-center">
-              <Search className="h-3.5 w-3.5 absolute left-3 text-muted-foreground" />
+              <Search className="h-3.5 w-3.5 absolute left-3 text-zinc-400" />
               <input
                 type="text"
                 placeholder="Cari menu & submenu..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-8 pr-7 py-2 bg-muted/40 border border-border/80 rounded-[10px] text-xs font-medium placeholder:text-muted-foreground focus:outline-hidden focus:ring-1 focus:ring-primary"
+                className="w-full pl-8 pr-7 py-2 bg-zinc-50 border border-zinc-200/80 rounded-lg text-xs font-medium text-zinc-900 placeholder:text-zinc-400 focus:outline-hidden focus:ring-1 focus:ring-zinc-900"
               />
               {searchQuery && (
                 <button
                   onClick={() => setSearchQuery('')}
-                  className="absolute right-2.5 text-muted-foreground hover:text-foreground"
+                  className="absolute right-2.5 text-zinc-400 hover:text-zinc-900 cursor-pointer"
                 >
                   <X className="h-3 w-3" />
                 </button>
@@ -630,7 +810,7 @@ export const DashboardLayout: React.FC = () => {
           <nav className="flex-1 p-3 space-y-4 overflow-y-auto">
             {filteredGroups.map((group) => (
               <div key={group.groupId} className="space-y-1">
-                <div className="px-2 py-1 text-[10px] font-mono font-bold tracking-wider text-muted-foreground/80 uppercase">
+                <div className="px-2.5 pt-2 pb-1 text-[10px] font-bold tracking-wider text-zinc-400 uppercase select-none">
                   {group.groupTitle}
                 </div>
                 {group.items.map((item) => {
@@ -640,25 +820,24 @@ export const DashboardLayout: React.FC = () => {
                   const isExpanded = expandedItems.has(item.id);
 
                   return (
-                    <div key={item.id} className="space-y-1">
+                    <div key={item.id} className="space-y-0.5">
                       <div
-                        className={`group flex items-center justify-between py-2.5 px-3 min-h-[44px] rounded-[12px] text-xs transition-all ${
-                          active
-                            ? !hasChildren
-                              ? 'bg-zinc-900 text-white font-semibold shadow-xs'
-                              : 'bg-zinc-100 text-zinc-950 font-bold border-l-3 border-zinc-900 shadow-2xs'
-                            : 'text-zinc-600 hover:text-zinc-900 hover:bg-zinc-100/70 font-medium'
-                        }`}
+                        className={`group flex items-center justify-between py-2 px-2.5 min-h-[40px] rounded-lg text-xs transition-all cursor-pointer ${active
+                          ? !hasChildren
+                            ? 'bg-zinc-900 text-white font-semibold shadow-xs'
+                            : 'bg-zinc-100 text-zinc-950 font-bold shadow-2xs'
+                          : 'text-zinc-600 hover:text-zinc-900 hover:bg-zinc-100/70 font-medium'
+                          }`}
                       >
                         <Link
                           to={item.href}
                           onClick={() => setMobileDrawerOpen(false)}
-                          className="flex items-center gap-3 flex-1 min-w-0"
+                          className="flex items-center gap-2.5 flex-1 min-w-0"
                         >
                           <Icon className={`h-4 w-4 shrink-0 transition-colors ${active && !hasChildren ? 'text-white' : active ? 'text-zinc-900' : 'text-zinc-400 group-hover:text-zinc-700'}`} />
                           <span className="truncate">{item.title}</span>
                           {item.badge && (
-                            <span className={`px-1.5 py-0.2 rounded-[6px] text-[9px] font-mono font-bold ${active && !hasChildren ? 'bg-white/20 text-white' : 'bg-rose-600 text-white'}`}>
+                            <span className={`ml-auto mr-1 px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold shrink-0 ${active && !hasChildren ? 'bg-white/20 text-white' : 'bg-rose-600 text-white shadow-2xs'}`}>
                               {item.badge}
                             </span>
                           )}
@@ -667,13 +846,12 @@ export const DashboardLayout: React.FC = () => {
                           <button
                             type="button"
                             onClick={(e) => toggleExpand(item.id, e)}
-                            className={`p-1 rounded-[6px] shrink-0 ml-1 transition-colors ${active ? 'hover:bg-zinc-200 text-zinc-800' : 'hover:bg-zinc-200 text-zinc-400 hover:text-zinc-800'}`}
+                            className={`p-1 rounded-md shrink-0 ml-1 transition-colors cursor-pointer ${active ? 'hover:bg-zinc-200 text-zinc-800' : 'hover:bg-zinc-200 text-zinc-400 hover:text-zinc-800'}`}
                             aria-label="Toggle submenu"
                           >
                             <ChevronDown
-                              className={`h-4 w-4 transition-transform duration-200 ${
-                                isExpanded ? 'rotate-180' : 'rotate-0'
-                              }`}
+                              className={`h-4 w-4 transition-transform duration-200 ${isExpanded ? 'rotate-180' : 'rotate-0'
+                                }`}
                             />
                           </button>
                         )}
@@ -681,7 +859,7 @@ export const DashboardLayout: React.FC = () => {
 
                       {/* Nested Branch Submenu Tree */}
                       {hasChildren && isExpanded && (
-                        <div className="relative border-l border-border/70 ml-5 pl-2.5 my-1 space-y-1">
+                        <div className="relative border-l border-zinc-200/80 ml-5 pl-2.5 my-1 space-y-1">
                           {item.children?.map((sub) => {
                             const subActive = isSubItemActive(sub);
                             return (
@@ -689,22 +867,20 @@ export const DashboardLayout: React.FC = () => {
                                 key={sub.id}
                                 to={sub.href}
                                 onClick={() => setMobileDrawerOpen(false)}
-                                className={`group flex items-center gap-2 py-2 px-2.5 min-h-[36px] rounded-[8px] text-xs transition-all ${
-                                  subActive
-                                    ? 'bg-muted text-foreground font-semibold shadow-xs'
-                                    : 'text-muted-foreground hover:text-foreground hover:bg-muted/50 font-medium'
-                                }`}
+                                className={`group flex items-center py-1.5 px-2.5 min-h-[36px] rounded-md text-xs transition-all ${subActive
+                                  ? 'bg-zinc-100 text-zinc-900 font-semibold shadow-2xs'
+                                  : 'text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100/60 font-medium'
+                                  }`}
                               >
                                 <span
-                                  className={`h-1.5 w-1.5 rounded-full shrink-0 transition-all ${
-                                    subActive
-                                      ? 'bg-primary ring-2 ring-primary/20 scale-110'
-                                      : 'bg-muted-foreground/40 group-hover:bg-muted-foreground/70'
-                                  }`}
+                                  className={`h-1.5 w-1.5 rounded-full shrink-0 mr-2.5 transition-all ${subActive
+                                    ? 'bg-zinc-900 ring-2 ring-zinc-900/15 scale-110'
+                                    : 'bg-zinc-300 group-hover:bg-zinc-400'
+                                    }`}
                                 />
                                 <span className="truncate">{sub.title}</span>
                                 {sub.badge && (
-                                  <span className="ml-auto text-[9px] font-mono px-1 rounded bg-muted-foreground/10 text-muted-foreground">
+                                  <span className="ml-auto text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-zinc-200/70 text-zinc-700">
                                     {sub.badge}
                                   </span>
                                 )}
@@ -722,9 +898,9 @@ export const DashboardLayout: React.FC = () => {
         </div>
 
         {/* Mobile Drawer Footer */}
-        <div className="p-3 border-t shrink-0 space-y-2">
+        <div className="p-3 border-t border-zinc-200/80 shrink-0 space-y-2">
           {user && (
-            <div className="flex items-center gap-2.5 px-2.5 py-2 rounded-lg bg-zinc-50 border border-zinc-200/60">
+            <div className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl bg-zinc-50 border border-zinc-200/60">
               <Avatar className="h-8 w-8 rounded-lg shrink-0">
                 <AvatarFallback className="text-xs font-semibold bg-zinc-900 text-white">
                   {user.fullName?.slice(0, 2).toUpperCase() || 'ST'}
@@ -753,9 +929,8 @@ export const DashboardLayout: React.FC = () => {
       {/* Desktop & Tablet Hierarchical Sidebar Cockpit (>= 768px) */}
       <TooltipProvider delayDuration={150}>
         <aside
-          className={`sticky top-0 h-screen border-r bg-white border-zinc-200/80 hidden md:flex flex-col justify-between transition-all duration-300 z-30 shrink-0 ${
-            collapsed ? 'w-16' : 'w-[260px]'
-          }`}
+          className={`sticky top-0 h-screen border-r bg-white border-zinc-200/80 hidden md:flex print:hidden flex-col justify-between transition-all duration-300 z-30 shrink-0 select-none ${collapsed ? 'w-16' : 'w-[260px]'
+            }`}
         >
           <div className="flex-1 flex flex-col min-h-0">
             {/* Sidebar Header Brand & Collapse Toggle */}
@@ -763,16 +938,19 @@ export const DashboardLayout: React.FC = () => {
               {!collapsed ? (
                 <>
                   <Link to="/dashboard" className="flex items-center gap-2.5 min-w-0 group">
-                    <div className="h-8 w-8 rounded-lg bg-zinc-900 flex items-center justify-center text-white font-bold shadow-xs transition-transform group-hover:scale-105 shrink-0">
+                    <div className="h-8 w-8 rounded-lg bg-zinc-900 flex items-center justify-center text-white font-bold shadow-xs transition-transform duration-200 group-hover:scale-105 shrink-0">
                       <Car className="h-4 w-4" />
                     </div>
-                    <h2 className="text-sm font-bold tracking-tight text-zinc-900 truncate">AutoMobil</h2>
+                    <div className="min-w-0 flex flex-col justify-center">
+                      <h2 className="text-sm font-bold tracking-tight text-zinc-900 leading-tight truncate">AutoMobil</h2>
+                      <span className="text-[10px] font-medium tracking-wide uppercase text-zinc-400 leading-tight">Management System</span>
+                    </div>
                   </Link>
                   <Button
                     variant="ghost"
                     size="icon"
                     onClick={() => setCollapsed(true)}
-                    className="h-8 w-8 rounded-lg text-zinc-400 hover:text-zinc-900 hover:bg-zinc-100 shrink-0"
+                    className="h-8 w-8 rounded-lg text-zinc-400 hover:text-zinc-900 hover:bg-zinc-100 shrink-0 cursor-pointer"
                     aria-label="Tutup sidebar"
                     title="Tutup sidebar"
                   >
@@ -801,275 +979,267 @@ export const DashboardLayout: React.FC = () => {
               )}
             </div>
 
-          {/* Navigation Body */}
-          {collapsed ? (
-            /* COLLAPSED RAIL MODE (Icon-only, strictly centered with Tooltip) */
-            <nav className="flex-1 p-2 space-y-1.5 overflow-y-auto overflow-x-hidden">
-              {filteredGroups
-                .flatMap((g) => g.items)
-                .map((item) => {
-                  const Icon = item.icon;
-                  const active = isItemActive(item);
-                  return (
-                    <Tooltip key={item.id} delayDuration={100}>
-                      <TooltipTrigger asChild>
-                        <Link
-                          to={item.href}
-                          className={`relative h-9 w-9 mx-auto flex items-center justify-center rounded-lg text-xs font-semibold transition-all ${
-                            active
+            {/* Navigation Body */}
+            {collapsed ? (
+              /* COLLAPSED RAIL MODE (Icon-only, strictly centered with Tooltip) */
+              <nav className="flex-1 p-2 space-y-1.5 overflow-y-auto overflow-x-hidden">
+                {filteredGroups
+                  .flatMap((g) => g.items)
+                  .map((item) => {
+                    const Icon = item.icon;
+                    const active = isItemActive(item);
+                    return (
+                      <Tooltip key={item.id} delayDuration={100}>
+                        <TooltipTrigger asChild>
+                          <Link
+                            to={item.href}
+                            className={`relative h-9 w-9 mx-auto flex items-center justify-center rounded-lg text-xs font-semibold transition-all ${active
                               ? 'bg-zinc-900 text-white shadow-xs'
                               : 'text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100'
-                          }`}
+                              }`}
+                          >
+                            <Icon className="h-4 w-4 shrink-0" />
+                            {item.badge && (
+                              <span className="absolute top-1 right-1 h-2 w-2 rounded-full bg-rose-600 ring-2 ring-white" />
+                            )}
+                            <span className="sr-only">{item.title}</span>
+                          </Link>
+                        </TooltipTrigger>
+                        <TooltipContent
+                          side="right"
+                          sideOffset={12}
+                          className="text-xs bg-zinc-900 text-white font-medium px-2.5 py-1 rounded-md shadow-md z-50 flex items-center gap-1.5"
                         >
-                          <Icon className="h-4 w-4 shrink-0" />
+                          <span>{item.title}</span>
                           {item.badge && (
-                            <span className="absolute top-1 right-1 h-2 w-2 rounded-full bg-rose-600 ring-2 ring-white" />
+                            <span className="px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-rose-600 text-white">
+                              {item.badge}
+                            </span>
                           )}
-                          <span className="sr-only">{item.title}</span>
-                        </Link>
-                      </TooltipTrigger>
-                      <TooltipContent
-                        side="right"
-                        sideOffset={12}
-                        className="text-xs bg-zinc-900 text-white font-medium px-2.5 py-1 rounded-md shadow-md z-50 flex items-center gap-1.5"
-                      >
-                        <span>{item.title}</span>
-                        {item.badge && (
-                          <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-rose-600 text-white">
-                            {item.badge}
-                          </span>
-                        )}
-                      </TooltipContent>
-                    </Tooltip>
-                  );
-                })}
-            </nav>
-          ) : (
-            /* EXPANDED TREE MODE (Structured accordion hierarchy) */
-            <nav className="flex-1 p-3 space-y-4 overflow-y-auto">
-              {filteredGroups.length === 0 ? (
-                <div className="p-4 text-center text-xs text-zinc-400">
-                  Tidak ada menu yang sesuai &ldquo;{searchQuery}&rdquo;.
-                </div>
-              ) : (
-                filteredGroups.map((group) => (
-                  <div key={group.groupId} className="space-y-1">
-                    <div className="px-2.5 pt-2.5 pb-1 text-[10px] font-semibold tracking-wider text-zinc-400 uppercase">
-                      {group.groupTitle}
-                    </div>
+                        </TooltipContent>
+                      </Tooltip>
+                    );
+                  })}
+              </nav>
+            ) : (
+              /* EXPANDED TREE MODE (Structured accordion hierarchy) */
+              <nav className="flex-1 p-3 space-y-4 overflow-y-auto">
+                {filteredGroups.length === 0 ? (
+                  <div className="p-4 text-center text-xs text-zinc-400">
+                    Tidak ada menu yang sesuai &ldquo;{searchQuery}&rdquo;.
+                  </div>
+                ) : (
+                  filteredGroups.map((group) => (
+                    <div key={group.groupId} className="space-y-1">
+                      <div className="px-2.5 pt-2.5 pb-1 text-[10px] font-semibold tracking-wider text-zinc-400 uppercase select-none">
+                        {group.groupTitle}
+                      </div>
 
-                    {group.items.map((item) => {
-                      const Icon = item.icon;
-                      const active = isItemActive(item);
-                      const hasChildren = item.children && item.children.length > 0;
-                      const isExpanded = expandedItems.has(item.id);
+                      {group.items.map((item) => {
+                        const Icon = item.icon;
+                        const active = isItemActive(item);
+                        const hasChildren = item.children && item.children.length > 0;
+                        const isExpanded = expandedItems.has(item.id);
 
-                      return (
-                        <div key={item.id} className="space-y-0.5">
-                          <div
-                            className={`group flex items-center justify-between py-1.5 px-2.5 min-h-[36px] rounded-lg text-xs transition-all cursor-pointer ${
-                              active
+                        return (
+                          <div key={item.id} className="space-y-0.5">
+                            <div
+                              className={`group flex items-center justify-between py-1.5 px-2.5 min-h-[36px] rounded-lg text-xs transition-all cursor-pointer ${active
                                 ? !hasChildren
                                   ? 'bg-zinc-900 text-white font-semibold shadow-xs'
-                                  : 'bg-zinc-100/90 text-zinc-950 font-bold border-l-3 border-zinc-900 shadow-2xs'
+                                  : 'bg-zinc-100 text-zinc-950 font-semibold shadow-2xs'
                                 : 'text-zinc-600 hover:text-zinc-900 hover:bg-zinc-100/60 font-medium'
-                            }`}
-                            onClick={() => {
-                              if (hasChildren) {
-                                toggleExpand(item.id);
-                              }
-                            }}
-                          >
-                            <Link
-                              to={item.href}
+                                }`}
                               onClick={() => {
                                 if (hasChildren) {
-                                  setExpandedItems((prev) => new Set([...prev, item.id]));
+                                  toggleExpand(item.id);
                                 }
                               }}
-                              className="flex items-center gap-2.5 flex-1 min-w-0"
                             >
-                              <Icon
-                                className={`h-4 w-4 shrink-0 transition-colors ${
-                                  active && !hasChildren
+                              <Link
+                                to={item.href}
+                                onClick={() => {
+                                  if (hasChildren) {
+                                    setExpandedItems((prev) => new Set([...prev, item.id]));
+                                  }
+                                }}
+                                className="flex items-center gap-2.5 flex-1 min-w-0"
+                              >
+                                <Icon
+                                  className={`h-4 w-4 shrink-0 transition-colors ${active && !hasChildren
                                     ? 'text-white'
                                     : active
-                                    ? 'text-zinc-900'
-                                    : 'text-zinc-400 group-hover:text-zinc-700'
-                                }`}
-                              />
-                              <span className="truncate">{item.title}</span>
-                              {item.badge && (
-                                <span
-                                  className={`ml-auto mr-1 px-1.5 py-0.2 rounded-full text-[10px] font-bold shrink-0 ${
-                                    active && !hasChildren
+                                      ? 'text-zinc-900'
+                                      : 'text-zinc-400 group-hover:text-zinc-700'
+                                    }`}
+                                />
+                                <span className="truncate">{item.title}</span>
+                                {item.badge && (
+                                  <span
+                                    className={`ml-auto mr-1 px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold shrink-0 ${active && !hasChildren
                                       ? 'bg-white/20 text-white'
                                       : 'bg-rose-600 text-white shadow-2xs'
-                                  }`}
-                                >
-                                  {item.badge}
-                                </span>
-                              )}
-                            </Link>
+                                      }`}
+                                  >
+                                    {item.badge}
+                                  </span>
+                                )}
+                              </Link>
 
-                            {hasChildren && (
-                              <button
-                                type="button"
-                                onClick={(e) => toggleExpand(item.id, e)}
-                                className={`p-1 rounded-md shrink-0 ml-1 transition-colors ${
-                                  active
+                              {hasChildren && (
+                                <button
+                                  type="button"
+                                  onClick={(e) => toggleExpand(item.id, e)}
+                                  className={`p-1 rounded-md shrink-0 ml-1 transition-colors cursor-pointer ${active
                                     ? 'hover:bg-zinc-200 text-zinc-800'
                                     : 'hover:bg-zinc-200/60 text-zinc-400 hover:text-zinc-900'
-                                }`}
-                                aria-label="Toggle submenu"
-                              >
-                                <ChevronDown
-                                  className={`h-3.5 w-3.5 transition-transform duration-200 ${
-                                    isExpanded ? 'rotate-180' : 'rotate-0'
-                                  }`}
-                                />
-                              </button>
+                                    }`}
+                                  aria-label="Toggle submenu"
+                                >
+                                  <ChevronDown
+                                    className={`h-3.5 w-3.5 transition-transform duration-200 ${isExpanded ? 'rotate-180' : 'rotate-0'
+                                      }`}
+                                  />
+                                </button>
+                              )}
+                            </div>
+
+                            {/* Submenu Children */}
+                            {hasChildren && isExpanded && (
+                              <div className="relative border-l border-zinc-200/80 ml-5 pl-2.5 my-1 space-y-1">
+                                {item.children?.map((sub) => {
+                                  const subActive = isSubItemActive(sub);
+                                  return (
+                                    <Link
+                                      key={sub.id}
+                                      to={sub.href}
+                                      className={`group flex items-center py-1.5 px-2.5 rounded-md text-xs transition-all ${subActive
+                                        ? 'font-semibold text-zinc-900 bg-zinc-100 shadow-2xs'
+                                        : 'text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100/50 font-medium'
+                                        }`}
+                                    >
+                                      <span
+                                        className={`h-1.5 w-1.5 rounded-full shrink-0 mr-2.5 transition-all ${subActive
+                                          ? 'bg-zinc-900 ring-2 ring-zinc-900/15 scale-110'
+                                          : 'bg-zinc-300 group-hover:bg-zinc-400'
+                                          }`}
+                                      />
+                                      <span className="truncate">{sub.title}</span>
+                                      {sub.badge && (
+                                        <span className="ml-auto text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-zinc-200/70 text-zinc-700">
+                                          {sub.badge}
+                                        </span>
+                                      )}
+                                    </Link>
+                                  );
+                                })}
+                              </div>
                             )}
                           </div>
+                        );
+                      })}
+                    </div>
+                  ))
+                )}
+              </nav>
+            )}
+          </div>
 
-                          {/* Submenu Children */}
-                          {hasChildren && isExpanded && (
-                            <div className="relative border-l border-border/70 ml-5 pl-2.5 my-1 space-y-1">
-                              {item.children?.map((sub) => {
-                                const subActive = isSubItemActive(sub);
-                                return (
-                                  <Link
-                                    key={sub.id}
-                                    to={sub.href}
-                                    className={`group flex items-center py-1.5 px-2.5 rounded-[8px] text-xs transition-all ${
-                                      subActive
-                                        ? 'font-semibold text-foreground bg-muted shadow-xs'
-                                        : 'text-muted-foreground hover:text-foreground hover:bg-muted/50 font-medium'
-                                    }`}
-                                  >
-                                    <span
-                                      className={`h-1.5 w-1.5 rounded-full shrink-0 mr-2.5 transition-all ${
-                                        subActive
-                                          ? 'bg-primary ring-2 ring-primary/20 scale-110'
-                                          : 'bg-muted-foreground/40 group-hover:bg-muted-foreground/70'
-                                      }`}
-                                    />
-                                    <span className="truncate">{sub.title}</span>
-                                    {sub.badge && (
-                                      <span className="ml-auto text-[9px] font-mono px-1 rounded bg-muted-foreground/10 text-muted-foreground">
-                                        {sub.badge}
-                                      </span>
-                                    )}
-                                  </Link>
-                                );
-                              })}
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                ))
-              )}
-            </nav>
-          )}
-        </div>
-
-        {/* User Profile in Sidebar Bottom */}
-        <div className="p-2 border-t border-zinc-200/80 shrink-0">
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              {collapsed ? (
-                <Tooltip delayDuration={100}>
-                  <TooltipTrigger asChild>
-                    <button
-                      type="button"
-                      className="h-9 w-9 mx-auto rounded-lg flex items-center justify-center hover:bg-zinc-100 transition-colors cursor-pointer"
-                      aria-label="Menu Pengguna"
-                    >
-                      <Avatar className="h-7 w-7 rounded-lg">
-                        <AvatarFallback className="text-[11px] font-semibold bg-zinc-900 text-white">
+          {/* User Profile in Sidebar Bottom */}
+          <div className="p-2 border-t border-zinc-200/80 shrink-0">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                {collapsed ? (
+                  <Tooltip delayDuration={100}>
+                    <TooltipTrigger asChild>
+                      <button
+                        type="button"
+                        className="h-9 w-9 mx-auto rounded-lg flex items-center justify-center hover:bg-zinc-100 transition-colors cursor-pointer"
+                        aria-label="Menu Pengguna"
+                      >
+                        <Avatar className="h-7 w-7 rounded-lg">
+                          <AvatarFallback className="text-[11px] font-semibold bg-zinc-900 text-white">
+                            {user?.fullName?.slice(0, 2).toUpperCase() || 'ST'}
+                          </AvatarFallback>
+                        </Avatar>
+                      </button>
+                    </TooltipTrigger>
+                    <TooltipContent side="right" sideOffset={12} className="text-xs bg-zinc-900 text-white font-medium px-2.5 py-1 rounded-md shadow-md z-50">
+                      {user?.fullName || 'Profil Pengguna'}
+                    </TooltipContent>
+                  </Tooltip>
+                ) : (
+                  <button
+                    type="button"
+                    className="w-full flex items-center justify-between p-2 rounded-xl hover:bg-zinc-100 transition-colors cursor-pointer text-left group border border-transparent hover:border-zinc-200/60"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <Avatar className="h-8 w-8 rounded-lg shrink-0">
+                        <AvatarFallback className="text-xs font-semibold bg-zinc-900 text-white">
                           {user?.fullName?.slice(0, 2).toUpperCase() || 'ST'}
                         </AvatarFallback>
                       </Avatar>
-                    </button>
-                  </TooltipTrigger>
-                  <TooltipContent side="right" sideOffset={12} className="text-xs bg-zinc-900 text-white font-medium px-2.5 py-1 rounded-md shadow-md z-50">
-                    {user?.fullName || 'Profil Pengguna'}
-                  </TooltipContent>
-                </Tooltip>
-              ) : (
-                <button
-                  type="button"
-                  className="w-full flex items-center justify-between p-2 rounded-xl hover:bg-zinc-100 transition-colors cursor-pointer text-left group"
-                >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <Avatar className="h-8 w-8 rounded-lg shrink-0">
-                      <AvatarFallback className="text-xs font-semibold bg-zinc-900 text-white">
-                        {user?.fullName?.slice(0, 2).toUpperCase() || 'ST'}
-                      </AvatarFallback>
-                    </Avatar>
-                    <div className="min-w-0 truncate">
-                      <p className="text-xs font-semibold text-zinc-900 truncate">
-                        {user?.fullName || 'Pengguna'}
-                      </p>
-                      <p className="text-[11px] text-zinc-400 truncate">
-                        {user?.role || 'Staff'}
-                      </p>
+                      <div className="min-w-0 truncate">
+                        <p className="text-xs font-semibold text-zinc-900 truncate">
+                          {user?.fullName || 'Pengguna'}
+                        </p>
+                        <p className="text-[11px] text-zinc-400 truncate">
+                          {user?.role || 'Staff'}
+                        </p>
+                      </div>
                     </div>
+                    <ChevronDown className="h-3.5 w-3.5 text-zinc-400 group-hover:text-zinc-700 shrink-0 transition-colors" />
+                  </button>
+                )}
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                align={collapsed ? 'start' : 'end'}
+                side={collapsed ? 'right' : 'top'}
+                sideOffset={10}
+                className="w-60 rounded-xl p-1.5 shadow-lg border border-zinc-200 bg-white"
+              >
+                <DropdownMenuLabel className="p-2">
+                  <p className="text-xs font-semibold text-zinc-900 truncate">{user?.fullName || 'Pengguna'}</p>
+                  <p className="text-[11px] text-zinc-500 truncate font-normal mt-0.5">{user?.email}</p>
+                  <div className="mt-1.5">
+                    <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-medium bg-zinc-100 text-zinc-700 border border-zinc-200/60">
+                      {user?.role?.replace('_', ' ') || 'Staff'}
+                    </span>
                   </div>
-                  <ChevronDown className="h-3.5 w-3.5 text-zinc-400 group-hover:text-zinc-700 shrink-0" />
-                </button>
-              )}
-            </DropdownMenuTrigger>
-            <DropdownMenuContent
-              align={collapsed ? 'start' : 'end'}
-              side={collapsed ? 'right' : 'top'}
-              sideOffset={10}
-              className="w-60 rounded-xl p-1.5 shadow-lg border border-zinc-200 bg-white"
-            >
-              <DropdownMenuLabel className="p-2">
-                <p className="text-xs font-semibold text-zinc-900 truncate">{user?.fullName || 'Pengguna'}</p>
-                <p className="text-[11px] text-zinc-500 truncate font-normal mt-0.5">{user?.email}</p>
-                <div className="mt-1.5">
-                  <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-medium bg-zinc-100 text-zinc-700 border border-zinc-200/60">
-                    {user?.role?.replace('_', ' ') || 'Staff'}
-                  </span>
-                </div>
-              </DropdownMenuLabel>
-              <DropdownMenuSeparator className="my-1 bg-zinc-100" />
-              <DropdownMenuItem
-                onClick={() => navigate('/dashboard/settings')}
-                className="cursor-pointer text-xs rounded-lg py-2 text-zinc-700 hover:text-zinc-900 hover:bg-zinc-100/80"
-              >
-                <Settings className="h-4 w-4 mr-2 text-zinc-500" />
-                <span>Pengaturan & Profil</span>
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onClick={() => navigate('/vehicles')}
-                className="cursor-pointer text-xs rounded-lg py-2 text-zinc-700 hover:text-zinc-900 hover:bg-zinc-100/80"
-              >
-                <ExternalLink className="h-4 w-4 mr-2 text-zinc-500" />
-                <span>Katalog Showroom</span>
-              </DropdownMenuItem>
-              <DropdownMenuSeparator className="my-1 bg-zinc-100" />
-              <DropdownMenuItem
-                onClick={logout}
-                className="cursor-pointer text-xs rounded-lg py-2 text-rose-600 hover:text-rose-700 hover:bg-rose-50 focus:text-rose-700 focus:bg-rose-50"
-              >
-                <LogOut className="h-4 w-4 mr-2" />
-                <span>Sign Out</span>
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-      </aside>
-    </TooltipProvider>
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator className="my-1 bg-zinc-100" />
+                <DropdownMenuItem
+                  onClick={() => navigate('/dashboard/settings')}
+                  className="cursor-pointer text-xs rounded-lg py-2 text-zinc-700 hover:text-zinc-900 hover:bg-zinc-100/80"
+                >
+                  <User className="h-4 w-4 mr-2 text-zinc-500" />
+                  <span>Profil & Pengaturan Akun</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={() => navigate('/vehicles')}
+                  className="cursor-pointer text-xs rounded-lg py-2 text-zinc-700 hover:text-zinc-900 hover:bg-zinc-100/80"
+                >
+                  <ExternalLink className="h-4 w-4 mr-2 text-zinc-500" />
+                  <span>Katalog Showroom</span>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator className="my-1 bg-zinc-100" />
+                <DropdownMenuItem
+                  onClick={logout}
+                  className="cursor-pointer text-xs rounded-lg py-2 text-rose-600 hover:text-rose-700 hover:bg-rose-50 focus:text-rose-700 focus:bg-rose-50"
+                >
+                  <LogOut className="h-4 w-4 mr-2" />
+                  <span>Sign Out</span>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        </aside>
+      </TooltipProvider>
 
       {/* Main App Content View */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Topbar Header */}
-        <header className="sticky top-0 z-20 h-14 border-b border-zinc-200/80 bg-white/80 backdrop-blur-md px-4 sm:px-6 flex items-center justify-between">
+        <header className="sticky top-0 z-20 h-14 border-b border-zinc-200/80 bg-white/80 backdrop-blur-md px-4 sm:px-6 flex items-center justify-between print:hidden">
           <div className="flex items-center gap-3">
             {/* Mobile Hamburger Drawer Trigger (<768px) */}
             <Button
@@ -1099,6 +1269,18 @@ export const DashboardLayout: React.FC = () => {
 
           {/* Right Header Controls: Notification Bell + Operational Date */}
           <div className="flex items-center gap-2.5">
+            {role === 'CUSTOMER' && (
+              <a
+                href="https://wa.me/6281234567890?text=Halo%20AutoMobil,%20saya%20butuh%20bantuan%20terkait%20layanan%20kendaraan%20saya"
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-emerald-200/80 bg-emerald-50/70 hover:bg-emerald-100 text-xs font-medium text-emerald-800 transition-colors shadow-2xs"
+              >
+                <Phone className="h-3.5 w-3.5 text-emerald-600" />
+                <span>Bantuan WhatsApp</span>
+              </a>
+            )}
+
             {/* Notification Bell Dropdown */}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -1153,11 +1335,14 @@ export const DashboardLayout: React.FC = () => {
                         key={n.id}
                         onClick={() => {
                           markAsRead(n.id);
-                          navigate(`/dashboard/messages/${n.id}`);
+                          if (role === 'CUSTOMER' && n.actionUrl) {
+                            navigate(n.actionUrl);
+                          } else {
+                            navigate(`/dashboard/messages/${n.id}`);
+                          }
                         }}
-                        className={`p-3 px-4 hover:bg-zinc-50 transition-colors cursor-pointer flex items-start gap-3 text-xs ${
-                          !n.read ? 'bg-sky-50/35' : ''
-                        }`}
+                        className={`p-3 px-4 hover:bg-zinc-50 transition-colors cursor-pointer flex items-start gap-3 text-xs ${!n.read ? 'bg-sky-50/35' : ''
+                          }`}
                       >
                         <div
                           className="h-2 w-2 rounded-full mt-1.5 shrink-0 bg-blue-600 transition-opacity"
@@ -1204,10 +1389,10 @@ export const DashboardLayout: React.FC = () => {
         </header>
 
         {/* Dashboard Main Workspace (Ditambah Jarak 3px-4px dari Topbar) */}
-        <main className="flex-1 px-4 sm:px-6 lg:px-8 pt-5 sm:pt-6 pb-6 sm:pb-8 max-w-7xl w-full mx-auto space-y-4">
+        <main className={`flex-1 px-4 sm:px-6 lg:px-8 pt-5 sm:pt-6 ${role === 'CUSTOMER' ? 'pb-24 md:pb-8' : 'pb-6 sm:pb-8'} max-w-7xl w-full mx-auto space-y-4 print:p-0 print:max-w-none print:space-y-0`}>
           {/* In-Content Contextual Breadcrumb */}
           {location.pathname !== '/dashboard' && (
-            <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-zinc-500 font-medium pt-0.5">
+            <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-zinc-500 font-medium pt-0.5 print:hidden">
               <Link to="/dashboard" className="hover:text-zinc-900 transition-colors">
                 Dashboard
               </Link>
@@ -1218,7 +1403,7 @@ export const DashboardLayout: React.FC = () => {
                   <span className="text-muted-foreground">{breadcrumbInfo.group}</span>
                 </>
               )}
-              {breadcrumbInfo.parent && location.pathname !== '/dashboard' && (
+              {breadcrumbInfo.parent && breadcrumbInfo.parent !== 'Dashboard' && location.pathname !== '/dashboard' && (
                 <>
                   <ChevronRight className="h-3.5 w-3.5 text-muted-foreground/60 shrink-0" />
                   <span className={breadcrumbInfo.sub ? 'text-muted-foreground' : 'text-foreground font-semibold'}>
@@ -1321,6 +1506,66 @@ export const DashboardLayout: React.FC = () => {
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* Mobile Bottom Navigation Bar Khusus CUSTOMER (md:hidden) */}
+      {role === 'CUSTOMER' && (
+        <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 h-16 bg-white/95 backdrop-blur-md border-t border-zinc-200/80 px-2 flex items-center justify-around shadow-lg print:hidden">
+          <Link
+            to="/dashboard"
+            className={`flex flex-col items-center justify-center gap-1 flex-1 py-1 text-center transition-colors ${
+              location.pathname === '/dashboard' ? 'text-zinc-950 font-bold' : 'text-zinc-500 hover:text-zinc-900'
+            }`}
+          >
+            <LayoutDashboard className="h-5 w-5" />
+            <span className="text-[10px]">Garasi</span>
+          </Link>
+          <Link
+            to="/dashboard/catalog"
+            className={`flex flex-col items-center justify-center gap-1 flex-1 py-1 text-center transition-colors ${
+              location.pathname === '/dashboard/catalog' ? 'text-zinc-950 font-bold' : 'text-zinc-500 hover:text-zinc-900'
+            }`}
+          >
+            <Car className="h-5 w-5" />
+            <span className="text-[10px]">Katalog</span>
+          </Link>
+          <Link
+            to="/dashboard/chat"
+            className={`flex flex-col items-center justify-center gap-1 flex-1 py-1 text-center transition-colors ${
+              location.pathname === '/dashboard/chat' ? 'text-zinc-950 font-bold' : 'text-zinc-500 hover:text-zinc-900'
+            }`}
+          >
+            <MessageSquare className="h-5 w-5" />
+            <span className="text-[10px]">Chat</span>
+          </Link>
+          <Link
+            to="/dashboard/my-orders"
+            className={`flex flex-col items-center justify-center gap-1 flex-1 py-1 text-center transition-colors ${
+              location.pathname === '/dashboard/my-orders' ? 'text-zinc-950 font-bold' : 'text-zinc-500 hover:text-zinc-900'
+            }`}
+          >
+            <Receipt className="h-5 w-5" />
+            <span className="text-[10px]">Pesanan</span>
+          </Link>
+          <Link
+            to="/dashboard/my-services"
+            className={`flex flex-col items-center justify-center gap-1 flex-1 py-1 text-center transition-colors ${
+              location.pathname === '/dashboard/my-services' ? 'text-zinc-950 font-bold' : 'text-zinc-500 hover:text-zinc-900'
+            }`}
+          >
+            <Wrench className="h-5 w-5" />
+            <span className="text-[10px]">Servis</span>
+          </Link>
+          <Link
+            to="/dashboard/my-activity"
+            className={`flex flex-col items-center justify-center gap-1 flex-1 py-1 text-center transition-colors ${
+              location.pathname === '/dashboard/my-activity' ? 'text-zinc-950 font-bold' : 'text-zinc-500 hover:text-zinc-900'
+            }`}
+          >
+            <KeyRound className="h-5 w-5" />
+            <span className="text-[10px]">Aktivitas</span>
+          </Link>
+        </nav>
+      )}
     </div>
   );
 };

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useToast } from '../../context/ToastContext';
 import { paymentsApi } from '../../services/api';
@@ -36,7 +36,7 @@ export const RefundModal: React.FC<RefundModalProps> = ({
   const [refundAmount, setRefundAmount] = useState<number>(maxAmount);
   const [reason, setReason] = useState<string>('');
 
-  React.useEffect(() => {
+  useEffect(() => {
     if (payment) {
       setRefundAmount(Number(payment.amount));
     }
@@ -53,16 +53,17 @@ export const RefundModal: React.FC<RefundModalProps> = ({
       queryClient.invalidateQueries({ queryKey: ['financial-summary'] });
       queryClient.invalidateQueries({ queryKey: ['vehicles'] });
       queryClient.invalidateQueries({ queryKey: ['sales-orders'] });
+      queryClient.invalidateQueries({ queryKey: ['sales-orders-cashier-list'] });
       toast.success(
         res.message || 'Status kendaraan telah dibebaskan kembali.',
-        'Refund Berhasil Diproses',
+        'Refund Berhasil Diproses'
       );
       onClose();
     },
     onError: (err: any) => {
       toast.error(
         err.response?.data?.message || 'Terjadi kesalahan sistem.',
-        'Refund Gagal',
+        'Refund Gagal'
       );
     },
   });
@@ -80,14 +81,14 @@ export const RefundModal: React.FC<RefundModalProps> = ({
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-[500px] p-0 overflow-hidden rounded-[28px] border-border bg-card shadow-2xl">
-        <DialogHeader className="p-6 pb-4 bg-muted/30 border-b border-border/80">
+      <DialogContent className="sm:max-w-lg max-h-[85vh] overflow-y-auto p-0 rounded-[14px] border border-border/80 bg-card shadow-xl">
+        <DialogHeader className="p-5 pb-4 bg-muted/20 border-b border-border/80">
           <div className="flex items-center gap-3">
-            <div className="h-10 w-10 rounded-[12px] bg-amber-500/10 flex items-center justify-center text-amber-500">
+            <div className="h-10 w-10 rounded-lg bg-amber-500/10 flex items-center justify-center text-amber-600 shrink-0">
               <RotateCcw className="h-5 w-5" />
             </div>
             <div>
-              <DialogTitle className="text-lg font-extrabold tracking-tight">
+              <DialogTitle className="text-base sm:text-lg font-heading font-bold tracking-tight text-foreground">
                 {t('payments.refundModalTitle')}
               </DialogTitle>
               <DialogDescription className="text-xs text-muted-foreground mt-0.5">
@@ -97,11 +98,11 @@ export const RefundModal: React.FC<RefundModalProps> = ({
           </div>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
-          <div className="p-4 rounded-[16px] bg-amber-500/10 border border-amber-500/20 text-xs text-amber-600 dark:text-amber-400 space-y-1">
-            <div className="flex items-center gap-2 font-bold">
-              <AlertTriangle className="h-4 w-4 shrink-0" />
-              <span>Konsekuensi Pembatalan Unit (TC-INV-01/02)</span>
+        <form onSubmit={handleSubmit} className="p-5 space-y-4">
+          <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800 space-y-1">
+            <div className="flex items-center gap-2 font-bold font-heading">
+              <AlertTriangle className="h-4 w-4 shrink-0 text-amber-700" />
+              <span>Konsekuensi Pembatalan Unit Showroom</span>
             </div>
             <p className="text-[11px] leading-relaxed">
               Jika pembayaran yang di-refund adalah Uang Tanda Jadi (Booking Fee), status unit mobil
@@ -110,35 +111,37 @@ export const RefundModal: React.FC<RefundModalProps> = ({
           </div>
 
           <div className="space-y-1.5">
-            <Label className="text-xs font-semibold">Nominal Refund (Maks: Rp {maxAmount.toLocaleString('id-ID')})</Label>
+            <Label className="text-xs font-semibold text-foreground">
+              Nominal Refund (Maks: Rp {maxAmount.toLocaleString('id-ID')})
+            </Label>
             <Input
               type="number"
-              min={100000}
+              min={1000}
               max={maxAmount}
               value={refundAmount}
               onChange={(e) => setRefundAmount(Number(e.target.value))}
-              className="rounded-[12px] text-xs h-10 font-mono font-bold"
+              className="rounded-lg text-xs h-9 font-mono font-bold border-border/80 bg-background"
               required
             />
           </div>
 
           <div className="space-y-1.5">
-            <Label className="text-xs font-semibold">Alasan Pembatalan / Refund</Label>
+            <Label className="text-xs font-semibold text-foreground">Alasan Pembatalan / Refund</Label>
             <Textarea
-              placeholder="Contoh: Pelanggan mengajukan pembatalan pembelian unit akibat perpindahan domisili..."
+              placeholder="Contoh: Pelanggan mengajukan pembatalan pembelian unit akibat pengajuan kredit ditolak seluruh leasing rekanan..."
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              className="rounded-[12px] text-xs min-h-[75px]"
+              className="rounded-lg text-xs min-h-[75px] border-border/80 bg-background"
               required
             />
           </div>
 
-          <DialogFooter className="pt-2">
+          <DialogFooter className="pt-2 flex justify-end gap-2">
             <Button
               type="button"
               variant="outline"
               onClick={onClose}
-              className="rounded-[12px] text-xs h-9"
+              className="rounded-lg text-xs h-9 border-border/80 hover:bg-muted/40"
             >
               {t('common.cancel')}
             </Button>
@@ -146,7 +149,7 @@ export const RefundModal: React.FC<RefundModalProps> = ({
               type="submit"
               disabled={refundMutation.isPending}
               variant="destructive"
-              className="rounded-[12px] text-xs h-9 font-bold gap-2"
+              className="rounded-lg text-xs h-9 font-semibold gap-2"
             >
               <RotateCcw className="h-4 w-4" />
               <span>{refundMutation.isPending ? 'Memproses...' : 'Proses Refund & Bebaskan Unit'}</span>

@@ -259,7 +259,7 @@ export const TestDriveDialog: React.FC<TestDriveDialogProps> = ({
                 className="w-full h-11 min-h-[44px] rounded-[12px] text-xs font-semibold gap-2 border-border/80"
               >
                 {isDemoLoggingIn ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  <Loader2 className="h-3.5 w-3.5 animate-pulse" />
                 ) : (
                   <KeyRound className="h-3.5 w-3.5" />
                 )}
@@ -443,7 +443,7 @@ export const TestDriveDialog: React.FC<TestDriveDialogProps> = ({
               >
                 {mutation.isPending ? (
                   <>
-                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    <Loader2 className="h-4 w-4 mr-2 animate-pulse" />
                     {t('testDrive.submitting')}
                   </>
                 ) : (

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
 import { Lead, LeadStatus, LeadSource } from '../../types/crm';
 import { Badge } from '../ui/badge';
@@ -75,6 +75,16 @@ export const ProspectCard: React.FC<ProspectCardProps> = ({
   // Phone unmasking state
   const [displayedPhone, setDisplayedPhone] = useState(lead.customer?.phone || '-');
   const [isRevealingPhone, setIsRevealingPhone] = useState(false);
+  const [isRevealed, setIsRevealed] = useState(false);
+
+  useEffect(() => {
+    setDisplayedPhone(lead.customer?.phone || '-');
+    setIsRevealed(false);
+  }, [lead.customer?.phone]);
+
+  const isMasked = !isRevealed && Boolean(
+    lead.is_masked ?? (lead as any).isMasked ?? lead.customer?.isMasked ?? (lead.customer as any)?.is_masked ?? displayedPhone.includes('****')
+  );
 
   const formatCurrency = (val?: number | string | null) => {
     if (!val) return '-';
@@ -124,10 +134,11 @@ export const ProspectCard: React.FC<ProspectCardProps> = ({
       const res = await crmApi.revealContact(lead.id);
       if (res.data?.phone) {
         setDisplayedPhone(res.data.phone);
-        toast.success('Nomor kontak resmi dibuka (Terekam di Log UU PDP)');
+        setIsRevealed(true);
+        toast.success(t('crm.card.revealContactSuccess'));
       }
     } catch {
-      toast.error('Gagal membuka nomor kontak');
+      toast.error(t('crm.card.revealContactError'));
     } finally {
       setIsRevealingPhone(false);
     }
@@ -234,15 +245,15 @@ export const ProspectCard: React.FC<ProspectCardProps> = ({
               <Phone className="h-3 w-3 shrink-0 text-muted-foreground/70" />
               {displayedPhone}
             </span>
-            {displayedPhone.includes('****') && (
+            {isMasked && (
               <button
                 type="button"
                 onClick={handleRevealContact}
                 disabled={isRevealingPhone}
-                className="text-[10px] text-primary hover:underline flex items-center gap-0.5 ml-1"
-                title="Buka nomor kontak (UU PDP)"
+                className="text-[10px] text-primary hover:underline flex items-center gap-0.5 ml-1 font-medium"
+                title={t('crm.card.revealContact')}
               >
-                <Eye className="h-2.5 w-2.5" /> Buka
+                <Eye className="h-2.5 w-2.5" /> {t('crm.card.revealContact')}
               </button>
             )}
           </div>

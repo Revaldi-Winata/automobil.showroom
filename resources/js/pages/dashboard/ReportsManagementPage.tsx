@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { reportsApi } from '../../services/api';
@@ -135,13 +135,30 @@ export const ReportsManagementPage: React.FC = () => {
   };
 
   // Persiapan data rows untuk tabel
-  const rows: any[] = reportResult?.data || reportResult?.handovers || [];
-  const filteredRows = rows.filter((r) => {
-    if (!searchTerm) return true;
-    return Object.values(r).some((val) =>
-      String(val).toLowerCase().includes(searchTerm.toLowerCase()),
-    );
-  });
+  const rows: any[] = useMemo(() => {
+    if (!reportResult) return [];
+    if (Array.isArray(reportResult)) return reportResult;
+    if (Array.isArray(reportResult.items)) return reportResult.items;
+    if (Array.isArray(reportResult.data)) return reportResult.data;
+    if (reportResult.data && Array.isArray(reportResult.data.items)) return reportResult.data.items;
+    if (Array.isArray(reportResult.handovers)) return reportResult.handovers;
+    return [];
+  }, [reportResult]);
+
+  const filteredRows = useMemo(() => {
+    if (!Array.isArray(rows)) return [];
+    return rows.filter((r) => {
+      if (!searchTerm) return true;
+      if (!r || typeof r !== 'object') return false;
+      return Object.values(r).some((val) => {
+        if (val === null || val === undefined) return false;
+        if (typeof val === 'object') {
+          return JSON.stringify(val).toLowerCase().includes(searchTerm.toLowerCase());
+        }
+        return String(val).toLowerCase().includes(searchTerm.toLowerCase());
+      });
+    });
+  }, [rows, searchTerm]);
 
   // Data mock grafik tren bulanan untuk visualisasi Recharts
   const monthlyRevenueData = [
@@ -457,8 +474,10 @@ export const ReportsManagementPage: React.FC = () => {
                             <Badge variant={val ? 'default' : 'secondary'} className="text-[10px] px-1.5 py-0">
                               {val ? 'TRUE' : 'FALSE'}
                             </Badge>
-                          ) : typeof val === 'number' && key.toLowerCase().includes('price') || key.toLowerCase().includes('amount') || key.toLowerCase().includes('balance') || key.toLowerCase().includes('revenue') || key.toLowerCase().includes('cost') ? (
+                          ) : typeof val === 'number' && (key.toLowerCase().includes('price') || key.toLowerCase().includes('amount') || key.toLowerCase().includes('balance') || key.toLowerCase().includes('revenue') || key.toLowerCase().includes('cost')) ? (
                             formatRupiah(Number(val))
+                          ) : typeof val === 'object' && val !== null ? (
+                            (val as any).fullName || (val as any).full_name || (val as any).name || (val as any).orderNumber || (val as any).order_number || '-'
                           ) : (
                             String(val ?? '-')
                           )}

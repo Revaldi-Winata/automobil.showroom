@@ -5,6 +5,8 @@ namespace App\Services;
 use App\Models\AuditLog;
 use App\Models\Booking;
 use App\Models\Customer;
+use App\Models\Lead;
+use App\Models\Quotation;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Models\VehicleStatusHistory;
@@ -111,6 +113,26 @@ class VehicleBookingService
                 'expires_at' => $expiresAt,
             ]);
 
+            // Sinkronisasi Lintas Modul 02 (CRM) & Quotation
+            if (! empty($data['quotation_id'])) {
+                $quotation = Quotation::with('lead')->find($data['quotation_id']);
+                if ($quotation) {
+                    $quotation->update(['status' => 'ACCEPTED']);
+                    if ($quotation->lead && $quotation->lead->status !== 'SOLD') {
+                        $quotation->lead->update(['status' => 'BOOKING']);
+                    }
+                }
+            } else {
+                // Cari lead aktif untuk customer dan kendaraan terkait
+                $activeLead = Lead::where('customer_id', $customerId)
+                    ->where('interested_vehicle_id', $vehicle->id)
+                    ->whereNotIn('status', ['SOLD', 'LOST'])
+                    ->first();
+                if ($activeLead) {
+                    $activeLead->update(['status' => 'BOOKING']);
+                }
+            }
+
             AuditLog::create([
                 'user_id' => $currentUser->id,
                 'action' => 'CREATE_BOOKING',
@@ -141,6 +163,10 @@ class VehicleBookingService
                 throw new ConflictHttpException('Pemesanan ini sudah dalam status dibatalkan.');
             }
 
+            if ($booking->status === 'CONVERTED_TO_ORDER') {
+                throw new ConflictHttpException('Pemesanan ini telah dikonversi menjadi SPK resmi dan tidak dapat dibatalkan lewat alur booking.');
+            }
+
             $booking->update([
                 'status' => 'CANCELLED',
                 'notes' => $reason ? "{$booking->notes}\n[Cancelled: {$reason}]" : $booking->notes,
@@ -159,7 +185,81 @@ class VehicleBookingService
                 ]);
             }
 
+            AuditLog::create([
+                'user_id' => $currentUser->id,
+                'action' => 'CANCEL_BOOKING',
+                'module' => 'SALES',
+                'record_id' => $booking->id,
+                'payload' => json_encode([
+                    'bookingNumber' => $booking->bookingNumber ?? $booking->booking_number,
+                    'vehicleId' => $booking->vehicle_id,
+                    'reason' => $reason,
+                ]),
+                'ip_address' => request()->ip(),
+            ]);
+
             return $booking->load(['customer', 'vehicle']);
+        });
+    }
+
+    /**
+     * Memindai dan melepaskan unit dari booking kadaluwarsa (7-Day Release Mechanism).
+     *
+     * @param User|null $actor
+     * @return array{count: int, releasedBookings: array}
+     */
+    public function releaseExpiredBookings(?User $actor = null): array
+    {
+        return DB::transaction(function () use ($actor) {
+            $expiredBookings = Booking::with('vehicle')
+                ->where('status', 'CONFIRMED')
+                ->where('expires_at', '<', now())
+                ->lockForUpdate()
+                ->get();
+
+            $released = [];
+            $actorId = $actor ? $actor->id : 1; // Default to system admin if scheduled
+
+            foreach ($expiredBookings as $booking) {
+                $booking->update([
+                    'status' => 'EXPIRED',
+                    'notes' => trim(($booking->notes ?? '') . "\n[System: Masa berlaku booking 7 hari telah kadaluwarsa]"),
+                ]);
+
+                if ($booking->vehicle && $booking->vehicle->status === 'RESERVED') {
+                    $booking->vehicle->update(['status' => 'AVAILABLE']);
+
+                    VehicleStatusHistory::create([
+                        'vehicle_id' => $booking->vehicle->id,
+                        'old_status' => 'RESERVED',
+                        'new_status' => 'AVAILABLE',
+                        'changed_by_id' => $actorId,
+                        'notes' => "Unit dipulihkan otomatis ke AVAILABLE akibat kadaluwarsa Booking #{$booking->booking_number}",
+                    ]);
+                }
+
+                $released[] = [
+                    'id' => $booking->id,
+                    'bookingNumber' => $booking->booking_number,
+                    'vehicleId' => $booking->vehicle_id,
+                ];
+            }
+
+            if (count($released) > 0) {
+                AuditLog::create([
+                    'user_id' => $actorId,
+                    'action' => 'RELEASE_EXPIRED_BOOKINGS',
+                    'module' => 'SALES',
+                    'record_id' => 0,
+                    'payload' => json_encode(['count' => count($released), 'released' => $released]),
+                    'ip_address' => request()->ip() ?? '127.0.0.1',
+                ]);
+            }
+
+            return [
+                'count' => count($released),
+                'releasedBookings' => $released,
+            ];
         });
     }
 }

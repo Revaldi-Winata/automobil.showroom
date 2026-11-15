@@ -6,6 +6,7 @@ import { VehicleListItem } from './vehicle';
 export type TestDriveStatus =
   | 'REQUESTED'
   | 'CONFIRMED'
+  | 'IN_PROGRESS'
   | 'RESCHEDULED'
   | 'COMPLETED'
   | 'CANCELLED';
@@ -76,9 +77,19 @@ export interface TestDriveItem {
   vehicle: VehicleListItem;
   assignedSalesId?: number | null;
   assignedSales?: SalesUserSummary | null;
+  claimedById?: number | null;
+  claimedBy?: SalesUserSummary | null;
+  claimedAt?: string | null;
   scheduledDate: string;
   status: TestDriveStatus;
+  bookingSource?: 'OFFLINE_WALKIN' | 'CUSTOMER_SELF' | 'SALES_ONLINE' | string;
   driverLicenseNo?: string | null;
+  startOdometer?: number | null;
+  endOdometer?: number | null;
+  preInspectionNotes?: string | null;
+  postConditionStatus?: 'AMAN_NORMAL' | 'BARET_RINGAN' | 'INSIDEN_RUSAK' | string | null;
+  incidentNotes?: string | null;
+  hasConflictAlert?: boolean;
   customerFeedback?: string | null;
   salesNotes?: string | null;
   completedAt?: string | null;
@@ -146,6 +157,18 @@ export interface SalesOrderItem {
   vehicle: VehicleListItem;
   salesId?: number | null;
   sales?: SalesUserSummary | null;
+  channelSource?: 'OFFLINE_WALKIN' | 'ONLINE_INQUIRY' | 'ONLINE_TEST_DRIVE' | 'ONLINE_BOOKING' | string;
+  onlineSalesId?: number | null;
+  onlineSales?: SalesUserSummary | null;
+  offlineSalesId?: number | null;
+  offlineSales?: SalesUserSummary | null;
+  commissionRate?: number | string;
+  commissionTotal?: number | string;
+  commissionOnlinePercent?: number | string;
+  commissionOfflinePercent?: number | string;
+  commissionOnlineAmount?: number | string;
+  commissionOfflineAmount?: number | string;
+  commissionStatus?: 'PENDING' | 'ACCRUED' | 'DISBURSED' | 'CANCELLED' | string;
   bookingId?: number | null;
   booking?: BookingItem | null;
   vehiclePrice: number | string;
@@ -159,6 +182,10 @@ export interface SalesOrderItem {
   status: SalesOrderStatus;
   orderDate?: string;
   orderNotes?: string | null;
+  financing?: any | null;
+  tradeIn?: any | null;
+  payments?: any[] | null;
+  handover?: any | null;
   createdAt: string;
   updatedAt: string;
 }

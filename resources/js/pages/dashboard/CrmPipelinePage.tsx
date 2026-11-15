@@ -1,7 +1,8 @@
 import React from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams, useNavigate, useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { crmApi } from '../../services/api';
+import { useLanguage } from '../../context/LanguageContext';
 import { Tabs, TabsList, TabsTrigger } from '../../components/ui/tabs';
 import { PipelineTab } from './crm/PipelineTab';
 import { InquiriesTab } from './crm/InquiriesTab';
@@ -18,16 +19,32 @@ import {
 } from 'lucide-react';
 
 export const CrmPipelinePage: React.FC = () => {
-  const [searchParams, setSearchParams] = useSearchParams();
+  const { t } = useLanguage();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
 
-  const activeTab = searchParams.get('tab') || 'pipeline';
+  // Synchronize active tab between location.pathname (e.g. /dashboard/crm/inquiries) and searchParams.get('tab')
+  const getActiveTab = (): string => {
+    const path = location.pathname.toLowerCase();
+    if (path.includes('/dashboard/crm/inquiries')) return 'inquiries';
+    if (path.includes('/dashboard/crm/customers')) return 'customers';
+    if (path.includes('/dashboard/crm/activities')) return 'activities';
+    if (path.includes('/dashboard/crm/pipeline')) return 'pipeline';
+
+    const paramTab = searchParams.get('tab');
+    if (paramTab && ['pipeline', 'inquiries', 'customers', 'activities'].includes(paramTab)) {
+      return paramTab;
+    }
+    return 'pipeline';
+  };
+
+  const activeTab = getActiveTab();
 
   const handleTabChange = (val: string) => {
-    setSearchParams((prev) => {
-      const next = new URLSearchParams(prev);
-      next.set('tab', val);
-      return next;
-    });
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.set('tab', val);
+    navigate(`/dashboard/crm/${val}?${nextParams.toString()}`);
   };
 
   // Fetch Pipeline Summary Metrics
@@ -148,7 +165,7 @@ export const CrmPipelinePage: React.FC = () => {
               className="rounded-[10px] text-xs font-semibold px-4 flex items-center gap-1.5 data-[state=active]:bg-card data-[state=active]:shadow-sm"
             >
               <TrendingUp className="h-3.5 w-3.5" />
-              <span>1. Pipeline Prospek</span>
+              <span>{t('crm.tab.pipeline')}</span>
             </TabsTrigger>
 
             <TabsTrigger
@@ -156,7 +173,7 @@ export const CrmPipelinePage: React.FC = () => {
               className="rounded-[10px] text-xs font-semibold px-4 flex items-center gap-1.5 data-[state=active]:bg-card data-[state=active]:shadow-sm"
             >
               <MessageSquare className="h-3.5 w-3.5" />
-              <span>2. Pesan Masuk Digital</span>
+              <span>{t('crm.tab.inquiries')}</span>
             </TabsTrigger>
 
             <TabsTrigger
@@ -164,7 +181,7 @@ export const CrmPipelinePage: React.FC = () => {
               className="rounded-[10px] text-xs font-semibold px-4 flex items-center gap-1.5 data-[state=active]:bg-card data-[state=active]:shadow-sm"
             >
               <Users className="h-3.5 w-3.5" />
-              <span>3. Data Pelanggan 360°</span>
+              <span>{t('crm.tab.customers')}</span>
             </TabsTrigger>
 
             <TabsTrigger
@@ -172,7 +189,7 @@ export const CrmPipelinePage: React.FC = () => {
               className="rounded-[10px] text-xs font-semibold px-4 flex items-center gap-1.5 data-[state=active]:bg-card data-[state=active]:shadow-sm"
             >
               <Calendar className="h-3.5 w-3.5" />
-              <span>4. Jadwal Kontak</span>
+              <span>{t('crm.tab.activities')}</span>
             </TabsTrigger>
           </TabsList>
         </div>

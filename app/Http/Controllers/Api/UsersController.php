@@ -59,7 +59,7 @@ class UsersController extends Controller
             'email' => 'required|email|max:191|unique:users,email',
             'password' => 'required|string|min:6',
             'phone' => 'nullable|string|max:30',
-            'role' => 'required|in:CUSTOMER,SALES,SALES_MANAGER,INVENTORY_STAFF,FINANCE_STAFF,WORKSHOP_STAFF,ADMIN,MANAGEMENT',
+            'role' => 'required|in:CUSTOMER,SALES,SALES_MANAGER,INVENTORY_STAFF,SPARE_PART_STAFF,FINANCE_STAFF,WORKSHOP_STAFF,ADMIN,MANAGEMENT',
             'isActive' => 'nullable|boolean',
         ]);
 
@@ -95,7 +95,7 @@ class UsersController extends Controller
         $validated = $request->validate([
             'fullName' => 'nullable|string|max:150',
             'phone' => 'nullable|string|max:30',
-            'role' => 'nullable|in:CUSTOMER,SALES,SALES_MANAGER,INVENTORY_STAFF,FINANCE_STAFF,WORKSHOP_STAFF,ADMIN,MANAGEMENT',
+            'role' => 'nullable|in:CUSTOMER,SALES,SALES_MANAGER,INVENTORY_STAFF,SPARE_PART_STAFF,FINANCE_STAFF,WORKSHOP_STAFF,ADMIN,MANAGEMENT',
             'isActive' => 'nullable|boolean',
             'password' => 'nullable|string|min:6',
         ]);

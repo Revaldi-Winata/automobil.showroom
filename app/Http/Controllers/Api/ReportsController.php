@@ -21,7 +21,13 @@ class ReportsController extends Controller
         $totalSalesOrders = SalesOrder::whereIn('status', ['CONFIRMED', 'PAID', 'DELIVERED'])->count();
         $totalRevenue = Payment::where('status', 'VERIFIED')->sum('amount');
         $availableVehicles = Vehicle::where('status', 'AVAILABLE')->count();
-        $activeWorkOrders = WorkOrder::whereIn('status', ['REQUESTED', 'IN_PROGRESS'])->count();
+        $activeWorkOrders = WorkOrder::whereIn('status', [
+            'TICKET_REGISTERED',
+            'INSPECTION_DIAGNOSING',
+            'ESTIMATION_APPROVED',
+            'REQUESTED',
+            'IN_PROGRESS',
+        ])->count();
 
         return response()->json([
             'success' => true,
@@ -85,9 +91,13 @@ class ReportsController extends Controller
     {
         $data = match ($reportType) {
             'sales' => SalesOrder::with(['customer', 'vehicle.variant.model.brand', 'sales'])->get(),
+            'sales-performance' => \App\Models\User::where('role', 'SALES')->withCount('salesOrders')->get(),
+            'sales-pipeline' => Lead::with(['customer', 'assignedSales'])->get(),
             'inventory' => Vehicle::with(['variant.model.brand'])->get(),
+            'customers' => Customer::latest()->get(),
+            'bookings' => Booking::with(['customer', 'vehicle'])->latest()->get(),
+            'payments' => Payment::with(['salesOrder.customer', 'workOrder.customer', 'sparePartSale'])->get(),
             'workshop' => WorkOrder::with(['customer', 'vehicle', 'assignedMechanic'])->get(),
-            'payments' => Payment::with(['salesOrder.customer'])->get(),
             default => [],
         };
 

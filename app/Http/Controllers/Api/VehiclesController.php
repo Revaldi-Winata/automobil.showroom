@@ -7,6 +7,7 @@ use App\Models\AuditLog;
 use App\Models\Vehicle;
 use App\Models\VehiclePhoto;
 use App\Models\VehicleStatusHistory;
+use App\Services\PublicShowroomService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -54,6 +55,10 @@ class VehiclesController extends Controller
             $query->whereHas('variant', function ($q) use ($fuel) {
                 $q->where('fuel_type', $fuel);
             });
+        }
+
+        if ($request->filled('ownershipType')) {
+            $query->where('ownership_type', $request->query('ownershipType'));
         }
 
         if ($request->filled('minPrice')) {
@@ -139,7 +144,7 @@ class VehiclesController extends Controller
             ?? $v->photos->first()?->photo_url
             ?? null;
 
-        return array_merge($v->toArray(), [
+        $data = array_merge($v->toArray(), [
             'id' => $v->id,
             'vin' => $v->vin,
             'engineNumber' => $v->engine_number,
@@ -159,6 +164,7 @@ class VehiclesController extends Controller
             'purchaseCost' => $isStaff ? ($v->purchase_cost ? (float) $v->purchase_cost : null) : null,
             'description' => $v->description,
             'isTradeInStock' => (bool) $v->is_trade_in_stock,
+            'ownershipType' => $v->ownership_type ?? ($v->is_trade_in_stock ? 'TRADE_IN' : 'DEALER_OWNED'),
             'primaryPhoto' => $primaryPhoto,
             'brand' => $v->variant?->model?->brand?->name ?? '',
             'brandLogo' => $v->variant?->model?->brand?->logo_url,
@@ -171,6 +177,12 @@ class VehiclesController extends Controller
             'engineCapacity' => (int) ($v->variant?->engine_capacity ?? 1500),
             'createdAt' => $v->created_at?->toISOString() ?? now()->toISOString(),
         ]);
+
+        if (! $isStaff) {
+            unset($data['purchase_cost'], $data['purchaseCost']);
+        }
+
+        return $data;
     }
 
     /**
@@ -232,6 +244,8 @@ class VehiclesController extends Controller
                 'notes' => 'Unit fisik baru ditambahkan ke Showroom',
             ]);
 
+            PublicShowroomService::invalidateCatalogCache($vehicle->id);
+
             return response()->json([
                 'success' => true,
                 'statusCode' => 201,
@@ -264,10 +278,98 @@ class VehiclesController extends Controller
                 'notes' => $validated['notes'] ?? 'Pembaruan status unit kendaraan',
             ]);
 
+            PublicShowroomService::invalidateCatalogCache($vehicle->id);
+
             return response()->json([
                 'success' => true,
                 'statusCode' => 200,
                 'data' => $vehicle->load(['variant.model.brand', 'photos']),
+            ]);
+        });
+    }
+
+    /**
+     * Add a showroom/public display photo to a vehicle.
+     */
+    public function addPhoto(Request $request, int $id): JsonResponse
+    {
+        $validated = $request->validate([
+            'photoUrl' => 'required|string',
+            'caption' => 'nullable|string|max:255',
+            'isPrimary' => 'nullable|boolean',
+        ]);
+
+        return DB::transaction(function () use ($id, $validated) {
+            $vehicle = Vehicle::findOrFail($id);
+            $isPrimary = (bool) ($validated['isPrimary'] ?? false);
+
+            if ($isPrimary || $vehicle->photos()->count() === 0) {
+                $vehicle->photos()->update(['is_primary' => false]);
+                $isPrimary = true;
+            }
+
+            $photo = $vehicle->photos()->create([
+                'photo_url' => $validated['photoUrl'],
+                'caption' => $validated['caption'] ?? 'Foto Display Showroom',
+                'is_primary' => $isPrimary,
+            ]);
+
+            PublicShowroomService::invalidateCatalogCache($vehicle->id);
+
+            return response()->json([
+                'success' => true,
+                'statusCode' => 201,
+                'data' => $photo,
+            ], 201);
+        });
+    }
+
+    /**
+     * Set a specific photo as primary display photo.
+     */
+    public function setPrimaryPhoto(int $id, int $photoId): JsonResponse
+    {
+        return DB::transaction(function () use ($id, $photoId) {
+            $vehicle = Vehicle::findOrFail($id);
+            $photo = VehiclePhoto::where('vehicle_id', $vehicle->id)->findOrFail($photoId);
+
+            $vehicle->photos()->update(['is_primary' => false]);
+            $photo->update(['is_primary' => true]);
+
+            PublicShowroomService::invalidateCatalogCache($vehicle->id);
+
+            return response()->json([
+                'success' => true,
+                'statusCode' => 200,
+                'data' => $photo,
+            ]);
+        });
+    }
+
+    /**
+     * Delete a photo from a vehicle gallery.
+     */
+    public function deletePhoto(int $id, int $photoId): JsonResponse
+    {
+        return DB::transaction(function () use ($id, $photoId) {
+            $vehicle = Vehicle::findOrFail($id);
+            $photo = VehiclePhoto::where('vehicle_id', $vehicle->id)->findOrFail($photoId);
+            $wasPrimary = $photo->is_primary;
+            $photo->delete();
+
+            if ($wasPrimary) {
+                $nextPhoto = $vehicle->photos()->first();
+                if ($nextPhoto) {
+                    $nextPhoto->update(['is_primary' => true]);
+                }
+            }
+
+            PublicShowroomService::invalidateCatalogCache($vehicle->id);
+
+            return response()->json([
+                'success' => true,
+                'statusCode' => 200,
+                'message' => 'Foto unit berhasil dihapus.',
             ]);
         });
     }

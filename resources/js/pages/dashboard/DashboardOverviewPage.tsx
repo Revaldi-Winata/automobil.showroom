@@ -1,13 +1,19 @@
 import React from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { LayoutDashboard } from 'lucide-react';
+import { CustomerOverviewPage } from './customer/CustomerOverviewPage';
 
 /**
  * Halaman Utama Dashboard Backoffice.
  * Menyajikan kanvas kerja bersih (clean slate) yang rapi, tenang, dan siap dikembangkan.
  */
 export const DashboardOverviewPage: React.FC = () => {
-  const { user } = useAuth();
+  const { user, role } = useAuth();
+
+  // Khusus pelanggan, tampilkan ringkasan garasi & layanan pelanggan
+  if (role === 'CUSTOMER') {
+    return <CustomerOverviewPage />;
+  }
 
   return (
     <div className="space-y-6">

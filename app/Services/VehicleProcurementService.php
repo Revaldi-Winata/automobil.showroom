@@ -3,6 +3,8 @@
 namespace App\Services;
 
 use App\Models\AuditLog;
+use App\Models\Brand;
+use App\Models\ConsignmentContract;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Models\VehicleAdministrativeAudit;
@@ -10,7 +12,9 @@ use App\Models\VehicleInboundPhoto;
 use App\Models\VehicleInboundProcurement;
 use App\Models\VehicleInspectionChecklistItem;
 use App\Models\VehicleInspectionOrder;
+use App\Models\VehicleModel;
 use App\Models\VehicleStatusHistory;
+use App\Models\VehicleVariant;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
@@ -22,19 +26,104 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 class VehicleProcurementService
 {
     /**
-     * Membuat tiket pengadaan unit (Inbound Procurement).
+     * Mencari atau membuat Brand -> Model -> Variant secara inline tanpa harus pindah menu Master Mobil.
      */
-    public function createProcurement(array $data, User $currentUser): VehicleInboundProcurement
+    public function resolveOrCreateVariant(array $data): int
     {
-        $dateStr = now()->format('Y-m');
-        $randSuffix = str_pad((string) mt_rand(100, 999), 3, '0', STR_PAD_LEFT);
-        $ticketNumber = "PROC-{$dateStr}-{$randSuffix}";
+        if (! empty($data['variant_id'])) {
+            return (int) $data['variant_id'];
+        }
 
-        return VehicleInboundProcurement::create(array_merge($data, [
-            'ticket_number' => $ticketNumber,
-            'office_staff_id' => $currentUser->id,
-            'stage' => 'PRE_ADMIN_DRAFT',
-        ]))->load(['variant.model.brand', 'officeStaff']);
+        $brandName = trim((string) ($data['brand_name'] ?? ''));
+        $modelName = trim((string) ($data['model_name'] ?? ''));
+        $variantName = trim((string) ($data['variant_name'] ?? 'Standard'));
+
+        if ($brandName === '' || $modelName === '') {
+            throw new BadRequestHttpException('Pilih varian yang tersedia atau isi nama merek dan model untuk membuat varian baru.');
+        }
+
+        $brand = Brand::firstOrCreate(
+            ['name' => $brandName],
+            ['country' => $data['brand_country'] ?? null]
+        );
+
+        $model = VehicleModel::firstOrCreate(
+            ['brand_id' => $brand->id, 'name' => $modelName],
+            ['category' => $data['category'] ?? 'MPV']
+        );
+
+        $year = (int) ($data['manufacture_year'] ?? date('Y'));
+        $variant = VehicleVariant::firstOrCreate(
+            [
+                'model_id' => $model->id,
+                'name' => $variantName,
+                'year' => $year,
+            ],
+            [
+                'engine_capacity' => $data['engine_capacity'] ?? 1500,
+                'transmission' => $data['transmission'] ?? 'AUTOMATIC',
+                'fuel_type' => $data['fuel_type'] ?? 'PETROL',
+                'seat_capacity' => $data['seat_capacity'] ?? 5,
+                'base_price' => $data['target_selling_price'] ?? 0,
+            ]
+        );
+
+        return $variant->id;
+    }
+
+    /**
+     * Membuat tiket pengadaan unit (Inbound Procurement) beserta kontrak titip jual jika CONSIGNMENT.
+     */
+    public function createProcurement(array $data, User $currentUser, ?array $consignmentData = null): VehicleInboundProcurement
+    {
+        return DB::transaction(function () use ($data, $currentUser, $consignmentData) {
+            $variantId = $this->resolveOrCreateVariant($data);
+
+            $dateStr = now()->format('Y-m');
+            $randSuffix = str_pad((string) mt_rand(100, 999), 3, '0', STR_PAD_LEFT);
+            $ticketNumber = "PROC-{$dateStr}-{$randSuffix}";
+
+            $procurementFields = collect($data)->except([
+                'brand_name', 'brand_country', 'model_name', 'category',
+                'variant_name', 'engine_capacity', 'transmission', 'fuel_type', 'seat_capacity',
+            ])->all();
+
+            $paymentStatus = match ($data['procurement_type'] ?? null) {
+                'CONSIGNMENT' => 'CONSIGNMENT_PAY_ON_SOLD',
+                'USED_TRADE_IN' => 'SETTLED_VIA_TRADE_IN',
+                default => $data['payment_status'] ?? 'UNPAID',
+            };
+
+            $procurement = VehicleInboundProcurement::create(array_merge($procurementFields, [
+                'variant_id' => $variantId,
+                'ticket_number' => $ticketNumber,
+                'office_staff_id' => $currentUser->id,
+                'stage' => 'PRE_ADMIN_DRAFT',
+                'admin_status' => $data['admin_status'] ?? 'COMPLETE',
+                'inspection_status' => 'PENDING',
+                'approval_status' => 'PENDING',
+                'payment_status' => $paymentStatus,
+                'purchase_cost' => ($data['procurement_type'] ?? null) === 'CONSIGNMENT' ? 0 : ($data['purchase_cost'] ?? 0),
+            ]));
+
+            if (($data['procurement_type'] ?? null) === 'CONSIGNMENT' && ! empty($consignmentData)) {
+                ConsignmentContract::create([
+                    'procurement_id' => $procurement->id,
+                    'consignor_name' => $consignmentData['consignor_name'],
+                    'consignor_phone' => $consignmentData['consignor_phone'],
+                    'consignor_id_number' => $consignmentData['consignor_id_number'] ?? null,
+                    'consignor_bank_account' => $consignmentData['consignor_bank_account'] ?? null,
+                    'agreed_owner_payout' => $consignmentData['agreed_owner_payout'] ?? $procurement->purchase_cost,
+                    'commission_type' => $consignmentData['commission_type'] ?? 'PERCENTAGE',
+                    'commission_value' => $consignmentData['commission_value'] ?? 0,
+                    'contract_start_date' => $consignmentData['contract_start_date'] ?? now()->toDateString(),
+                    'contract_end_date' => $consignmentData['contract_end_date'] ?? null,
+                    'status' => 'ACTIVE',
+                ]);
+            }
+
+            return $procurement->load(['variant.model.brand', 'officeStaff', 'consignmentContract']);
+        });
     }
 
     /**
@@ -54,11 +143,15 @@ class VehicleProcurementService
                 'document_urls' => $data['document_urls'] ?? null,
             ]);
 
-            // Update status stage procurement
-            if ($data['check_stage'] === 'STAGE_1_PRE_ARRIVAL' && $data['result'] === 'PASSED') {
-                $procurement->update(['stage' => 'PRE_ADMIN_VERIFIED']);
-            } elseif ($data['check_stage'] === 'STAGE_2_POST_ARRIVE' && $data['result'] === 'PASSED') {
-                $procurement->update(['stage' => 'PENDING_APPROVAL']);
+            // Update status menu administrasi secara independen (tidak menimpa inspection_status)
+            if ($data['result'] === 'PASSED') {
+                $updates = ['admin_status' => 'COMPLETE'];
+                if ($data['check_stage'] === 'STAGE_1_PRE_ARRIVAL' && $procurement->stage === 'PRE_ADMIN_DRAFT') {
+                    $updates['stage'] = 'PRE_ADMIN_VERIFIED';
+                } elseif ($data['check_stage'] === 'STAGE_2_POST_ARRIVE' && $procurement->approval_status === 'PENDING') {
+                    $updates['stage'] = 'PENDING_APPROVAL';
+                }
+                $procurement->update($updates);
             }
 
             return $audit->load('verifiedBy');
@@ -76,7 +169,25 @@ class VehicleProcurementService
             if (isset($data['actual_odometer'])) {
                 $procurement->actual_odometer = $data['actual_odometer'];
             }
-            $procurement->stage = 'INSPECTION_COMPLETE';
+
+            $odoMismatch = isset($data['actual_odometer'])
+                && $procurement->expected_odometer > 0
+                && (int) $data['actual_odometer'] !== (int) $procurement->expected_odometer;
+
+            $hasDiscrepancy = (bool) ($data['has_discrepancy'] ?? false) || $odoMismatch || ! empty($data['arrival_discrepancy_notes']);
+            $discrepancyNotes = $data['arrival_discrepancy_notes'] ?? null;
+            if ($odoMismatch && empty($discrepancyNotes)) {
+                $discrepancyNotes = "Selisih odometer: dikirim {$procurement->expected_odometer} km, fisik {$data['actual_odometer']} km.";
+            }
+
+            $procurement->inspection_status = 'COMPLETED';
+            $procurement->has_discrepancy = $hasDiscrepancy;
+            if ($discrepancyNotes !== null) {
+                $procurement->arrival_discrepancy_notes = $discrepancyNotes;
+            }
+            if ($procurement->approval_status === 'PENDING') {
+                $procurement->stage = 'INSPECTION_COMPLETE';
+            }
             $procurement->save();
 
             $inspectionOrder = VehicleInspectionOrder::updateOrCreate(
@@ -121,9 +232,15 @@ class VehicleProcurementService
         return DB::transaction(function () use ($id, $data, $manager) {
             $procurement = VehicleInboundProcurement::lockForUpdate()->findOrFail($id);
 
-            if ($procurement->stage === 'APPROVED') {
+            if ($procurement->approval_status === 'APPROVED' || $procurement->stage === 'APPROVED') {
                 throw new BadRequestHttpException('Tiket pengadaan ini sudah disetujui sebelumnya.');
             }
+
+            $ownershipType = match ($procurement->procurement_type) {
+                'CONSIGNMENT' => 'CONSIGNMENT',
+                'USED_TRADE_IN' => 'TRADE_IN',
+                default => 'DEALER_OWNED',
+            };
 
             $sellingPrice = isset($data['selling_price']) ? $data['selling_price'] : $procurement->target_selling_price;
             $yardSlotLocation = $data['yard_slot_location'] ?? 'Showroom Main Bay';
@@ -149,6 +266,7 @@ class VehicleProcurementService
                 'status' => 'AVAILABLE',
                 'description' => "Pengadaan {$procurement->procurement_type} via Tiket #{$procurement->ticket_number}",
                 'is_trade_in_stock' => $procurement->procurement_type === 'USED_TRADE_IN',
+                'ownership_type' => $ownershipType,
                 'condition_type' => $procurement->condition_type,
                 'bpkb_status' => $procurement->bpkb_status,
                 'stnk_status' => $procurement->stnk_status,
@@ -178,14 +296,20 @@ class VehicleProcurementService
                 'notes' => "Unit dipromosikan dari Pengadaan #{$procurement->ticket_number} ke Showroom",
             ]);
 
-            // 4. Update procurement record
+            // 4. Update procurement record & link consignment contract if applicable
             $procurement->update([
                 'stage' => 'APPROVED',
+                'approval_status' => 'APPROVED',
                 'manager_approver_id' => $manager->id,
                 'manager_decision_date' => now(),
                 'manager_notes' => $data['approval_notes'] ?? 'Disetujui untuk dipajang di Showroom',
                 'created_vehicle_id' => $vehicle->id,
             ]);
+
+            ConsignmentContract::where('procurement_id', $procurement->id)
+                ->update(['vehicle_id' => $vehicle->id]);
+
+            PublicShowroomService::invalidateCatalogCache($vehicle->id);
 
             AuditLog::create([
                 'user_id' => $manager->id,
@@ -200,6 +324,13 @@ class VehicleProcurementService
                 'ip_address' => request()->ip(),
             ]);
 
+            // 5. Trigger automated customer wishlist matching untuk unit yang baru tersedia (AVAILABLE)
+            try {
+                app(\App\Services\CrmLeadService::class)->matchWishlistVehicles();
+            } catch (\Throwable $e) {
+                \Log::warning("Wishlist auto-matching failed on procurement approval: " . $e->getMessage());
+            }
+
             return $procurement->load(['variant.model.brand', 'createdVehicle', 'managerApprover']);
         });
     }
@@ -213,6 +344,7 @@ class VehicleProcurementService
 
         $procurement->update([
             'stage' => 'REJECTED',
+            'approval_status' => 'REJECTED',
             'manager_approver_id' => $manager->id,
             'manager_decision_date' => now(),
             'rejection_reason' => $data['rejection_reason'] ?? 'Tidak memenuhi standar kelayakan AutoMobil IMS',

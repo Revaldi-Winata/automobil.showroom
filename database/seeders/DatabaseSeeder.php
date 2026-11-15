@@ -31,6 +31,7 @@ class DatabaseSeeder extends Seeder
         DB::table('spare_part_stock_histories')->delete();
         DB::table('work_order_parts')->delete();
         DB::table('work_orders')->delete();
+        DB::table('mechanics')->delete();
         DB::table('service_reminders')->delete();
         DB::table('warranties')->delete();
         DB::table('vehicle_handovers')->delete();
@@ -119,9 +120,17 @@ class DatabaseSeeder extends Seeder
             ],
             [
                 'email' => 'workshop@automobil.com',
-                'full_name' => 'Agus Santoso (Chief Mechanic)',
+                'full_name' => 'Agus Santoso (Service Advisor / Bengkel)',
                 'phone' => '+62811000007',
                 'role' => 'WORKSHOP_STAFF',
+                'password' => $defaultPassword,
+                'is_active' => true,
+            ],
+            [
+                'email' => 'sparepart@automobil.com',
+                'full_name' => 'Dedi Kurniawan (Admin Gudang Sparepart)',
+                'phone' => '+62811000008',
+                'role' => 'SPARE_PART_STAFF',
                 'password' => $defaultPassword,
                 'is_active' => true,
             ],
@@ -425,6 +434,156 @@ class DatabaseSeeder extends Seeder
             'min_stock_threshold' => 12,
             'unit_price' => 125000,
             'unit_of_measure' => 'PCS',
+        ]);
+
+        // 13. Data Master Mekanik Bengkel (Pekerja Fisik Non-Akun)
+        \App\Models\Mechanic::create([
+            'name' => 'Agus Santoso',
+            'code' => 'MCH-001',
+            'phone' => '+6281234111001',
+            'specialization' => 'Master Engine & Transmisi',
+            'status' => 'AVAILABLE',
+            'notes' => 'Sertifikasi Toyota Master Technician Level 3, spesialis overhoul mesin & transmisi AT/CVT',
+        ]);
+
+        \App\Models\Mechanic::create([
+            'name' => 'Dedi Kurniawan',
+            'code' => 'MCH-002',
+            'phone' => '+6281234111002',
+            'specialization' => 'Kaki-kaki, Rem & Suspensi',
+            'status' => 'AVAILABLE',
+            'notes' => 'Ahli spooring, balancing 3D, sistem pengereman ABS dan rekondisi rack steer',
+        ]);
+
+        \App\Models\Mechanic::create([
+            'name' => 'Hendra Pratama',
+            'code' => 'MCH-003',
+            'phone' => '+6281234111003',
+            'specialization' => 'Kelistrikan, ECU & AC Mobil',
+            'status' => 'AVAILABLE',
+            'notes' => 'Spesialis scanner diagnostik OBD-II, wiring harness, flushing kompresor AC & evaporator',
+        ]);
+
+        \App\Models\Mechanic::create([
+            'name' => 'Rahmat Hidayat',
+            'code' => 'MCH-004',
+            'phone' => '+6281234111004',
+            'specialization' => 'Quick Service & Tune-Up Rutin',
+            'status' => 'AVAILABLE',
+            'notes' => 'Teknisi servis berkala 10.000 - 50.000 KM, flushing oli matic & carbon cleaner',
+        ]);
+
+        // 14. Demo Berkas SPK & Pembayaran Kasir Showroom (Integrasi Inventaris & Komisi)
+        $salesUser = $createdUsers['sales@automobil.com'];
+        $adminUser = $createdUsers['admin@automobil.com'];
+        $financeUser = $createdUsers['finance@automobil.com'];
+
+        // Customer Walk-in
+        $custWalkIn = Customer::firstOrCreate(
+            ['phone' => '+6281399887766'],
+            [
+                'identity_number' => '3171022405890002',
+                'full_name' => 'Bambang Santoso (Tamu Showroom)',
+                'email' => 'bambang.santoso@email.com',
+                'address' => 'Jl. Radio Dalam No. 18, Gandaria Utara',
+                'city' => 'Jakarta Selatan',
+                'classification' => 'INDIVIDUAL_REGULAR',
+            ]
+        );
+
+        // SPK 1: Walk-In Murni (100% Komisi ke Sales Offline) - Lunas
+        $soWalkIn = \App\Models\SalesOrder::create([
+            'order_number' => 'SO-20261114-1001',
+            'customer_id' => $custWalkIn->id,
+            'vehicle_id' => $vehicle2->id,
+            'sales_id' => $salesUser->id,
+            'online_sales_id' => null,
+            'offline_sales_id' => $salesUser->id,
+            'channel_source' => 'OFFLINE_WALKIN',
+            'vehicle_price' => 640000000,
+            'discount_applied' => 0,
+            'trade_in_allowance' => 0,
+            'booking_fee_credit' => 10000000,
+            'additional_costs' => 0,
+            'total_order_price' => 640000000,
+            'total_paid_amount' => 640000000,
+            'outstanding_balance' => 0,
+            'status' => 'PAID',
+            'commission_rate' => 1.0,
+            'commission_total' => 6400000,
+            'commission_online_percent' => 0,
+            'commission_offline_percent' => 100,
+            'commission_online_amount' => 0,
+            'commission_offline_amount' => 6400000,
+            'commission_status' => 'ACCRUED', // Siap dicairkan kasir
+            'order_date' => now()->subDays(2),
+        ]);
+
+        \App\Models\Payment::create([
+            'payment_number' => 'PAY-20261114-001',
+            'transaction_category' => 'SALES',
+            'sales_order_id' => $soWalkIn->id,
+            'amount' => 640000000,
+            'payment_type' => 'SETTLEMENT',
+            'payment_method' => 'BANK_TRANSFER',
+            'reference_proof' => 'TRF-BCA-8880912345-001',
+            'status' => 'VERIFIED',
+            'paid_at' => now()->subDay(),
+            'verified_by_id' => $financeUser->id,
+        ]);
+
+        // Customer Online (Web / WA Lead)
+        $custOnline = Customer::firstOrCreate(
+            ['phone' => '+6281288990011'],
+            [
+                'identity_number' => '3271021207920005',
+                'full_name' => 'Maya Indah (Lead WhatsApp Web)',
+                'email' => 'maya.indah@email.com',
+                'address' => 'Apartemen Sudirman Park Tower B Lt 15',
+                'city' => 'Jakarta Pusat',
+                'classification' => 'INDIVIDUAL_REGULAR',
+            ]
+        );
+
+        // SPK 2: Online Lead (Split 20% Online BDC : 80% Offline Closer)
+        $soOnline = \App\Models\SalesOrder::create([
+            'order_number' => 'SO-20261114-1002',
+            'customer_id' => $custOnline->id,
+            'vehicle_id' => $vehicle3->id,
+            'sales_id' => $salesUser->id,
+            'online_sales_id' => $adminUser->id,
+            'offline_sales_id' => $salesUser->id,
+            'channel_source' => 'ONLINE_INQUIRY',
+            'vehicle_price' => 616800000,
+            'discount_applied' => 5000000,
+            'trade_in_allowance' => 0,
+            'booking_fee_credit' => 10000000,
+            'additional_costs' => 0,
+            'total_order_price' => 611800000,
+            'total_paid_amount' => 10000000,
+            'outstanding_balance' => 601800000,
+            'status' => 'CONFIRMED',
+            'commission_rate' => 1.0,
+            'commission_total' => 6118000,
+            'commission_online_percent' => 20,
+            'commission_offline_percent' => 80,
+            'commission_online_amount' => 1223600,
+            'commission_offline_amount' => 4894400,
+            'commission_status' => 'PENDING',
+            'order_date' => now()->subHours(5),
+        ]);
+
+        // Pembayaran Uang Muka Pending Verifikasi di Kasir Showroom
+        \App\Models\Payment::create([
+            'payment_number' => 'PAY-20261114-002',
+            'transaction_category' => 'SALES',
+            'sales_order_id' => $soOnline->id,
+            'amount' => 150000000,
+            'payment_type' => 'DOWN_PAYMENT',
+            'payment_method' => 'BANK_TRANSFER',
+            'reference_proof' => 'TRF-BCA-SETORAN-DP-MAYA',
+            'status' => 'PENDING_VERIFICATION',
+            'paid_at' => now()->subHours(1),
         ]);
     }
 }

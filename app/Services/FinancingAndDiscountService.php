@@ -131,6 +131,42 @@ class FinancingAndDiscountService
     }
 
     /**
+     * Menolak penawaran harga / dispensasi diskon oleh Sales Manager.
+     */
+    public function rejectQuotation(int $id, ?string $rejectionNotes, User $manager): Quotation
+    {
+        if (! in_array($manager->role, ['SALES_MANAGER', 'ADMIN', 'MANAGEMENT'], true)) {
+            throw new AccessDeniedHttpException('Hanya Sales Manager atau Admin yang berhak menolak penawaran khusus.');
+        }
+
+        $quotation = Quotation::findOrFail($id);
+
+        $updatedNotes = $rejectionNotes
+            ? ($quotation->notes ? "{$quotation->notes}\n[Rejected by {$manager->full_name}] {$rejectionNotes}" : "[Rejected by {$manager->full_name}] {$rejectionNotes}")
+            : $quotation->notes;
+
+        $quotation->update([
+            'status' => 'REJECTED',
+            'notes' => $updatedNotes,
+        ]);
+
+        AuditLog::create([
+            'user_id' => $manager->id,
+            'action' => 'REJECT_QUOTATION_DISCOUNT',
+            'module' => 'SALES',
+            'record_id' => $quotation->id,
+            'payload' => json_encode([
+                'discountAmount' => $quotation->discount_amount,
+                'rejectedBy' => $manager->full_name,
+                'notes' => $rejectionNotes,
+            ]),
+            'ip_address' => request()->ip(),
+        ]);
+
+        return $quotation->load(['lead.customer', 'vehicle.variant.model.brand']);
+    }
+
+    /**
      * Simulasi perhitungan kredit otomotif (angsuran per bulan).
      */
     public function calculateSimulation(array $params): array

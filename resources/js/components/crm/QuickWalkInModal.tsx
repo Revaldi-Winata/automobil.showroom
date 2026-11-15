@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Textarea } from '../ui/textarea';
+import { Badge } from '../ui/badge';
 import {
   Select,
   SelectContent,
@@ -14,7 +15,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '../ui/select';
-import { UserPlus, Car, Phone, User, DollarSign, Briefcase } from 'lucide-react';
+import { UserPlus, Car, Phone, User, DollarSign, Briefcase, Search, CheckCircle2 } from 'lucide-react';
 
 interface QuickWalkInModalProps {
   isOpen: boolean;
@@ -34,6 +35,8 @@ export const QuickWalkInModal: React.FC<QuickWalkInModalProps> = ({ isOpen, onCl
   const [budgetRange, setBudgetRange] = useState<string>('');
   const [notes, setNotes] = useState('');
   const [priorityScore, setPriorityScore] = useState<number>(2); // Warm
+  const [matchedCustomer, setMatchedCustomer] = useState<any>(null);
+  const [isSearching, setIsSearching] = useState<boolean>(false);
 
   // Fetch available vehicles from Modul 01
   const { data: vehiclesData } = useQuery({
@@ -43,6 +46,32 @@ export const QuickWalkInModal: React.FC<QuickWalkInModalProps> = ({ isOpen, onCl
   });
 
   const availableVehicles = vehiclesData?.data?.items || [];
+
+  const handleSearchExistingCustomer = async () => {
+    if (!phone.trim()) {
+      toast.error('Masukkan nomor telepon untuk mencari data tamu.');
+      return;
+    }
+    setIsSearching(true);
+    try {
+      const res = await crmApi.getCustomers({ search: phone.trim() });
+      const customers = res?.data?.items || res?.data || [];
+      if (customers.length > 0) {
+        const found = customers[0];
+        setMatchedCustomer(found);
+        setFullName(found.fullName || found.full_name || '');
+        if (found.email) setEmail(found.email);
+        toast.success(`Data tamu lama ditemukan: ${found.fullName || found.full_name}`);
+      } else {
+        setMatchedCustomer(null);
+        toast.info('Tamu belum terdaftar. Silakan lengkapi data tamu baru.');
+      }
+    } catch (e) {
+      toast.error('Gagal memeriksa data pelanggan.');
+    } finally {
+      setIsSearching(false);
+    }
+  };
 
   const walkInMutation = useMutation({
     mutationFn: async () => {
@@ -72,6 +101,7 @@ export const QuickWalkInModal: React.FC<QuickWalkInModalProps> = ({ isOpen, onCl
       setInterestedVehicleId('NONE');
       setBudgetRange('');
       setNotes('');
+      setMatchedCustomer(null);
     },
     onError: (err: any) => {
       toast.error(err.response?.data?.message || 'Gagal mendaftarkan tamu showroom.');
@@ -89,74 +119,111 @@ export const QuickWalkInModal: React.FC<QuickWalkInModalProps> = ({ isOpen, onCl
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-md rounded-[24px] p-6 border-border/80 shadow-2xl">
+      <DialogContent className="max-w-md rounded-[14px] p-6 bg-white border border-zinc-200/80 shadow-2xl">
         <DialogHeader>
           <div className="flex items-center gap-2.5">
-            <div className="h-10 w-10 rounded-[12px] bg-emerald-500/10 text-emerald-600 flex items-center justify-center">
+            <div className="h-10 w-10 rounded-[10px] bg-emerald-50 text-emerald-600 border border-emerald-200 flex items-center justify-center">
               <UserPlus className="h-5 w-5" />
             </div>
             <div>
-              <DialogTitle className="text-base font-bold text-foreground">
-                {t('crm.walkin.title') || '+ Tamu Showroom (Input Cepat)'}
+              <DialogTitle className="text-base font-bold font-heading text-zinc-900">
+                Pencatatan Tamu Showroom (Walk-In)
               </DialogTitle>
-              <p className="text-xs text-muted-foreground">
-                {t('crm.walkin.subtitle') || 'Input kilat 30 detik untuk tamu yang berkunjung langsung ke showroom'}
+              <p className="text-xs text-zinc-500">
+                Cari data tamu lama atau simpan profil tamu baru langsung di showroom
               </p>
             </div>
           </div>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-3.5 pt-2">
+          {/* Phone Search First */}
+          <div className="space-y-1">
+            <label className="text-xs font-medium text-zinc-700 flex items-center justify-between">
+              <span className="flex items-center gap-1.5">
+                <Phone className="h-3.5 w-3.5 text-zinc-500" /> No. WhatsApp / Telepon *
+              </span>
+              {matchedCustomer && (
+                <Badge className="bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px] px-2 py-0.5">
+                  <CheckCircle2 className="w-3 h-3 mr-1 inline" /> Tamu Lama
+                </Badge>
+              )}
+            </label>
+            <div className="flex gap-2">
+              <Input
+                required
+                placeholder="08123456789"
+                value={phone}
+                onChange={(e) => {
+                  setPhone(e.target.value);
+                  if (matchedCustomer) setMatchedCustomer(null);
+                }}
+                className="rounded-lg font-mono text-xs flex-1"
+              />
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleSearchExistingCustomer}
+                disabled={isSearching || !phone.trim()}
+                className="rounded-lg text-xs px-3"
+              >
+                <Search className="w-3.5 h-3.5 mr-1" />
+                {isSearching ? 'Mencari...' : 'Cari'}
+              </Button>
+            </div>
+          </div>
+
           {/* Guest Identity */}
           <div className="space-y-1">
-            <label className="text-xs font-medium text-foreground flex items-center gap-1.5">
-              <User className="h-3.5 w-3.5 text-muted-foreground" /> Nama Lengkap Calon Pembeli *
+            <label className="text-xs font-medium text-zinc-700 flex items-center gap-1.5">
+              <User className="h-3.5 w-3.5 text-zinc-500" /> Nama Lengkap Calon Pembeli *
             </label>
             <Input
               required
               placeholder="Contoh: Hendra Wijaya"
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
-              className="rounded-[12px] text-xs"
+              className="rounded-lg text-xs"
             />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
-              <label className="text-xs font-medium text-foreground flex items-center gap-1.5">
-                <Phone className="h-3.5 w-3.5 text-muted-foreground" /> No. WhatsApp *
-              </label>
-              <Input
-                required
-                placeholder="08123456789"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                className="rounded-[12px] font-mono text-xs"
-              />
-            </div>
-            <div className="space-y-1">
-              <label className="text-xs font-medium text-foreground flex items-center gap-1.5">
-                <Briefcase className="h-3.5 w-3.5 text-muted-foreground" /> Pekerjaan / Profesi
+              <label className="text-xs font-medium text-zinc-700 flex items-center gap-1.5">
+                <Briefcase className="h-3.5 w-3.5 text-zinc-500" /> Pekerjaan / Profesi
               </label>
               <Input
                 placeholder="Wiraswasta / Karyawan"
                 value={occupation}
                 onChange={(e) => setOccupation(e.target.value)}
-                className="rounded-[12px] text-xs"
+                className="rounded-lg text-xs"
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs font-medium text-zinc-700 flex items-center gap-1.5">
+                <DollarSign className="h-3.5 w-3.5 text-zinc-500" /> Perkiraan Budget
+              </label>
+              <Input
+                type="number"
+                placeholder="Rp 350.000.000"
+                value={budgetRange}
+                onChange={(e) => setBudgetRange(e.target.value)}
+                className="rounded-lg font-mono text-xs"
               />
             </div>
           </div>
 
-          {/* Interested Vehicle Selection from Modul 01 */}
+          {/* Interested Vehicle Selection */}
           <div className="space-y-1">
-            <label className="text-xs font-medium text-foreground flex items-center gap-1.5">
-              <Car className="h-3.5 w-3.5 text-muted-foreground" /> Mobil yang Dilihat / Diminati
+            <label className="text-xs font-medium text-zinc-700 flex items-center gap-1.5">
+              <Car className="h-3.5 w-3.5 text-zinc-500" /> Mobil yang Dilihat / Diminati
             </label>
             <Select value={interestedVehicleId} onValueChange={setInterestedVehicleId}>
-              <SelectTrigger className="rounded-[12px] text-xs">
+              <SelectTrigger className="rounded-lg text-xs">
                 <SelectValue placeholder="Pilih unit display showroom..." />
               </SelectTrigger>
-              <SelectContent className="rounded-[14px]">
+              <SelectContent className="rounded-lg">
                 <SelectItem value="NONE" className="text-xs italic">
                   Belum spesifik / Masih lihat-lihat
                 </SelectItem>
@@ -169,67 +236,52 @@ export const QuickWalkInModal: React.FC<QuickWalkInModalProps> = ({ isOpen, onCl
             </Select>
           </div>
 
-          {/* Budget Range & Priority Score */}
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1">
-              <label className="text-xs font-medium text-foreground flex items-center gap-1.5">
-                <DollarSign className="h-3.5 w-3.5 text-muted-foreground" /> Anggaran (Budget)
-              </label>
-              <Input
-                type="number"
-                placeholder="Rp 500.000.000"
-                value={budgetRange}
-                onChange={(e) => setBudgetRange(e.target.value)}
-                className="rounded-[12px] font-mono text-xs"
-              />
-            </div>
-
-            <div className="space-y-1">
-              <label className="text-xs font-medium text-foreground">Prioritas Minat:</label>
-              <div className="grid grid-cols-3 gap-1 pt-0.5">
-                {[
-                  { val: 1, label: 'Cold' },
-                  { val: 2, label: 'Warm' },
-                  { val: 3, label: 'Hot 🔥' },
-                ].map((p) => (
-                  <Button
-                    key={p.val}
-                    type="button"
-                    size="sm"
-                    variant={priorityScore === p.val ? 'default' : 'outline'}
-                    onClick={() => setPriorityScore(p.val)}
-                    className="h-8 rounded-[8px] text-[11px] p-0"
-                  >
-                    {p.label}
-                  </Button>
-                ))}
-              </div>
+          {/* Priority Score */}
+          <div className="space-y-1">
+            <label className="text-xs font-medium text-zinc-700">Prioritas Minat:</label>
+            <div className="grid grid-cols-3 gap-1.5 pt-0.5">
+              {[
+                { val: 1, label: 'Rendah (Lihat-lihat)' },
+                { val: 2, label: 'Sedang (Bandingkan)' },
+                { val: 3, label: 'Tinggi (Siap Beli)' },
+              ].map((p) => (
+                <Button
+                  key={p.val}
+                  type="button"
+                  size="sm"
+                  variant={priorityScore === p.val ? 'default' : 'outline'}
+                  onClick={() => setPriorityScore(p.val)}
+                  className={`h-8 rounded-lg text-xs p-0 ${priorityScore === p.val ? 'bg-zinc-900 text-white' : ''}`}
+                >
+                  {p.label}
+                </Button>
+              ))}
             </div>
           </div>
 
           {/* Notes */}
           <div className="space-y-1">
-            <label className="text-xs font-medium text-foreground">Catatan Pembicaraan:</label>
+            <label className="text-xs font-medium text-zinc-700">Catatan Kebutuhan Tamu:</label>
             <Textarea
               rows={2}
-              placeholder="Contoh: Tertarik transmisi matik, mau ajak istri lihat unit besok."
+              placeholder="Contoh: Menanyakan opsi DP minim atau tukar tambah mobil lama."
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              className="rounded-[12px] text-xs resize-none"
+              className="rounded-lg text-xs"
             />
           </div>
 
           <DialogFooter className="pt-2">
-            <Button type="button" variant="outline" size="sm" onClick={onClose} className="rounded-[12px] text-xs">
+            <Button type="button" variant="outline" size="sm" onClick={onClose} className="rounded-lg text-xs">
               Batal
             </Button>
             <Button
               type="submit"
               size="sm"
               disabled={walkInMutation.isPending}
-              className="rounded-[12px] text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
+              className="rounded-lg text-xs bg-zinc-900 hover:bg-zinc-800 text-white"
             >
-              {walkInMutation.isPending ? 'Menyimpan...' : 'Simpan Tamu Showroom'}
+              {walkInMutation.isPending ? 'Menyimpan...' : 'Simpan Tamu'}
             </Button>
           </DialogFooter>
         </form>

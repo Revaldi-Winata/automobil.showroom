@@ -13,7 +13,8 @@ import { Button } from '../ui/button';
 import { Badge } from '../ui/badge';
 import {
   Columns,
-  Sparkles,
+  Loader2,
+  ShieldCheck,
 } from 'lucide-react';
 
 interface VehicleComparisonDialogProps {
@@ -130,7 +131,7 @@ export const VehicleComparisonDialog: React.FC<VehicleComparisonDialogProps> = (
           </div>
         ) : isComparing ? (
           <div className="p-8 text-center text-xs text-muted-foreground">
-            <Sparkles className="h-5 w-5 animate-spin mx-auto mb-2 text-primary" />
+            <Loader2 className="h-5 w-5 animate-pulse mx-auto mb-2 text-orange-600" />
             Menyusun perbandingan teknis dan analisis finansial...
           </div>
         ) : (
@@ -138,7 +139,7 @@ export const VehicleComparisonDialog: React.FC<VehicleComparisonDialogProps> = (
             {/* AI Summary Recommendation Box */}
             {comparisonResult?.recommendationSummary && (
               <div className="p-4 rounded-[16px] border border-border bg-muted/30 flex items-start gap-3">
-                <Sparkles className="h-5 w-5 text-emerald-500 shrink-0 mt-0.5" />
+                <ShieldCheck className="h-5 w-5 text-emerald-500 shrink-0 mt-0.5" />
                 <div className="text-xs space-y-1">
                   <p className="font-semibold text-foreground">Kesimpulan Analisis Cerdas:</p>
                   <p className="text-muted-foreground leading-relaxed">

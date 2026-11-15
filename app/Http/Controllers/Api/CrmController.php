@@ -11,14 +11,38 @@ use App\Models\Inquiry;
 use App\Models\Lead;
 use App\Models\User;
 use App\Services\CrmLeadService;
+use App\Services\CrmMlPredictiveService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class CrmController extends Controller
 {
     public function __construct(
-        protected CrmLeadService $crmService
+        protected CrmLeadService $crmService,
+        protected CrmMlPredictiveService $mlService
     ) {}
+
+    /**
+     * Mendapatkan analitik CRM, metrik showroom, funnel penjualan, dan inferensi ML.
+     */
+    public function getAnalytics(Request $request): JsonResponse
+    {
+        $period = $request->query('period', 'all');
+        $salesId = $request->filled('salesId') ? (int) $request->query('salesId') : null;
+
+        $user = $request->user();
+        if ($user && $user->role === 'SALES') {
+            $salesId = $user->id;
+        }
+
+        $analytics = $this->mlService->getAnalyticsAndPredictions($period, $salesId);
+
+        return response()->json([
+            'success' => true,
+            'statusCode' => 200,
+            'data' => $analytics,
+        ]);
+    }
 
     public function getPipelineSummary(): JsonResponse
     {
@@ -48,6 +72,16 @@ class CrmController extends Controller
             $query->where('source', $request->query('source'));
         }
 
+        // Filter kategori kanal pemasaran (Online vs Offline)
+        if ($request->filled('channelCategory')) {
+            $category = strtoupper((string) $request->query('channelCategory'));
+            if ($category === 'ONLINE') {
+                $query->whereIn('source', ['WEBSITE_CATALOG', 'AI_ASSISTANT', 'WHATSAPP_INQUIRY', 'SOCIAL_MEDIA']);
+            } elseif ($category === 'OFFLINE') {
+                $query->whereIn('source', ['WALK_IN', 'PHONE_INQUIRY', 'EXHIBITION_EVENT', 'CORPORATE_OUTBOUND', 'REFERRAL']);
+            }
+        }
+
         if ($request->filled('assignedSalesId')) {
             $query->where('assigned_sales_id', $request->query('assignedSalesId'));
         }
@@ -71,6 +105,27 @@ class CrmController extends Controller
             ->take($limit)
             ->orderBy('id', 'desc')
             ->get();
+
+        // Kepatuhan privasi UU PDP No. 27/2022: Sensor nomor kontak konsumen secara default
+        $items->transform(function ($lead) {
+            if ($lead->customer) {
+                if ($lead->customer->phone !== null && $lead->customer->phone !== '') {
+                    $raw = (string) $lead->customer->phone;
+                    $len = strlen($raw);
+                    if ($len >= 8) {
+                        $lead->customer->phone = substr($raw, 0, 4) . '****' . substr($raw, -4);
+                    } elseif ($len >= 5) {
+                        $lead->customer->phone = substr($raw, 0, 2) . '****' . substr($raw, -2);
+                    } else {
+                        $lead->customer->phone = '****';
+                    }
+                }
+                $lead->customer->is_masked = true;
+            }
+            $lead->is_masked = true;
+
+            return $lead;
+        });
 
         return response()->json([
             'success' => true,
@@ -144,7 +199,12 @@ class CrmController extends Controller
             'fullName' => 'required|string|max:150',
             'phone' => 'required|string|max:30',
             'email' => 'nullable|email',
+            'occupation' => 'nullable|string|max:100',
             'interestedVehicleId' => 'nullable|exists:vehicles,id',
+            'budgetRange' => 'nullable|numeric',
+            'budget_range' => 'nullable|numeric',
+            'priorityScore' => 'nullable|integer',
+            'priority_score' => 'nullable|integer',
             'notes' => 'nullable|string',
         ]);
 
@@ -152,7 +212,10 @@ class CrmController extends Controller
             'full_name' => $validated['fullName'],
             'phone' => $validated['phone'],
             'email' => $validated['email'] ?? null,
+            'occupation' => $validated['occupation'] ?? null,
             'interested_vehicle_id' => $validated['interestedVehicleId'] ?? null,
+            'budget_range' => $validated['budgetRange'] ?? $validated['budget_range'] ?? null,
+            'priority_score' => $validated['priorityScore'] ?? $validated['priority_score'] ?? 2,
             'notes' => $validated['notes'] ?? null,
         ];
 
@@ -169,7 +232,7 @@ class CrmController extends Controller
     {
         $validated = $request->validate([
             'status' => 'required|in:LEAD,INQUIRY,CONTACTED,INTERESTED,NEGOTIATION,BOOKING,SOLD,LOST',
-            'lostReason' => 'nullable|string',
+            'lostReason' => 'required_if:status,LOST|in:PRICE_TOO_HIGH,BOUGHT_OTHER_DEALER,LEASING_REJECTED,UNRESPONSIVE_COLD,POSTPONED_PURCHASE,DESIRED_UNIT_SOLD_OUT,OTHER',
             'lostReasonDetails' => 'nullable|string',
         ]);
 

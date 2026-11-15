@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { procurementApi } from '../../../services/api';
+import { useToast } from '../../../context/ToastContext';
 import { AdminCheckStage, AdminCheckResult, VehicleProcurementItem } from '../../../types/vehicle';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '../../../components/ui/dialog';
 import { Button } from '../../../components/ui/button';
@@ -24,13 +25,26 @@ export const AdminAuditModal: React.FC<AdminAuditModalProps> = ({
   stage,
 }) => {
   const queryClient = useQueryClient();
+  const { toast } = useToast();
+  const [confirmDiscardOpen, setConfirmDiscardOpen] = useState(false);
 
-  const [result, setResult] = useState<AdminCheckResult>('PASSED');
-  const [notes, setNotes] = useState(
+  const defaultNotes =
     stage === 'STAGE_1_PRE_ARRIVAL'
       ? 'Faktur asli, BPKB fisik, dan nomor identitas kendaraan terverifikasi cocok terhadap database Samsat & Kepolisian tanpa riwayat pidana.'
-      : 'Fisik nomor rangka pada apron mesin dan plat kaleng STNK telah dicocokkan langsung saat mobil turun di bay.'
-  );
+      : 'Fisik nomor rangka pada apron mesin dan plat kaleng STNK telah dicocokkan langsung saat mobil turun di bay.';
+
+  const [result, setResult] = useState<AdminCheckResult>('PASSED');
+  const [notes, setNotes] = useState(defaultNotes);
+
+  const isFormDirty = notes.trim() !== defaultNotes.trim() || result !== 'PASSED';
+
+  const handleModalCloseAttempt = (nextOpen: boolean) => {
+    if (!nextOpen && isFormDirty) {
+      setConfirmDiscardOpen(true);
+      return;
+    }
+    onOpenChange(nextOpen);
+  };
 
   const mutation = useMutation({
     mutationFn: () => {
@@ -43,31 +57,33 @@ export const AdminAuditModal: React.FC<AdminAuditModalProps> = ({
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['procurements-list'] });
+      queryClient.invalidateQueries({ queryKey: ['approvals-list'] });
       queryClient.invalidateQueries({ queryKey: ['procurement-detail', procurement?.id] });
       onOpenChange(false);
-      alert('Audit administrasi dokumen berhasil diserahkan!');
+      toast.success('Verifikasi administrasi dokumen berhasil disimpan!');
     },
     onError: (err: any) => {
-      alert(err.response?.data?.message || 'Gagal menyimpan hasil audit dokumen.');
+      toast.error(err.response?.data?.message || 'Gagal menyimpan hasil audit dokumen.');
     },
   });
 
   if (!procurement) return null;
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md bg-[#FAFAFA] dark:bg-[#141517] border-zinc-200 dark:border-zinc-800 rounded-[20px] p-6 shadow-xl">
+    <>
+      <Dialog open={open} onOpenChange={handleModalCloseAttempt}>
+      <DialogContent className="max-w-md max-h-[85vh] overflow-y-auto bg-white border-border/80 rounded-[14px] p-5 shadow-xl">
         <DialogHeader>
           <div className="flex items-center gap-2 mb-1">
-            <Badge variant="outline" className="font-mono text-[10px] uppercase">
-              {stage === 'STAGE_1_PRE_ARRIVAL' ? 'Audit Dokumen Tahap 1 (Pra-Kedatangan)' : 'Audit Dokumen Tahap 2 (Pasca-Tiba)'}
+            <Badge variant="outline" className="font-mono text-[10px] uppercase select-text">
+              Verifikasi Berkas Administrasi
             </Badge>
           </div>
-          <DialogTitle className="text-lg font-bold text-zinc-900 dark:text-zinc-50 flex items-center gap-2">
-            <FileCheck className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
+          <DialogTitle className="text-lg font-bold text-zinc-900 flex items-center gap-2">
+            <FileCheck className="h-5 w-5 text-emerald-600" />
             Verifikasi Dokumen #{procurement.ticketNumber}
           </DialogTitle>
-          <p className="text-xs text-zinc-500 dark:text-zinc-400">
+          <p className="text-xs text-zinc-500">
             Unit: {procurement.brandName} {procurement.modelName} ({procurement.vin})
           </p>
         </DialogHeader>
@@ -119,15 +135,15 @@ export const AdminAuditModal: React.FC<AdminAuditModalProps> = ({
             <Button
               type="button"
               variant="outline"
-              onClick={() => onOpenChange(false)}
-              className="rounded-[8px] h-9 text-xs"
+              onClick={() => handleModalCloseAttempt(false)}
+              className="rounded-lg h-9 text-xs"
             >
               Batal
             </Button>
             <Button
               type="submit"
               disabled={mutation.isPending}
-              className="rounded-[8px] h-9 text-xs font-semibold bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900"
+              className="rounded-lg h-9 text-xs font-semibold bg-primary text-primary-foreground"
             >
               {mutation.isPending ? 'Menyimpan...' : 'Simpan Hasil Audit'}
             </Button>
@@ -135,5 +151,35 @@ export const AdminAuditModal: React.FC<AdminAuditModalProps> = ({
         </form>
       </DialogContent>
     </Dialog>
+
+    <Dialog open={confirmDiscardOpen} onOpenChange={setConfirmDiscardOpen}>
+      <DialogContent className="max-w-sm bg-white border border-border/80 rounded-[14px] p-5 shadow-2xl">
+        <DialogHeader>
+          <DialogTitle className="text-base font-bold text-zinc-900">Batalkan Verifikasi Berkas?</DialogTitle>
+          <p className="text-xs text-muted-foreground pt-1">
+            Anda sudah mengubah catatan atau hasil verifikasi. Yakin ingin menutup tanpa menyimpan?
+          </p>
+        </DialogHeader>
+        <DialogFooter className="gap-2 pt-3">
+          <Button type="button" variant="outline" size="sm" onClick={() => setConfirmDiscardOpen(false)} className="rounded-lg h-8 text-xs">
+            Lanjut Edit
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => {
+              setConfirmDiscardOpen(false);
+              setNotes(defaultNotes);
+              setResult('PASSED');
+              onOpenChange(false);
+            }}
+            className="rounded-lg h-8 text-xs bg-rose-600 hover:bg-rose-700 text-white"
+          >
+            Ya, Buang Perubahan
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+    </>
   );
 };

@@ -6,13 +6,14 @@ import { Badge } from '../ui/badge';
 import { Inbox } from 'lucide-react';
 
 interface KanbanColumnProps {
-  stage: LeadStatus;
+  stage?: LeadStatus;
+  status?: LeadStatus;
   leads: Lead[];
   onSelectLead: (lead: Lead) => void;
   onMoveStage: (leadId: number, targetStatus: LeadStatus) => void;
   onRoundRobinAssign?: (leadId: number) => void;
-  draggingLeadId: number | null;
-  setDraggingLeadId: (id: number | null) => void;
+  draggingLeadId?: number | null;
+  setDraggingLeadId?: (id: number | null) => void;
 }
 
 const STAGE_DOT_COLORS: Record<LeadStatus, string> = {
@@ -27,7 +28,8 @@ const STAGE_DOT_COLORS: Record<LeadStatus, string> = {
 };
 
 export const KanbanColumn: React.FC<KanbanColumnProps> = ({
-  stage,
+  stage: propStage,
+  status: propStatus,
   leads,
   onSelectLead,
   onMoveStage,
@@ -35,6 +37,7 @@ export const KanbanColumn: React.FC<KanbanColumnProps> = ({
   draggingLeadId,
   setDraggingLeadId,
 }) => {
+  const stage = (propStage || propStatus || 'LEAD') as LeadStatus;
   const { t } = useLanguage();
   const [isDragOver, setIsDragOver] = useState<boolean>(false);
 
@@ -60,7 +63,7 @@ export const KanbanColumn: React.FC<KanbanColumnProps> = ({
         onMoveStage(leadId, stage);
       }
     }
-    setDraggingLeadId(null);
+    if (setDraggingLeadId) setDraggingLeadId(null);
   };
 
   const dotColor = STAGE_DOT_COLORS[stage] || 'bg-zinc-400';

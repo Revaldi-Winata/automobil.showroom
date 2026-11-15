@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useToast } from '../../context/ToastContext';
+import { useAuth } from '../../context/AuthContext';
+import { crmApi } from '../../services/api';
 import {
   Dialog,
   DialogContent,
@@ -19,16 +21,21 @@ interface TradeInRequestDialogProps {
   isOpen: boolean;
   onClose: () => void;
   targetVehicleName?: string;
+  targetVehicleId?: number;
 }
 
 export const TradeInRequestDialog: React.FC<TradeInRequestDialogProps> = ({
   isOpen,
   onClose,
   targetVehicleName,
+  targetVehicleId,
 }) => {
   const { t } = useLanguage();
   const { toast } = useToast();
+  const { user } = useAuth();
 
+  const [fullName, setFullName] = useState(user?.full_name || '');
+  const [phone, setPhone] = useState(user?.phone || '');
   const [brand, setBrand] = useState('');
   const [model, setModel] = useState('');
   const [year, setYear] = useState<number>(2020);
@@ -39,28 +46,51 @@ export const TradeInRequestDialog: React.FC<TradeInRequestDialogProps> = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Standar React 19 SyntheticEvent
-  const handleSubmit = (e: React.SyntheticEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: React.SyntheticEvent<HTMLFormElement>) => {
     e.preventDefault();
+
+    const senderName = user?.full_name || fullName.trim();
+    const senderPhone = user?.phone || phone.trim();
+
+    if (!senderName || !senderPhone) {
+      toast.error('Mohon lengkapi nama lengkap dan nomor telepon / WhatsApp Anda.', 'Kontak Belum Lengkap');
+      return;
+    }
+
     if (!brand || !model || !licensePlate) {
       toast.error('Mohon lengkapi merek, model, dan plat nomor kendaraan Anda.', 'Formulir Belum Lengkap');
       return;
     }
 
     setIsSubmitting(true);
-    // Simulasi pengiriman data appraisal prospek trade-in
-    setTimeout(() => {
-      setIsSubmitting(false);
+    try {
+      await crmApi.createInquiry({
+        fullName: senderName,
+        phone: senderPhone,
+        vehicleId: targetVehicleId,
+        source: 'TRADE_IN_PORTAL',
+        inquiryNotes: `Permohonan Tukar Tambah: ${brand} ${model} (${year}), Plat: ${licensePlate.toUpperCase()}, Odo: ${odometer} KM, Kondisi: ${condition}. Rencana Unit Pengganti: ${targetVehicleName || 'Showroom Vehicle'}. Catatan: ${notes || '-'}`,
+      });
+
       toast.success(
         `Tim appraisal kami akan segera menghubungi Anda untuk menjadwalkan inspeksi fisik ${brand} ${model}.`,
-        'Permohonan Trade-In Berhasil Dikirim',
+        'Permohonan Trade-In Berhasil Dikirim'
       );
       onClose();
+
       // Reset form
       setBrand('');
       setModel('');
       setLicensePlate('');
       setNotes('');
-    }, 700);
+    } catch (err: any) {
+      toast.error(
+        err.response?.data?.message || 'Gagal mengirim pengajuan trade-in ke sistem.',
+        'Terjadi Kendala'
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -73,16 +103,16 @@ export const TradeInRequestDialog: React.FC<TradeInRequestDialogProps> = ({
             </div>
             <div>
               <DialogTitle className="text-lg font-extrabold tracking-tight">
-                {t('tradeIn.dialogTitle')}
+                {t('tradeIn.dialogTitle') || 'Simulasi & Pengajuan Tukar Tambah'}
               </DialogTitle>
               <DialogDescription className="text-xs text-muted-foreground mt-0.5">
-                {t('tradeIn.dialogDesc')}
+                {t('tradeIn.dialogDesc') || 'Tukarkan mobil lama Anda dengan unit baru impian di AutoMobil.'}
               </DialogDescription>
             </div>
           </div>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+        <form onSubmit={handleSubmit} className="p-6 space-y-4 max-h-[75vh] overflow-y-auto">
           {targetVehicleName && (
             <div className="p-3 rounded-[12px] bg-primary/5 border border-primary/20 flex items-center gap-3 text-xs">
               <Car className="h-4 w-4 text-primary shrink-0" />
@@ -95,6 +125,33 @@ export const TradeInRequestDialog: React.FC<TradeInRequestDialogProps> = ({
             </div>
           )}
 
+          {/* Kontak Pemohon */}
+          {!user && (
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold">Nama Lengkap</Label>
+                <Input
+                  placeholder="e.g. Budi Santoso"
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  className="rounded-[10px] text-xs h-9"
+                  required
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold">No. WhatsApp / HP</Label>
+                <Input
+                  placeholder="e.g. 08123456789"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  className="rounded-[10px] text-xs h-9"
+                  required
+                />
+              </div>
+            </div>
+          )}
+
+          {/* Identitas Kendaraan */}
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <Label className="text-xs font-semibold">{t('tradeIn.brandModel')} (Merek)</Label>
@@ -120,7 +177,7 @@ export const TradeInRequestDialog: React.FC<TradeInRequestDialogProps> = ({
 
           <div className="grid grid-cols-3 gap-3">
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold">{t('tradeIn.year')}</Label>
+              <Label className="text-xs font-semibold">{t('tradeIn.year') || 'Tahun'}</Label>
               <Input
                 type="number"
                 min={1995}
@@ -143,7 +200,7 @@ export const TradeInRequestDialog: React.FC<TradeInRequestDialogProps> = ({
               />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold">{t('tradeIn.licensePlate')}</Label>
+              <Label className="text-xs font-semibold">{t('tradeIn.licensePlate') || 'No. Polisi'}</Label>
               <Input
                 placeholder="B 1234 XYZ"
                 value={licensePlate}
@@ -155,7 +212,7 @@ export const TradeInRequestDialog: React.FC<TradeInRequestDialogProps> = ({
           </div>
 
           <div className="space-y-1.5">
-            <Label className="text-xs font-semibold">{t('tradeIn.condition')}</Label>
+            <Label className="text-xs font-semibold">{t('tradeIn.condition') || 'Kondisi Umum'}</Label>
             <div className="grid grid-cols-4 gap-2">
               {['Excellent', 'Good', 'Fair', 'Poor'].map((cond) => (
                 <button
@@ -175,7 +232,7 @@ export const TradeInRequestDialog: React.FC<TradeInRequestDialogProps> = ({
           </div>
 
           <div className="space-y-1.5">
-            <Label className="text-xs font-semibold">{t('tradeIn.notes')}</Label>
+            <Label className="text-xs font-semibold">{t('tradeIn.notes') || 'Catatan Tambahan'}</Label>
             <Textarea
               placeholder="Catatan riwayat servis berkala dealer resmi, kondisi ban, kelengkapan surat BPKB/STNK..."
               value={notes}
@@ -188,7 +245,7 @@ export const TradeInRequestDialog: React.FC<TradeInRequestDialogProps> = ({
             <ShieldCheck className="h-4 w-4 text-emerald-500 shrink-0 mt-0.5" />
             <span>
               Taksiran harga akhir appraisal (Trade-In Allowance) akan diterbitkan secara resmi
-              oleh Sales Manager dan langsung memotong sisa tagihan Sales Order Anda (TC-FIN-03).
+              oleh Sales Manager dan langsung memotong sisa tagihan Sales Order Anda.
             </span>
           </div>
 
@@ -211,7 +268,7 @@ export const TradeInRequestDialog: React.FC<TradeInRequestDialogProps> = ({
               ) : (
                 <>
                   <CheckCircle2 className="h-4 w-4" />
-                  <span>{t('tradeIn.submitBtn')}</span>
+                  <span>{t('tradeIn.submitBtn') || 'Kirim Pengajuan Tukar Tambah'}</span>
                 </>
               )}
             </Button>
@@ -221,3 +278,5 @@ export const TradeInRequestDialog: React.FC<TradeInRequestDialogProps> = ({
     </Dialog>
   );
 };
+
+export default TradeInRequestDialog;

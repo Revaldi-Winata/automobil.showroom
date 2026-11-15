@@ -3,6 +3,7 @@ export type UserRole =
   | 'SALES'
   | 'SALES_MANAGER'
   | 'INVENTORY_STAFF'
+  | 'SPARE_PART_STAFF'
   | 'FINANCE_STAFF'
   | 'WORKSHOP_STAFF'
   | 'ADMIN'

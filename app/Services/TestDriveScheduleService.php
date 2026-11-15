@@ -102,14 +102,20 @@ class TestDriveScheduleService
         $scheduledDate = Carbon::parse($data['scheduled_date']);
         $this->validateTwoHourBuffer($vehicle->id, $scheduledDate);
 
+        $bookingSource = $data['booking_source'] ?? 'CUSTOMER_SELF';
+        $status = ($bookingSource === 'OFFLINE_WALKIN') ? 'CONFIRMED' : 'REQUESTED';
+        $assignedSalesId = $data['assigned_sales_id'] ?? (($bookingSource === 'OFFLINE_WALKIN') ? $currentUser->id : null);
+
         $testDrive = TestDrive::create([
             'customer_id' => $customerId,
             'vehicle_id' => $vehicle->id,
-            'assigned_sales_id' => $data['assigned_sales_id'] ?? null,
+            'assigned_sales_id' => $assignedSalesId,
             'scheduled_date' => $scheduledDate,
-            'status' => 'REQUESTED',
+            'status' => $status,
+            'booking_source' => $bookingSource,
             'driver_license_no' => $driverLicenseNo,
             'sales_notes' => $data['sales_notes'] ?? null,
+            'has_conflict_alert' => false,
         ]);
 
         AuditLog::create([
@@ -152,7 +158,119 @@ class TestDriveScheduleService
 
         $testDrive->save();
 
+        AuditLog::create([
+            'user_id' => $currentUser->id,
+            'action' => 'UPDATE_TEST_DRIVE_STATUS',
+            'module' => 'TEST_DRIVES',
+            'record_id' => $testDrive->id,
+            'payload' => json_encode([
+                'status' => $testDrive->status,
+                'scheduledDate' => $testDrive->scheduled_date?->toIso8601String(),
+            ]),
+            'ip_address' => request()->ip(),
+        ]);
+
         return $testDrive->load(['customer', 'vehicle.variant.model.brand', 'assignedSales']);
+    }
+
+    /**
+     * Sales offline mengklaim janji temu test drive dari antrean pool.
+     */
+    public function claimTestDrive(int $id, User $currentUser): TestDrive
+    {
+        $testDrive = TestDrive::findOrFail($id);
+
+        $testDrive->update([
+            'claimed_by_id' => $currentUser->id,
+            'assigned_sales_id' => $currentUser->id,
+            'claimed_at' => now(),
+            'status' => 'CONFIRMED',
+        ]);
+
+        AuditLog::create([
+            'user_id' => $currentUser->id,
+            'action' => 'CLAIM_TEST_DRIVE',
+            'module' => 'TEST_DRIVES',
+            'record_id' => $testDrive->id,
+            'payload' => json_encode(['claimedById' => $currentUser->id]),
+            'ip_address' => request()->ip(),
+        ]);
+
+        return $testDrive->load(['customer', 'vehicle.variant.model.brand', 'assignedSales', 'claimedBy']);
+    }
+
+    /**
+     * Memulai sesi test drive (catat KM awal sebelum kendaraan keluar garasi).
+     */
+    public function startTestDriveSession(int $id, array $data, User $currentUser): TestDrive
+    {
+        $testDrive = TestDrive::findOrFail($id);
+
+        $testDrive->update([
+            'start_odometer' => $data['start_odometer'],
+            'pre_inspection_notes' => $data['pre_inspection_notes'] ?? null,
+            'assigned_sales_id' => $data['assigned_sales_id'] ?? $testDrive->assigned_sales_id ?? $currentUser->id,
+            'status' => 'IN_PROGRESS',
+        ]);
+
+        AuditLog::create([
+            'user_id' => $currentUser->id,
+            'action' => 'START_TEST_DRIVE_SESSION',
+            'module' => 'TEST_DRIVES',
+            'record_id' => $testDrive->id,
+            'payload' => json_encode([
+                'startOdometer' => $data['start_odometer'],
+                'preNotes' => $data['pre_inspection_notes'] ?? null,
+            ]),
+            'ip_address' => request()->ip(),
+        ]);
+
+        return $testDrive->load(['customer', 'vehicle.variant.model.brand', 'assignedSales']);
+    }
+
+    /**
+     * Menyelesaikan sesi test drive (catat KM akhir, kondisi fisik, dan isolasi kerusakan).
+     */
+    public function completeTestDriveSession(int $id, array $data, User $currentUser): TestDrive
+    {
+        $testDrive = TestDrive::with('vehicle')->findOrFail($id);
+
+        $testDrive->update([
+            'end_odometer' => $data['end_odometer'],
+            'post_condition_status' => $data['post_condition_status'] ?? 'AMAN_NORMAL',
+            'incident_notes' => $data['incident_notes'] ?? null,
+            'customer_feedback' => $data['customer_feedback'] ?? $testDrive->customer_feedback,
+            'sales_notes' => $data['sales_notes'] ?? $testDrive->sales_notes,
+            'completed_at' => now(),
+            'status' => 'COMPLETED',
+        ]);
+
+        // Proteksi aset: Perbarui odometer kendaraan dan isolasi unit dari showroom jika terjadi insiden (INACTIVE)
+        $vehicleUpdates = [];
+        if (!empty($data['end_odometer'])) {
+            $vehicleUpdates['odometer'] = (int) $data['end_odometer'];
+        }
+        if (($data['post_condition_status'] ?? '') === 'INSIDEN_RUSAK') {
+            $vehicleUpdates['status'] = 'INACTIVE';
+        }
+        if (!empty($vehicleUpdates)) {
+            $testDrive->vehicle->update($vehicleUpdates);
+        }
+
+        AuditLog::create([
+            'user_id' => $currentUser->id,
+            'action' => 'COMPLETE_TEST_DRIVE_SESSION',
+            'module' => 'TEST_DRIVES',
+            'record_id' => $testDrive->id,
+            'payload' => json_encode([
+                'endOdometer' => $data['end_odometer'],
+                'condition' => $data['post_condition_status'] ?? 'AMAN_NORMAL',
+                'incident' => $data['incident_notes'] ?? null,
+            ]),
+            'ip_address' => request()->ip(),
+        ]);
+
+        return $testDrive->load(['customer', 'vehicle.variant.model.brand', 'assignedSales', 'claimedBy']);
     }
 
     /**
@@ -167,6 +285,15 @@ class TestDriveScheduleService
             'customer_feedback' => $data['customer_feedback'] ?? $testDrive->customer_feedback,
             'sales_notes' => $data['sales_notes'] ?? $testDrive->sales_notes,
             'completed_at' => now(),
+        ]);
+
+        AuditLog::create([
+            'user_id' => $currentUser->id,
+            'action' => 'COMPLETE_TEST_DRIVE',
+            'module' => 'TEST_DRIVES',
+            'record_id' => $testDrive->id,
+            'payload' => json_encode(['feedback' => $data['customer_feedback'] ?? null]),
+            'ip_address' => request()->ip(),
         ]);
 
         return $testDrive->load(['customer', 'vehicle.variant.model.brand', 'assignedSales']);

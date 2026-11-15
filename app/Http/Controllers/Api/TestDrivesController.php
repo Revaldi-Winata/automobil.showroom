@@ -16,7 +16,7 @@ class TestDrivesController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $query = TestDrive::with(['customer', 'vehicle.variant.model.brand', 'assignedSales']);
+        $query = TestDrive::with(['customer', 'vehicle.variant.model.brand', 'assignedSales', 'claimedBy']);
 
         $user = $request->user();
         if ($user && $user->role === 'CUSTOMER') {
@@ -42,7 +42,7 @@ class TestDrivesController extends Controller
 
     public function show(int $id): JsonResponse
     {
-        $testDrive = TestDrive::with(['customer', 'vehicle.variant.model.brand', 'assignedSales'])->findOrFail($id);
+        $testDrive = TestDrive::with(['customer', 'vehicle.variant.model.brand', 'assignedSales', 'claimedBy'])->findOrFail($id);
 
         return response()->json([
             'success' => true,
@@ -58,6 +58,7 @@ class TestDrivesController extends Controller
             'customerId' => 'nullable|exists:customers,id',
             'scheduledDate' => 'required|date',
             'driverLicenseNo' => 'required|string|max:50',
+            'bookingSource' => 'nullable|in:OFFLINE_WALKIN,CUSTOMER_SELF,SALES_ONLINE',
             'assignedSalesId' => 'nullable|exists:users,id',
             'salesNotes' => 'nullable|string',
         ]);
@@ -67,6 +68,7 @@ class TestDrivesController extends Controller
             'customer_id' => $validated['customerId'] ?? null,
             'scheduled_date' => $validated['scheduledDate'],
             'driver_license_no' => $validated['driverLicenseNo'],
+            'booking_source' => $validated['bookingSource'] ?? 'CUSTOMER_SELF',
             'assigned_sales_id' => $validated['assignedSalesId'] ?? null,
             'sales_notes' => $validated['salesNotes'] ?? null,
         ];
@@ -78,6 +80,67 @@ class TestDrivesController extends Controller
             'statusCode' => 201,
             'data' => $testDrive,
         ], 201);
+    }
+
+    public function claim(Request $request, int $id): JsonResponse
+    {
+        $testDrive = $this->testDriveService->claimTestDrive($id, $request->user());
+
+        return response()->json([
+            'success' => true,
+            'statusCode' => 200,
+            'data' => $testDrive,
+        ]);
+    }
+
+    public function startSession(Request $request, int $id): JsonResponse
+    {
+        $validated = $request->validate([
+            'startOdometer' => 'required|integer|min:0',
+            'preInspectionNotes' => 'nullable|string',
+            'assignedSalesId' => 'nullable|exists:users,id',
+        ]);
+
+        $data = [
+            'start_odometer' => $validated['startOdometer'],
+            'pre_inspection_notes' => $validated['preInspectionNotes'] ?? null,
+            'assigned_sales_id' => $validated['assignedSalesId'] ?? null,
+        ];
+
+        $testDrive = $this->testDriveService->startTestDriveSession($id, $data, $request->user());
+
+        return response()->json([
+            'success' => true,
+            'statusCode' => 200,
+            'data' => $testDrive,
+        ]);
+    }
+
+    public function completeSession(Request $request, int $id): JsonResponse
+    {
+        $validated = $request->validate([
+            'endOdometer' => 'required|integer|min:0',
+            'postConditionStatus' => 'required|in:AMAN_NORMAL,BARET_RINGAN,INSIDEN_RUSAK',
+            'incidentNotes' => 'nullable|string',
+            'customerFeedback' => 'nullable|string',
+            'salesNotes' => 'nullable|string',
+        ]);
+
+        $data = [
+            'end_odometer' => $validated['endOdometer'],
+            'post_condition_status' => $validated['postConditionStatus'],
+            'incident_notes' => $validated['incidentNotes'] ?? null,
+            'customer_feedback' => $validated['customerFeedback'] ?? null,
+            'sales_notes' => $validated['salesNotes'] ?? null,
+        ];
+
+        $testDrive = $this->testDriveService->completeTestDriveSession($id, $data, $request->user());
+
+        return response()->json([
+            'success' => true,
+            'statusCode' => 200,
+            'data' => $testDrive,
+        ]);
     }
 
     public function updateStatus(Request $request, int $id): JsonResponse

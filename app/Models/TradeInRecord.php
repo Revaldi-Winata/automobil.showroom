@@ -14,11 +14,16 @@ class TradeInRecord extends Model
 
     protected $fillable = [
         'sales_order_id',
+        'inbound_procurement_id',
+        'variant_id',
         'vehicle_brand',
         'vehicle_model',
         'manufacture_year',
         'odometer_reading',
         'license_plate',
+        'vin',
+        'engine_number',
+        'color',
         'overall_condition',
         'inspection_report',
         'appraised_value',
@@ -34,6 +39,11 @@ class TradeInRecord extends Model
     public function salesOrder(): BelongsTo
     {
         return $this->belongsTo(SalesOrder::class, 'sales_order_id');
+    }
+
+    public function inboundProcurement(): BelongsTo
+    {
+        return $this->belongsTo(VehicleInboundProcurement::class, 'inbound_procurement_id');
     }
 }
 

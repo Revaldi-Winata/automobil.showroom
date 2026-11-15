@@ -12,6 +12,7 @@ interface AuthContextType {
   register: (payload: any) => Promise<void>;
   logout: () => void;
   demoLogin: (role: UserRole) => Promise<void>;
+  updateUser: (updatedUser: User) => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -22,9 +23,10 @@ export const DEMO_USERS: Record<UserRole, { email: string; name: string }> = {
   MANAGEMENT: { email: 'management@automobil.com', name: 'Bambang Soedirgo (Direksi)' },
   SALES_MANAGER: { email: 'sales.manager@automobil.com', name: 'Hendrawan Wijaya (Sales Mgr)' },
   SALES: { email: 'sales@automobil.com', name: 'Rian Pratama (Sales)' },
-  INVENTORY_STAFF: { email: 'inventory@automobil.com', name: 'Bagus Prasetyo (Inventory)' },
-  FINANCE_STAFF: { email: 'finance@automobil.com', name: 'Siti Nurhaliza (Finance)' },
-  WORKSHOP_STAFF: { email: 'workshop@automobil.com', name: 'Agus Santoso (Chief Mechanic)' },
+  INVENTORY_STAFF: { email: 'inventory@automobil.com', name: 'Bagus Prasetyo (Inventory Mobil)' },
+  SPARE_PART_STAFF: { email: 'sparepart@automobil.com', name: 'Dedi Kurniawan (Gudang Sparepart)' },
+  FINANCE_STAFF: { email: 'finance@automobil.com', name: 'Siti Nurhaliza (Finance & Kasir)' },
+  WORKSHOP_STAFF: { email: 'workshop@automobil.com', name: 'Agus Santoso (SA / Bengkel)' },
   CUSTOMER: { email: 'customer@automobil.com', name: 'Ahmad Zulkarnain (Customer)' },
 };
 
@@ -86,6 +88,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     localStorage.removeItem('automobil-user');
   };
 
+  const updateUser = (updatedUser: User) => {
+    setUser(updatedUser);
+    localStorage.setItem('automobil-user', JSON.stringify(updatedUser));
+  };
+
   return (
     <AuthContext.Provider
       value={{
@@ -98,6 +105,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         register,
         logout,
         demoLogin,
+        updateUser,
       }}
     >
       {children}

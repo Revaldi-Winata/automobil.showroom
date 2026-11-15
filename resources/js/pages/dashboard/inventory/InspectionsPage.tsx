@@ -23,6 +23,7 @@ import {
   ClipboardCheck,
   Truck,
   MoreHorizontal,
+  Filter,
 } from 'lucide-react';
 
 export const InspectionsPage: React.FC = () => {
@@ -59,7 +60,7 @@ export const InspectionsPage: React.FC = () => {
   });
 
   // Telemetry Counts
-  const pendingCount = allItems.filter((i) => !i.latestInspectionGrade && i.stage !== 'REJECTED').length;
+  const pendingCount = allItems.filter((i) => (i.inspectionStatus ?? (i.latestInspectionGrade ? 'COMPLETED' : 'PENDING')) === 'PENDING' && (i.approvalStatus ?? i.stage) !== 'REJECTED').length;
   const gradeACount = allItems.filter((i) => i.latestInspectionGrade === 'GRADE_A').length;
   const gradeBCount = allItems.filter((i) => i.latestInspectionGrade === 'GRADE_B').length;
   const repairNeededCount = allItems.filter((i) => i.latestInspectionGrade === 'GRADE_C' || i.latestInspectionGrade === 'GRADE_D').length;
@@ -71,15 +72,15 @@ export const InspectionsPage: React.FC = () => {
   const getGradeBadge = (grade?: string | null) => {
     switch (grade) {
       case 'GRADE_A':
-        return <Badge className="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 text-[10px] font-mono">GRADE A (Sempurna)</Badge>;
+        return <Badge className="bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px] font-mono select-text">GRADE A (Sempurna)</Badge>;
       case 'GRADE_B':
-        return <Badge className="bg-blue-500/15 text-blue-600 dark:text-blue-400 border-blue-500/30 text-[10px] font-mono">GRADE B (Minor Baret)</Badge>;
+        return <Badge className="bg-blue-50 text-blue-700 border-blue-200 text-[10px] font-mono select-text">GRADE B (Minor Baret)</Badge>;
       case 'GRADE_C':
-        return <Badge className="bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30 text-[10px] font-mono">GRADE C (Perlu Rekondisi)</Badge>;
+        return <Badge className="bg-amber-50 text-amber-700 border-amber-200 text-[10px] font-mono select-text">GRADE C (Perlu Rekondisi)</Badge>;
       case 'GRADE_D':
-        return <Badge className="bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/30 text-[10px] font-mono">GRADE D (Mayor/Ditolak)</Badge>;
+        return <Badge className="bg-rose-50 text-rose-700 border-rose-200 text-[10px] font-mono select-text">GRADE D (Mayor/Ditolak)</Badge>;
       default:
-        return <Badge variant="outline" className="text-[10px] text-amber-600 font-mono">MENUNGGU CEK FISIK</Badge>;
+        return <Badge className="bg-amber-50 text-amber-700 border-amber-200 text-[10px] font-mono select-text">MENUNGGU CEK FISIK</Badge>;
     }
   };
 
@@ -158,8 +159,11 @@ export const InspectionsPage: React.FC = () => {
           </div>
 
           <Select value={gradeFilter} onValueChange={setGradeFilter}>
-            <SelectTrigger className="w-[180px] h-9 text-xs rounded-[8px] bg-background border-border/70">
-              <SelectValue placeholder="Predikat Grade" />
+            <SelectTrigger className="w-[185px] h-9 text-xs rounded-[8px] bg-background border-border/70">
+              <div className="flex items-center gap-1.5 truncate">
+                <Filter className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                <SelectValue placeholder="Predikat Grade" />
+              </div>
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="ALL">Semua Predikat</SelectItem>

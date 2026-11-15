@@ -23,6 +23,21 @@ class Customer extends Model
         'classification',
     ];
 
+    protected $appends = [
+        'fullName',
+        'identityNumber',
+    ];
+
+    public function getFullNameAttribute(): ?string
+    {
+        return $this->attributes['full_name'] ?? null;
+    }
+
+    public function getIdentityNumberAttribute(): ?string
+    {
+        return $this->attributes['identity_number'] ?? null;
+    }
+
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class, 'user_id');

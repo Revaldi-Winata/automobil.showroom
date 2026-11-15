@@ -22,6 +22,7 @@ import {
   Clock,
   FileCheck2,
   MoreHorizontal,
+  Filter,
 } from 'lucide-react';
 
 export const ApprovalsPage: React.FC = () => {
@@ -51,35 +52,37 @@ export const ApprovalsPage: React.FC = () => {
       item.modelName.toLowerCase().includes(s) ||
       (item.vendorName && item.vendorName.toLowerCase().includes(s));
 
+    const approvalStatus = item.approvalStatus ?? (item.stage === 'APPROVED' ? 'APPROVED' : item.stage === 'REJECTED' ? 'REJECTED' : 'PENDING');
     const matchDecision =
       decisionFilter === 'ALL' ||
-      (decisionFilter === 'PENDING' && item.stage === 'PENDING_APPROVAL') ||
-      (decisionFilter === 'APPROVED' && item.stage === 'APPROVED') ||
-      (decisionFilter === 'REJECTED' && item.stage === 'REJECTED');
+      (decisionFilter === 'PENDING' && approvalStatus === 'PENDING') ||
+      (decisionFilter === 'APPROVED' && approvalStatus === 'APPROVED') ||
+      (decisionFilter === 'REJECTED' && approvalStatus === 'REJECTED');
 
     return matchSearch && matchDecision;
   });
 
   // Telemetry Counts
-  const pendingCount = allItems.filter((i) => i.stage === 'PENDING_APPROVAL').length;
-  const approvedCount = allItems.filter((i) => i.stage === 'APPROVED').length;
-  const rejectedCount = allItems.filter((i) => i.stage === 'REJECTED').length;
+  const pendingCount = allItems.filter((i) => (i.approvalStatus ?? (i.stage === 'APPROVED' || i.stage === 'REJECTED' ? i.stage : 'PENDING')) === 'PENDING').length;
+  const approvedCount = allItems.filter((i) => (i.approvalStatus ?? i.stage) === 'APPROVED').length;
+  const rejectedCount = allItems.filter((i) => (i.approvalStatus ?? i.stage) === 'REJECTED').length;
 
   const handleOpenApproval = (item: VehicleProcurementItem) => {
     setSelectedItem(item);
     setApprovalModalOpen(true);
   };
 
-  const getStageBadge = (stage: string) => {
-    switch (stage) {
-      case 'PENDING_APPROVAL':
-        return <Badge className="bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30 text-[10px] font-mono font-medium">PENDING_APPROVAL</Badge>;
+  const getStageBadge = (item: VehicleProcurementItem) => {
+    const status = item.approvalStatus ?? (item.stage === 'APPROVED' ? 'APPROVED' : item.stage === 'REJECTED' ? 'REJECTED' : 'PENDING');
+    switch (status) {
+      case 'PENDING':
+        return <Badge className="bg-amber-50 text-amber-700 border-amber-200 text-[10px] font-mono font-medium select-text">PENDING</Badge>;
       case 'APPROVED':
-        return <Badge className="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 text-[10px] font-mono font-medium">APPROVED</Badge>;
+        return <Badge className="bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px] font-mono font-medium select-text">APPROVED</Badge>;
       case 'REJECTED':
-        return <Badge className="bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/30 text-[10px] font-mono font-medium">REJECTED</Badge>;
+        return <Badge className="bg-rose-50 text-rose-700 border-rose-200 text-[10px] font-mono font-medium select-text">REJECTED</Badge>;
       default:
-        return <Badge variant="outline" className="text-[10px] font-mono">{stage}</Badge>;
+        return <Badge variant="outline" className="text-[10px] font-mono select-text">{status}</Badge>;
     }
   };
 
@@ -147,8 +150,11 @@ export const ApprovalsPage: React.FC = () => {
           </div>
 
           <Select value={decisionFilter} onValueChange={setDecisionFilter}>
-            <SelectTrigger className="w-[180px] h-9 text-xs rounded-[8px] bg-background border-border/70">
-              <SelectValue placeholder="Status Persetujuan" />
+            <SelectTrigger className="w-[185px] h-9 text-xs rounded-[8px] bg-background border-border/70">
+              <div className="flex items-center gap-1.5 truncate">
+                <Filter className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                <SelectValue placeholder="Status Persetujuan" />
+              </div>
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="ALL">Semua Status</SelectItem>
@@ -229,13 +235,38 @@ export const ApprovalsPage: React.FC = () => {
                   </TableCell>
 
                   <TableCell>
-                    {item.latestInspectionGrade ? (
-                      <Badge className="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 text-[10px] font-mono rounded-[4px]">
-                        {item.latestInspectionGrade}
-                      </Badge>
-                    ) : (
-                      <span className="text-xs text-amber-600 font-mono">Belum Cek Fisik</span>
-                    )}
+                    <div className="flex flex-col gap-1">
+                      <div className="flex items-center gap-1">
+                        <Badge
+                          className={
+                            item.adminStatus === 'COMPLETE'
+                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px] font-mono select-text'
+                              : 'bg-amber-50 text-amber-700 border-amber-200 text-[10px] font-mono select-text'
+                          }
+                        >
+                          Admin: {item.adminStatus ?? 'DRAFT'}
+                        </Badge>
+                        <Badge
+                          className={
+                            item.inspectionStatus === 'COMPLETED'
+                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px] font-mono select-text'
+                              : 'bg-amber-50 text-amber-700 border-amber-200 text-[10px] font-mono select-text'
+                          }
+                        >
+                          Inspeksi: {item.inspectionStatus ?? 'PENDING'}
+                        </Badge>
+                      </div>
+                      {item.hasDiscrepancy && (
+                        <Badge className="bg-amber-50 text-amber-700 border-amber-200 text-[10px] w-fit select-text">
+                          Selisih Kedatangan
+                        </Badge>
+                      )}
+                      {item.latestInspectionGrade && (
+                        <span className="text-[11px] font-mono text-muted-foreground">
+                          Grade: <strong className="text-foreground">{item.latestInspectionGrade}</strong>
+                        </span>
+                      )}
+                    </div>
                   </TableCell>
 
                   <TableCell className="whitespace-nowrap">
@@ -248,7 +279,7 @@ export const ApprovalsPage: React.FC = () => {
                   </TableCell>
 
                   <TableCell>
-                    {getStageBadge(item.stage)}
+                    {getStageBadge(item)}
                   </TableCell>
 
                   <TableCell className="text-center w-12">

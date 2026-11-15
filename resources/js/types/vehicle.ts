@@ -1,8 +1,13 @@
 export type VehicleStatus = 'AVAILABLE' | 'RESERVED' | 'SOLD' | 'INACTIVE';
+export type VehicleOwnershipType = 'DEALER_OWNED' | 'TRADE_IN' | 'CONSIGNMENT';
+export type AdminMenuStatus = 'DRAFT' | 'COMPLETE';
+export type InspectionMenuStatus = 'PENDING' | 'COMPLETED';
+export type ApprovalMenuStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
 export type TransmissionType = 'MANUAL' | 'AUTOMATIC' | 'CVT' | 'DUAL_CLUTCH';
 export type FuelType = 'PETROL' | 'DIESEL' | 'HYBRID' | 'ELECTRIC';
 export type VehicleConditionType = 'BRAND_NEW' | 'USED_CERTIFIED';
 export type ProcurementType = 'BRAND_NEW_FACTORY' | 'USED_DIRECT_BUY' | 'USED_TRADE_IN' | 'CONSIGNMENT';
+export type ProcurementPaymentStatus = 'UNPAID' | 'DP_PAID' | 'PAID' | 'SETTLED_VIA_TRADE_IN' | 'CONSIGNMENT_PAY_ON_SOLD';
 export type ProcurementStage =
   | 'PRE_ADMIN_DRAFT'
   | 'PRE_ADMIN_VERIFIED'
@@ -99,6 +104,7 @@ export interface VehicleListItem {
   purchaseCost?: number;
   description?: string;
   isTradeInStock: boolean;
+  ownershipType?: VehicleOwnershipType;
   primaryPhoto?: string;
   brand: string;
   brandLogo?: string;
@@ -140,9 +146,27 @@ export interface VehicleFilterParams {
 export interface VehicleProcurementItem {
   id: number;
   ticketNumber: string;
+  doReferenceNumber?: string;
   procurementType: ProcurementType;
   conditionType: VehicleConditionType;
+  paymentStatus?: ProcurementPaymentStatus;
+  dpAmount?: number;
+  vendorBankAccount?: string;
   stage: ProcurementStage;
+  adminStatus?: AdminMenuStatus;
+  inspectionStatus?: InspectionMenuStatus;
+  approvalStatus?: ApprovalMenuStatus;
+  hasDiscrepancy?: boolean;
+  arrivalDiscrepancyNotes?: string;
+  consignmentContract?: {
+    id: number;
+    consignorName: string;
+    consignorPhone: string;
+    agreedOwnerPayout: number;
+    commissionType: 'PERCENTAGE' | 'FIXED';
+    commissionValue: number;
+    status: string;
+  };
   vendorName: string;
   vendorContactPhone?: string;
   scheduledArrivalDate?: string;

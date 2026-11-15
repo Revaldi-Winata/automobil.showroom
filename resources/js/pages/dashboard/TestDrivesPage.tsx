@@ -1,15 +1,18 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useToast } from '../../context/ToastContext';
 import { testDriveApi } from '../../services/api';
 import { TestDriveItem, TestDriveStatus } from '../../types/sales';
 import { CreateTestDriveModal } from '../../components/test-drives/CreateTestDriveModal';
 import { ConfirmOrRescheduleModal } from '../../components/test-drives/ConfirmOrRescheduleModal';
 import { CompleteTestDriveDialog } from '../../components/test-drives/CompleteTestDriveDialog';
+import { StartTestDriveModal } from '../../components/test-drives/StartTestDriveModal';
 import { Card, CardContent } from '../../components/ui/card';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Badge } from '../../components/ui/badge';
+import { Tabs, TabsList, TabsTrigger } from '../../components/ui/tabs';
 import {
   Table,
   TableHeader,
@@ -26,6 +29,19 @@ import {
   DropdownMenuSeparator,
 } from '../../components/ui/dropdown-menu';
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '../../components/ui/select';
+import { Calendar as CalendarPicker } from '../../components/ui/calendar';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '../../components/ui/popover';
+import {
   Calendar,
   Clock,
   Car,
@@ -35,12 +51,16 @@ import {
   CheckCircle2,
   CalendarCheck,
   MoreVertical,
-  RefreshCw,
   Plus,
   User,
   MessageSquare,
+  Filter,
+  X,
+  Calendar as CalendarIcon,
+  Play,
+  UserCheck,
 } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 
 /**
  * Halaman Manajemen Jadwal Test Drive Backoffice (/dashboard/test-drives).
@@ -50,16 +70,80 @@ import { useNavigate } from 'react-router-dom';
 export const TestDrivesPage: React.FC = () => {
   const { t, language } = useLanguage();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
 
-  const [statusFilter, setStatusFilter] = useState<string>('ALL');
+  const urlStatus = searchParams.get('status');
+  const [statusFilter, setStatusFilter] = useState<string>(urlStatus || 'ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [dateFilter, setDateFilter] = useState<string>('');
+  const [isCalendarOpen, setIsCalendarOpen] = useState<boolean>(false);
+
+  // Parse dateFilter (YYYY-MM-DD) ke objek Date tanpa offset timezone
+  const selectedDateObj = useMemo(() => {
+    if (!dateFilter) return undefined;
+    const parts = dateFilter.split('-');
+    if (parts.length === 3) {
+      return new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
+    }
+    return undefined;
+  }, [dateFilter]);
+
+  // Label tampilan tombol kalender
+  const formattedDateLabel = useMemo(() => {
+    if (!selectedDateObj) return 'Pilih Tanggal';
+    return new Intl.DateTimeFormat(language === 'id' ? 'id-ID' : 'en-US', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    }).format(selectedDateObj);
+  }, [selectedDateObj, language]);
+
+  // Sinkronisasi state filter ketika parameter query status di URL berubah
+  useEffect(() => {
+    if (urlStatus) {
+      setStatusFilter(urlStatus);
+    } else {
+      setStatusFilter('ALL');
+    }
+  }, [urlStatus]);
+
+  const handleStatusChange = (newStatus: string) => {
+    setStatusFilter(newStatus);
+    const newParams = new URLSearchParams(searchParams);
+    if (newStatus === 'ALL') {
+      newParams.delete('status');
+    } else {
+      newParams.set('status', newStatus);
+    }
+    setSearchParams(newParams, { replace: true });
+  };
+
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
 
   // State Dialog & Modal
+  const [activeViewTab, setActiveViewTab] = useState<'schedule' | 'logs'>('schedule');
   const [isCreateModalOpen, setIsCreateModalOpen] = useState<boolean>(false);
   const [isConfirmModalOpen, setIsConfirmModalOpen] = useState<boolean>(false);
+  const [isStartModalOpen, setIsStartModalOpen] = useState<boolean>(false);
   const [isCompleteModalOpen, setIsCompleteModalOpen] = useState<boolean>(false);
   const [selectedTestDrive, setSelectedTestDrive] = useState<TestDriveItem | null>(null);
+
+  const claimMutation = useMutation({
+    mutationFn: (id: number) => testDriveApi.claimTestDrive(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['test-drives'] });
+      toast.success('Janji temu berhasil Anda klaim! Anda tercatat sebagai sales pendamping resmi.');
+    },
+    onError: (err: any) => {
+      toast.error(err.response?.data?.message || 'Gagal mengklaim janji temu.');
+    },
+  });
+
+  const handleOpenStart = (item: TestDriveItem) => {
+    setSelectedTestDrive(item);
+    setIsStartModalOpen(true);
+  };
 
   // Ambil daftar sesi test drive dari backend
   const {
@@ -77,7 +161,9 @@ export const TestDrivesPage: React.FC = () => {
       }),
   });
 
-  const testDrives: TestDriveItem[] = responseData?.data?.items || [];
+  const testDrives: TestDriveItem[] = Array.isArray(responseData?.data)
+    ? responseData.data
+    : responseData?.data?.items || [];
 
   const getVehicleLabel = (v?: any) => {
     if (!v) return '-';
@@ -147,82 +233,76 @@ export const TestDrivesPage: React.FC = () => {
     }
   };
 
-  // Badge status sesuai estetika Luxury Monochrome
+  // Badge status sesuai standar Clean Studio Slate (WCAG AAA Tinted Glass & Bahasa Indonesia)
   const renderStatusBadge = (status: TestDriveStatus) => {
     switch (status) {
       case 'CONFIRMED':
         return (
-          <Badge className="bg-emerald-950/40 text-emerald-400 border border-emerald-800/60 rounded-[8px] text-[10px] font-mono">
+          <Badge className="bg-blue-50 text-blue-700 border-blue-200 rounded-md text-[11px] font-sans select-text px-2 py-0.5 font-medium">
             <CheckCircle2 className="h-3 w-3 mr-1" />
-            {t('testDrives.status.CONFIRMED')}
+            Terkonfirmasi
+          </Badge>
+        );
+      case 'IN_PROGRESS':
+        return (
+          <Badge className="bg-blue-50 text-blue-700 border-blue-200 rounded-md text-[11px] font-sans select-text px-2 py-0.5 font-medium animate-pulse">
+            <Clock className="h-3 w-3 mr-1" />
+            Sedang Berjalan
           </Badge>
         );
       case 'REQUESTED':
         return (
-          <Badge className="bg-zinc-800 text-zinc-300 border border-zinc-700 rounded-[8px] text-[10px] font-mono">
+          <Badge className="bg-amber-50 text-amber-700 border-amber-200 rounded-md text-[11px] font-sans select-text px-2 py-0.5 font-medium">
             <Clock className="h-3 w-3 mr-1" />
-            {t('testDrives.status.REQUESTED')}
+            Menunggu Konfirmasi
           </Badge>
         );
       case 'RESCHEDULED':
         return (
-          <Badge className="bg-amber-950/40 text-amber-400 border border-amber-800/60 rounded-[8px] text-[10px] font-mono">
+          <Badge className="bg-amber-50 text-amber-700 border-amber-200 rounded-md text-[11px] font-sans select-text px-2 py-0.5 font-medium">
             <CalendarCheck className="h-3 w-3 mr-1" />
-            {t('testDrives.status.RESCHEDULED')}
+            Jadwal Ulang
           </Badge>
         );
       case 'COMPLETED':
         return (
-          <Badge className="bg-blue-950/40 text-blue-400 border border-blue-800/60 rounded-[8px] text-[10px] font-mono">
+          <Badge className="bg-emerald-50 text-emerald-700 border-emerald-200 rounded-md text-[11px] font-sans select-text px-2 py-0.5 font-medium">
             <ShieldCheck className="h-3 w-3 mr-1" />
-            {t('testDrives.status.COMPLETED')}
+            Selesai
           </Badge>
         );
       case 'CANCELLED':
         return (
-          <Badge className="bg-rose-950/40 text-rose-400 border border-rose-800/60 rounded-[8px] text-[10px] font-mono">
+          <Badge className="bg-rose-50 text-rose-700 border-rose-200 rounded-md text-[11px] font-sans select-text px-2 py-0.5 font-medium">
             <AlertTriangle className="h-3 w-3 mr-1" />
-            {t('testDrives.status.CANCELLED')}
+            Dibatalkan
           </Badge>
         );
       default:
-        return <Badge variant="outline">{status}</Badge>;
+        return <Badge variant="outline" className="rounded-md select-text text-[11px] font-medium">{status}</Badge>;
     }
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* 1. Header & Quick Actions */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl md:text-2xl font-bold tracking-tight flex items-center gap-2">
-            <Calendar className="h-6 w-6 text-primary" />
-            {t('testDrives.title')}
+          <h1 className="text-xl font-bold tracking-tight text-foreground">
+            Uji Kendara (Test Drive)
           </h1>
-          <p className="text-xs text-muted-foreground mt-1 max-w-2xl leading-relaxed">
+          <p className="text-xs text-muted-foreground mt-0.5 max-w-2xl leading-relaxed">
             {t('testDrives.subtitle')}
           </p>
         </div>
 
         <div className="flex items-center gap-2.5">
           <Button
-            variant="outline"
-            size="sm"
-            onClick={() => refetch()}
-            disabled={isFetching}
-            className="rounded-[12px] text-xs h-9"
-          >
-            <RefreshCw
-              className={`h-3.5 w-3.5 mr-1.5 ${isFetching ? 'animate-spin' : ''}`}
-            />
-            {t('common.refresh')}
-          </Button>
-          <Button
             size="sm"
             onClick={() => setIsCreateModalOpen(true)}
-            className="rounded-[14px] text-xs font-semibold h-9 bg-zinc-800 hover:bg-zinc-700 text-zinc-100 shadow"
+            className="rounded-lg text-xs font-semibold h-9 px-3.5 bg-primary hover:bg-primary/90 text-primary-foreground shadow-xs flex items-center gap-1.5"
           >
-            <Plus className="h-4 w-4 mr-1.5" />
+            <Plus className="h-4 w-4" />
             {t('testDrives.scheduleNew')}
           </Button>
         </div>
@@ -230,106 +310,182 @@ export const TestDrivesPage: React.FC = () => {
 
       {/* 2. KPI Telemetry Cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5">
-        <Card className="rounded-[20px] bg-card border-border/80 p-4 shadow-sm">
+        <Card className="rounded-[14px] bg-card border border-border/80 p-4 shadow-xs">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-medium text-muted-foreground">
+            <span className="text-xs font-medium text-muted-foreground">
               {t('common.all')}
             </span>
             <Calendar className="h-4 w-4 text-muted-foreground" />
           </div>
-          <div className="text-2xl font-bold tracking-tight mt-2 text-foreground">
+          <div className="text-2xl font-bold font-mono tracking-tight mt-2 text-foreground select-text">
             {stats.total}
           </div>
         </Card>
 
-        <Card className="rounded-[20px] bg-card border-border/80 p-4 shadow-sm">
+        <Card className="rounded-[14px] bg-card border border-border/80 p-4 shadow-xs">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-medium text-muted-foreground">
+            <span className="text-xs font-medium text-muted-foreground">
               {t('testDrives.status.REQUESTED')}
             </span>
-            <Clock className="h-4 w-4 text-amber-500" />
+            <Clock className="h-4 w-4 text-amber-600" />
           </div>
-          <div className="text-2xl font-bold tracking-tight mt-2 text-amber-500">
+          <div className="text-2xl font-bold font-mono tracking-tight mt-2 text-amber-600 select-text">
             {stats.requested}
           </div>
         </Card>
 
-        <Card className="rounded-[20px] bg-card border-border/80 p-4 shadow-sm">
+        <Card className="rounded-[14px] bg-card border border-border/80 p-4 shadow-xs">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-medium text-muted-foreground">
+            <span className="text-xs font-medium text-muted-foreground">
               {t('testDrives.status.CONFIRMED')}
             </span>
-            <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+            <CheckCircle2 className="h-4 w-4 text-emerald-600" />
           </div>
-          <div className="text-2xl font-bold tracking-tight mt-2 text-emerald-500">
+          <div className="text-2xl font-bold font-mono tracking-tight mt-2 text-emerald-600 select-text">
             {stats.active}
           </div>
         </Card>
 
-        <Card className="rounded-[20px] bg-card border-border/80 p-4 shadow-sm">
+        <Card className="rounded-[14px] bg-card border border-border/80 p-4 shadow-xs">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-medium text-muted-foreground">
+            <span className="text-xs font-medium text-muted-foreground">
               {t('testDrives.status.COMPLETED')}
             </span>
-            <ShieldCheck className="h-4 w-4 text-blue-500" />
+            <ShieldCheck className="h-4 w-4 text-blue-600" />
           </div>
-          <div className="text-2xl font-bold tracking-tight mt-2 text-blue-500">
+          <div className="text-2xl font-bold font-mono tracking-tight mt-2 text-blue-600 select-text">
             {stats.completed}
           </div>
         </Card>
       </div>
 
+      {/* Tabs View Selector: Jadwal Aktif vs Log Riwayat Odometer/Insiden */}
+      <div className="flex items-center justify-between">
+        <Tabs value={activeViewTab} onValueChange={(v: any) => setActiveViewTab(v)}>
+          <TabsList className="h-9 rounded-[10px] bg-muted/60 p-1 border border-border/80">
+            <TabsTrigger
+              value="schedule"
+              className="text-xs rounded-md h-7 px-3 font-semibold data-[state=active]:bg-white data-[state=active]:text-foreground data-[state=active]:shadow-xs"
+            >
+              Jadwal & Sesi Aktif
+            </TabsTrigger>
+            <TabsTrigger
+              value="logs"
+              className="text-xs rounded-md h-7 px-3 font-semibold data-[state=active]:bg-white data-[state=active]:text-foreground data-[state=active]:shadow-xs"
+            >
+              Log Riwayat Odometer & Insiden
+            </TabsTrigger>
+          </TabsList>
+        </Tabs>
+      </div>
+
       {/* 3. Filter Controls & Search Bar */}
-      <Card className="rounded-[24px] bg-card border-border shadow-sm">
+      <Card className="rounded-[14px] bg-card border border-border/80 shadow-xs">
         <CardContent className="p-4 space-y-4">
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-            {/* Filter Pills */}
-            <div className="flex flex-wrap items-center gap-1.5">
-              {[
-                { key: 'ALL', label: t('common.all') },
-                { key: 'REQUESTED', label: t('testDrives.status.REQUESTED') },
-                { key: 'CONFIRMED', label: t('testDrives.status.CONFIRMED') },
-                { key: 'RESCHEDULED', label: t('testDrives.status.RESCHEDULED') },
-                { key: 'COMPLETED', label: t('testDrives.status.COMPLETED') },
-                { key: 'CANCELLED', label: t('testDrives.status.CANCELLED') },
-              ].map((pill) => (
-                <button
-                  key={pill.key}
-                  onClick={() => setStatusFilter(pill.key)}
-                  className={`px-3 py-1.5 rounded-[10px] text-xs font-semibold transition-all ${
-                    statusFilter === pill.key
-                      ? 'bg-zinc-800 text-zinc-100 dark:bg-zinc-800 dark:text-zinc-100 border border-zinc-700/80 shadow-sm'
-                      : 'bg-muted/50 text-muted-foreground hover:bg-muted hover:text-foreground'
-                  }`}
-                >
-                  {pill.label}
-                </button>
-              ))}
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+            {/* Input Pencarian di KIRI */}
+            <div className="relative w-full sm:w-80">
+              <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+              <Input
+                type="text"
+                placeholder={t('testDrives.searchPlaceholder')}
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="pl-9 h-9 text-xs rounded-lg"
+              />
             </div>
 
-            {/* Search & Date Input */}
-            <div className="flex items-center gap-2">
-              <div className="relative w-full sm:w-64">
-                <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-                <Input
-                  type="text"
-                  placeholder={t('testDrives.searchPlaceholder')}
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="pl-9 h-9 text-xs rounded-[12px]"
-                />
-              </div>
-              <Input
-                type="date"
-                value={dateFilter}
-                onChange={(e) => setDateFilter(e.target.value)}
-                className="w-36 h-9 text-xs rounded-[12px]"
-              />
+            {/* Filter Dropdown Status & Tanggal di KANAN */}
+            <div className="flex flex-wrap items-center gap-2">
+              <Select value={statusFilter} onValueChange={handleStatusChange}>
+                <SelectTrigger className="w-52 h-9 text-xs rounded-lg bg-background border-border/80">
+                  <div className="flex items-center gap-2">
+                    <Filter className="h-3.5 w-3.5 text-muted-foreground" />
+                    <SelectValue placeholder="Pilih Filter Status" />
+                  </div>
+                </SelectTrigger>
+                <SelectContent className="rounded-lg">
+                  <SelectItem value="ALL" className="text-xs">
+                    {t('common.all')}
+                  </SelectItem>
+                  <SelectItem value="REQUESTED" className="text-xs">
+                    {t('testDrives.status.REQUESTED')}
+                  </SelectItem>
+                  <SelectItem value="CONFIRMED" className="text-xs">
+                    {t('testDrives.status.CONFIRMED')}
+                  </SelectItem>
+                  <SelectItem value="RESCHEDULED" className="text-xs">
+                    {t('testDrives.status.RESCHEDULED')}
+                  </SelectItem>
+                  <SelectItem value="COMPLETED" className="text-xs">
+                    {t('testDrives.status.COMPLETED')}
+                  </SelectItem>
+                  <SelectItem value="CANCELLED" className="text-xs">
+                    {t('testDrives.status.CANCELLED')}
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+
+              {statusFilter !== 'ALL' && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => handleStatusChange('ALL')}
+                  className="h-9 px-2 text-xs text-muted-foreground hover:text-foreground rounded-lg"
+                >
+                  <X className="h-3.5 w-3.5 mr-1" />
+                  Reset
+                </Button>
+              )}
+
+              {/* Popover with Calendar Component */}
+              <Popover open={isCalendarOpen} onOpenChange={setIsCalendarOpen}>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant="outline"
+                    className="h-9 px-3 text-xs font-normal rounded-lg border-border/80 flex items-center gap-2 bg-background"
+                  >
+                    <CalendarIcon className="h-3.5 w-3.5 text-muted-foreground" />
+                    <span>{formattedDateLabel}</span>
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-2 rounded-[14px] border-border/80 shadow-lg" align="end">
+                  <CalendarPicker
+                    selected={selectedDateObj}
+                    onSelect={(d) => {
+                      if (d) {
+                        const y = d.getFullYear();
+                        const m = String(d.getMonth() + 1).padStart(2, '0');
+                        const day = String(d.getDate()).padStart(2, '0');
+                        setDateFilter(`${y}-${m}-${day}`);
+                      } else {
+                        setDateFilter('');
+                      }
+                      setIsCalendarOpen(false);
+                    }}
+                  />
+                  {dateFilter && (
+                    <div className="pt-2 border-t border-border/50 flex justify-end">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                          setDateFilter('');
+                          setIsCalendarOpen(false);
+                        }}
+                        className="text-xs h-7 text-muted-foreground hover:text-destructive"
+                      >
+                        Reset Tanggal
+                      </Button>
+                    </div>
+                  )}
+                </PopoverContent>
+              </Popover>
             </div>
           </div>
 
           {/* 4. Table of Test Drives */}
-          <div className="rounded-[16px] border border-border/80 overflow-hidden">
+          <div className="rounded-[10px] border border-border/80 overflow-hidden">
             <Table>
               <TableHeader className="bg-muted/40">
                 <TableRow>
@@ -418,13 +574,23 @@ export const TestDrivesPage: React.FC = () => {
                             <Car className="h-3.5 w-3.5 text-muted-foreground" />
                             {getVehicleLabel(item.vehicle)}
                           </span>
-                          <p className="text-[11px] text-muted-foreground">
-                            {item.vehicle?.color ? `Warna: ${item.vehicle.color}` : ''}
-                          </p>
-                          {item.vehicle?.plateNumber && (
-                            <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-muted text-muted-foreground border">
-                              {item.vehicle.plateNumber}
-                            </span>
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            {item.vehicle?.color && (
+                              <span className="text-[11px] text-muted-foreground">
+                                Warna: {item.vehicle.color}
+                              </span>
+                            )}
+                            {item.vehicle?.plateNumber && (
+                              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-zinc-100 text-zinc-800 border border-zinc-200">
+                                {item.vehicle.plateNumber}
+                              </span>
+                            )}
+                          </div>
+                          {item.hasConflictAlert && (
+                            <div className="flex items-center gap-1 text-[10px] font-semibold text-rose-700 bg-rose-50 px-2 py-0.5 rounded border border-rose-200 mt-1">
+                              <AlertTriangle className="h-3 w-3 shrink-0 text-rose-600" />
+                              <span>Unit telah di-booking pelanggan lain di showroom!</span>
+                            </div>
                           )}
                         </div>
                       </TableCell>
@@ -435,9 +601,14 @@ export const TestDrivesPage: React.FC = () => {
                           <span className="text-xs font-mono font-semibold text-foreground block">
                             {formatDateTime(item.scheduledDate)}
                           </span>
-                          {item.completedAt && (
-                            <span className="text-[10px] text-muted-foreground block">
-                              Selesai: {formatDateTime(item.completedAt)}
+                          {item.startOdometer !== null && item.startOdometer !== undefined && (
+                            <span className="text-[10px] font-mono text-zinc-600 block">
+                              KM Awal: {item.startOdometer} {item.endOdometer ? `-> Akhir: ${item.endOdometer} (+${item.endOdometer - item.startOdometer} KM)` : ''}
+                            </span>
+                          )}
+                          {item.postConditionStatus && (
+                            <span className={`text-[10px] font-medium block ${item.postConditionStatus === 'INSIDEN_RUSAK' ? 'text-rose-600 font-bold' : 'text-emerald-600'}`}>
+                              Kondisi: {item.postConditionStatus}
                             </span>
                           )}
                         </div>
@@ -446,15 +617,17 @@ export const TestDrivesPage: React.FC = () => {
                       {/* Assigned Sales Rep */}
                       <TableCell>
                         <div className="flex items-center gap-2">
-                          <div className="h-7 w-7 rounded-full bg-muted flex items-center justify-center text-muted-foreground text-[11px] font-bold">
+                          <div className="h-7 w-7 rounded-full bg-zinc-100 flex items-center justify-center text-zinc-600 text-[11px] font-bold">
                             <User className="h-3.5 w-3.5" />
                           </div>
                           <div className="text-xs">
                             <span className="font-medium text-foreground block">
-                              {item.assignedSales?.fullName || '-'}
+                              {item.assignedSales?.fullName || (
+                                <span className="text-amber-600 italic font-normal">Menunggu Klaim</span>
+                              )}
                             </span>
                             <span className="text-[10px] text-muted-foreground font-mono">
-                              {item.assignedSales?.email || ''}
+                              {item.assignedSales?.email || 'Antrean Pool'}
                             </span>
                           </div>
                         </div>
@@ -465,30 +638,54 @@ export const TestDrivesPage: React.FC = () => {
 
                       {/* Operational Actions */}
                       <TableCell className="text-right">
-                        <div className="flex items-center justify-end gap-1.5">
-                          {/* If REQUESTED: Show Confirm Schedule button */}
-                          {item.status === 'REQUESTED' && (
+                        <div className="flex items-center justify-end gap-1.5 flex-wrap">
+                          {/* If REQUESTED and no sales assigned: Claim Appointment */}
+                          {item.status === 'REQUESTED' && !item.assignedSalesId && (
+                            <Button
+                              size="sm"
+                              onClick={() => claimMutation.mutate(item.id)}
+                              disabled={claimMutation.isPending}
+                              className="h-8 rounded-[8px] text-[11px] font-semibold bg-zinc-900 hover:bg-zinc-800 text-white shadow flex items-center gap-1"
+                            >
+                              <UserCheck className="h-3 w-3" />
+                              Klaim Tamu
+                            </Button>
+                          )}
+
+                          {/* If REQUESTED and sales is assigned: Confirm Schedule */}
+                          {item.status === 'REQUESTED' && item.assignedSalesId && (
                             <Button
                               size="sm"
                               variant="outline"
                               onClick={() => handleOpenConfirm(item)}
-                              className="h-8 rounded-[10px] text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/10"
+                              className="h-8 rounded-[8px] text-[11px] font-semibold text-emerald-600 border-emerald-500/30 hover:bg-emerald-500/10 flex items-center gap-1"
                             >
-                              <CheckCircle2 className="h-3 w-3 mr-1" />
-                              {t('testDrives.btnConfirm')}
+                              <CheckCircle2 className="h-3 w-3" />
+                              Konfirmasi
                             </Button>
                           )}
 
-                          {/* If CONFIRMED or RESCHEDULED: Show Complete Session button */}
-                          {(item.status === 'CONFIRMED' ||
-                            item.status === 'RESCHEDULED') && (
+                          {/* If CONFIRMED or RESCHEDULED: Start Session (Input KM Awal) */}
+                          {(item.status === 'CONFIRMED' || item.status === 'RESCHEDULED') && (
+                            <Button
+                              size="sm"
+                              onClick={() => handleOpenStart(item)}
+                              className="h-8 rounded-[8px] text-[11px] font-semibold bg-blue-600 hover:bg-blue-700 text-white shadow flex items-center gap-1"
+                            >
+                              <Play className="h-3 w-3" />
+                              Mulai Sesi
+                            </Button>
+                          )}
+
+                          {/* If IN_PROGRESS: Complete Session (Input KM Akhir & Kondisi) */}
+                          {item.status === 'IN_PROGRESS' && (
                             <Button
                               size="sm"
                               onClick={() => handleOpenComplete(item)}
-                              className="h-8 rounded-[10px] text-[11px] font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow"
+                              className="h-8 rounded-[8px] text-[11px] font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow flex items-center gap-1"
                             >
-                              <CheckCircle2 className="h-3 w-3 mr-1" />
-                              {t('testDrives.btnComplete')}
+                              <CheckCircle2 className="h-3 w-3" />
+                              Selesai Uji
                             </Button>
                           )}
 
@@ -562,6 +759,12 @@ export const TestDrivesPage: React.FC = () => {
       <ConfirmOrRescheduleModal
         open={isConfirmModalOpen}
         onOpenChange={setIsConfirmModalOpen}
+        testDrive={selectedTestDrive}
+      />
+
+      <StartTestDriveModal
+        open={isStartModalOpen}
+        onOpenChange={setIsStartModalOpen}
         testDrive={selectedTestDrive}
       />
 

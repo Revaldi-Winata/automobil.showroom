@@ -8,6 +8,7 @@ use App\Models\VehicleInboundProcurement;
 use App\Services\VehicleProcurementService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class ProcurementsController extends Controller
 {
@@ -17,10 +18,31 @@ class ProcurementsController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $query = VehicleInboundProcurement::with(['variant.model.brand', 'officeStaff', 'managerApprover']);
+        $query = VehicleInboundProcurement::with([
+            'variant.model.brand',
+            'officeStaff',
+            'managerApprover',
+            'consignmentContract',
+        ]);
 
         if ($request->filled('stage')) {
             $query->where('stage', $request->query('stage'));
+        }
+
+        if ($request->filled('adminStatus')) {
+            $query->where('admin_status', $request->query('adminStatus'));
+        }
+
+        if ($request->filled('inspectionStatus')) {
+            $query->where('inspection_status', $request->query('inspectionStatus'));
+        }
+
+        if ($request->filled('approvalStatus')) {
+            $query->where('approval_status', $request->query('approvalStatus'));
+        }
+
+        if ($request->filled('hasDiscrepancy')) {
+            $query->where('has_discrepancy', filter_var($request->query('hasDiscrepancy'), FILTER_VALIDATE_BOOLEAN));
         }
 
         if ($request->filled('procurementType')) {
@@ -76,6 +98,8 @@ class ProcurementsController extends Controller
             'inspectionOrder.items',
             'photos.uploadedBy',
             'createdVehicle',
+            'consignmentContract',
+            'tradeInRecord',
         ])->findOrFail($id);
 
         return response()->json([
@@ -89,42 +113,90 @@ class ProcurementsController extends Controller
     {
         $validated = $request->validate([
             'procurementType' => 'required|in:BRAND_NEW_FACTORY,USED_DIRECT_BUY,USED_TRADE_IN,CONSIGNMENT',
+            'doReferenceNumber' => 'nullable|string|max:100',
             'vendorName' => 'required|string|max:150',
             'vendorContactPhone' => 'nullable|string|max:30',
+            'vendorBankAccount' => 'nullable|string|max:150',
             'towingExpeditionName' => 'nullable|string|max:100',
             'towingPlateNumber' => 'nullable|string|max:20',
             'towingDriverName' => 'nullable|string|max:100',
             'towingDriverPhone' => 'nullable|string|max:30',
             'scheduledArrivalDate' => 'required|date',
-            'variantId' => 'required|exists:vehicle_variants,id',
-            'vin' => 'required|string|max:50',
-            'engineNumber' => 'required|string|max:50',
+            'variantId' => 'nullable|exists:vehicle_variants,id',
+            'brandName' => 'required_without:variantId|nullable|string|max:100',
+            'modelName' => 'required_without:variantId|nullable|string|max:100',
+            'category' => 'nullable|string|max:50',
+            'variantName' => 'nullable|string|max:100',
+            'engineCapacity' => 'nullable|integer',
+            'transmission' => 'nullable|in:MANUAL,AUTOMATIC,CVT,DUAL_CLUTCH',
+            'fuelType' => 'nullable|in:PETROL,DIESEL,HYBRID,ELECTRIC',
+            'seatCapacity' => 'nullable|integer',
+            'vin' => [
+                'required',
+                'string',
+                'max:50',
+                'unique:vehicles,vin',
+                Rule::unique('vehicle_inbound_procurements', 'vin')->where(fn ($q) => $q->where('approval_status', '!=', 'REJECTED')),
+            ],
+            'engineNumber' => [
+                'required',
+                'string',
+                'max:50',
+                'unique:vehicles,engine_number',
+                Rule::unique('vehicle_inbound_procurements', 'engine_number')->where(fn ($q) => $q->where('approval_status', '!=', 'REJECTED')),
+            ],
             'color' => 'required|string|max:50',
             'manufactureYear' => 'required|integer',
             'plateNumber' => 'nullable|string|max:20',
             'conditionType' => 'required|in:BRAND_NEW,USED_CERTIFIED',
             'expectedOdometer' => 'nullable|integer',
-            'purchaseCost' => 'required|numeric',
-            'estimatedRepairCost' => 'nullable|numeric',
-            'targetSellingPrice' => 'required|numeric',
+            'purchaseCost' => 'required_unless:procurementType,CONSIGNMENT|nullable|numeric|min:0',
+            'estimatedRepairCost' => 'nullable|numeric|min:0',
+            'targetSellingPrice' => 'nullable|numeric|min:0',
+            'paymentStatus' => 'nullable|in:UNPAID,DP_PAID,PAID,SETTLED_VIA_TRADE_IN,CONSIGNMENT_PAY_ON_SOLD',
+            'dpAmount' => 'nullable|numeric|min:0',
+            'tradeInRecordId' => 'nullable|exists:trade_in_records,id',
             'bpkbStatus' => 'nullable|in:IN_HAND,LEASING_COLLATERAL,IN_PROCESS',
             'stnkStatus' => 'nullable|in:ACTIVE,EXPIRED,BLOCKED',
+            'taxExpiryDate' => 'nullable|date',
+            'plateExpiryYear' => 'nullable|integer',
             'hasFakturOriginal' => 'nullable|boolean',
             'hasFormA' => 'nullable|boolean',
             'hasSpareKey' => 'nullable|boolean',
             'hasServiceBook' => 'nullable|boolean',
+            'adminStatus' => 'nullable|in:DRAFT,COMPLETE',
+            // Optional Consignment Fields
+            'consignorName' => 'required_if:procurementType,CONSIGNMENT|nullable|string|max:150',
+            'consignorPhone' => 'required_if:procurementType,CONSIGNMENT|nullable|string|max:30',
+            'consignorIdNumber' => 'nullable|string|max:50',
+            'consignorBankAccount' => 'nullable|string|max:150',
+            'agreedOwnerPayout' => 'nullable|numeric',
+            'commissionType' => 'nullable|in:PERCENTAGE,FIXED',
+            'commissionValue' => 'nullable|numeric',
+            'contractStartDate' => 'nullable|date',
+            'contractEndDate' => 'nullable|date',
         ]);
 
         $data = [
             'procurement_type' => $validated['procurementType'],
+            'do_reference_number' => $validated['doReferenceNumber'] ?? null,
             'vendor_name' => $validated['vendorName'],
             'vendor_contact_phone' => $validated['vendorContactPhone'] ?? null,
+            'vendor_bank_account' => $validated['vendorBankAccount'] ?? null,
             'towing_expedition_name' => $validated['towingExpeditionName'] ?? null,
             'towing_plate_number' => $validated['towingPlateNumber'] ?? null,
             'towing_driver_name' => $validated['towingDriverName'] ?? null,
             'towing_driver_phone' => $validated['towingDriverPhone'] ?? null,
             'scheduled_arrival_date' => $validated['scheduledArrivalDate'],
-            'variant_id' => $validated['variantId'],
+            'variant_id' => $validated['variantId'] ?? null,
+            'brand_name' => $validated['brandName'] ?? null,
+            'model_name' => $validated['modelName'] ?? null,
+            'category' => $validated['category'] ?? 'MPV',
+            'variant_name' => $validated['variantName'] ?? 'Standard',
+            'engine_capacity' => $validated['engineCapacity'] ?? 1500,
+            'transmission' => $validated['transmission'] ?? 'AUTOMATIC',
+            'fuel_type' => $validated['fuelType'] ?? 'PETROL',
+            'seat_capacity' => $validated['seatCapacity'] ?? 5,
             'vin' => $validated['vin'],
             'engine_number' => $validated['engineNumber'],
             'color' => $validated['color'],
@@ -132,18 +204,39 @@ class ProcurementsController extends Controller
             'plate_number' => $validated['plateNumber'] ?? null,
             'condition_type' => $validated['conditionType'],
             'expected_odometer' => $validated['expectedOdometer'] ?? 0,
-            'purchase_cost' => $validated['purchaseCost'],
+            'purchase_cost' => $validated['procurementType'] === 'CONSIGNMENT' ? 0 : ($validated['purchaseCost'] ?? 0),
             'estimated_repair_cost' => $validated['estimatedRepairCost'] ?? 0,
-            'target_selling_price' => $validated['targetSellingPrice'],
+            'target_selling_price' => $validated['targetSellingPrice'] ?? 0,
+            'payment_status' => $validated['paymentStatus'] ?? null,
+            'dp_amount' => $validated['dpAmount'] ?? 0,
+            'trade_in_record_id' => $validated['tradeInRecordId'] ?? null,
             'bpkb_status' => $validated['bpkbStatus'] ?? 'IN_HAND',
             'stnk_status' => $validated['stnkStatus'] ?? 'ACTIVE',
+            'tax_expiry_date' => $validated['taxExpiryDate'] ?? null,
+            'plate_expiry_year' => $validated['plateExpiryYear'] ?? null,
             'has_faktur_original' => $validated['hasFakturOriginal'] ?? true,
             'has_form_a' => $validated['hasFormA'] ?? false,
             'has_spare_key' => $validated['hasSpareKey'] ?? true,
             'has_service_book' => $validated['hasServiceBook'] ?? true,
+            'admin_status' => $validated['adminStatus'] ?? 'COMPLETE',
         ];
 
-        $procurement = $this->procurementService->createProcurement($data, $request->user());
+        $consignmentData = null;
+        if ($validated['procurementType'] === 'CONSIGNMENT') {
+            $consignmentData = [
+                'consignor_name' => $validated['consignorName'] ?? $validated['vendorName'],
+                'consignor_phone' => $validated['consignorPhone'] ?? ($validated['vendorContactPhone'] ?? '-'),
+                'consignor_id_number' => $validated['consignorIdNumber'] ?? null,
+                'consignor_bank_account' => $validated['consignorBankAccount'] ?? null,
+                'agreed_owner_payout' => $validated['agreedOwnerPayout'] ?? $validated['purchaseCost'],
+                'commission_type' => $validated['commissionType'] ?? 'PERCENTAGE',
+                'commission_value' => $validated['commissionValue'] ?? 0,
+                'contract_start_date' => $validated['contractStartDate'] ?? null,
+                'contract_end_date' => $validated['contractEndDate'] ?? null,
+            ];
+        }
+
+        $procurement = $this->procurementService->createProcurement($data, $request->user(), $consignmentData);
 
         return response()->json([
             'success' => true,
@@ -185,6 +278,8 @@ class ProcurementsController extends Controller
             'isFloodFree' => 'nullable|boolean',
             'actualOdometer' => 'nullable|integer',
             'generalNotes' => 'nullable|string',
+            'hasDiscrepancy' => 'nullable|boolean',
+            'arrivalDiscrepancyNotes' => 'nullable|string',
             'items' => 'required|array',
             'items.*.category' => 'required|in:CHASSIS_VIN_STAMP,BODY_EXTERIOR,INTERIOR_CABIN,ENGINE_BAY,SUSPENSION_BRAKE,ELECTRICAL_KEYS',
             'items.*.title' => 'required|string|max:150',
@@ -209,6 +304,8 @@ class ProcurementsController extends Controller
             'is_flood_free' => $validated['isFloodFree'] ?? true,
             'actual_odometer' => $validated['actualOdometer'] ?? null,
             'general_notes' => $validated['generalNotes'] ?? null,
+            'has_discrepancy' => $validated['hasDiscrepancy'] ?? false,
+            'arrival_discrepancy_notes' => $validated['arrivalDiscrepancyNotes'] ?? null,
             'items' => $items,
         ];
 
