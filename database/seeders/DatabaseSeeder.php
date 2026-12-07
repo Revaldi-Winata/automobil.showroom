@@ -26,8 +26,6 @@ class DatabaseSeeder extends Seeder
         // 1. Matikan Foreign Key Checks untuk membersihkan data lama secara bersih
         Schema::disableForeignKeyConstraints();
 
-        DB::table('ai_chat_messages')->delete();
-        DB::table('ai_chat_sessions')->delete();
         DB::table('spare_part_stock_histories')->delete();
         DB::table('work_order_parts')->delete();
         DB::table('work_orders')->delete();
@@ -38,6 +36,7 @@ class DatabaseSeeder extends Seeder
         DB::table('refunds')->delete();
         DB::table('payments')->delete();
         DB::table('financing_applications')->delete();
+        DB::table('leasing_providers')->delete();
         DB::table('trade_in_records')->delete();
         DB::table('sales_orders')->delete();
         DB::table('quotations')->delete();
@@ -585,5 +584,56 @@ class DatabaseSeeder extends Seeder
             'status' => 'PENDING_VERIFICATION',
             'paid_at' => now()->subHours(1),
         ]);
+
+        // Seeder Pesan Masuk Web & Showroom Inquiry Bridge
+        $this->call(WebChatSeeder::class);
+
+        // Seeder Prospek & Pipeline Tamu Showroom (CRM)
+        $this->call(CrmPipelineSeeder::class);
+
+        // Seeder Data Analitik CRM (8 Prospek & 8 Follow-Up lintas saluran & status)
+        $this->call(CrmAnalyticsSeeder::class);
+
+        // Seeder Jadwal Kontak & Follow-Up CRM
+        $this->call(FollowUpSeeder::class);
+
+        // Seeder Jadwal Uji Kendara (Test Drive)
+        $this->call(TestDriveSeeder::class);
+
+        // Seeder Surat Penawaran Harga (Quotations)
+        $this->call(QuotationSeeder::class);
+
+        // Seeder Modul Gudang Suku Cadang (Inventaris, Mutasi, dan Valuasi)
+        $this->call(SparePartSeeder::class);
+
+        // Seeder Modul Inventaris Showroom (Pengadaan, Inspeksi, Stok)
+        $this->call(InventoryShowroomSeeder::class);
+
+        // Seeder Modul Serah Terima & Garansi (BASTK, Garansi, Pengingat Servis)
+        $this->call(AfterSalesSeeder::class);
+
+        // Seeder Direktori Pelanggan & Mobil Idaman (CRM)
+        $this->call(CustomerSeeder::class);
+
+        // Seeder 8 Skenario Kasir Showroom (Transfer Bank Tunggal & Bukti Mutasi)
+        $this->call(ShowroomCashierSeeder::class);
+
+        // Seeder 8 Skenario Kasir Workshop (5 Servis SPK + 3 Sparepart OTC)
+        $this->call(WorkshopCashierSeeder::class);
+
+        // Seeder 5 Mitra Leasing & 8 Aplikasi Leasing Lintas Status
+        $this->call(LeasingSeeder::class);
+
+        // Seeder 8 Skenario Tukar Tambah (Trade-In Appraisal & Modul 01 Bridge)
+        $this->call(TradeInSeeder::class);
+
+        // Seeder 8 Skenario Log Transaksi Kasir (Audit Read-Only Lintas Divisi)
+        $this->call(CashierLogsSeeder::class);
+
+        // Seeder Operasional Harian Dashboard RBAC (8 Skenario Lintas Role)
+        $this->call(DashboardOverviewSeeder::class);
+
+        // Seeder 6 Skenario Lengkap Customer Portal Dashboard
+        $this->call(CustomerPortalSeeder::class);
     }
 }

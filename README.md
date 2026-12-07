@@ -1,221 +1,222 @@
-# 🚗 AutoMobil - Enterprise Automotive Dealership & Workshop Management System
+<div align="center">
 
-Sistem Manajemen Dealer Otomotif dan Bengkel Terpadu (*Enterprise Automotive DMS & ERP*) berbasis **Laravel 11**, **React 19 + TypeScript**, **Tailwind CSS**, dan **MySQL**. Dirancang untuk menangani seluruh siklus operasional bisnis otomotif: mulai dari *Public Digital Showroom*, *CRM & Sales Pipeline*, *Manajemen Inventaris & Inspeksi Kendaraan*, *Test Drive*, *Finance & Kasir*, *Trade-In & Konsinyasi*, hingga *Aftersales, Bengkel (Workshop), & Suku Cadang*.
+# 🚗 AutoMobil
 
----
+**Satu platform open-source untuk menjalankan seluruh operasional dealer otomotif — dari Showroom Publik & Live Web Chat hingga Kasir, Bengkel, dan After-Sales.**
 
-## 🚀 Fitur Utama & Modul Sistem
+[![Tests](https://img.shields.io/badge/Tests-204%20Passed-22C55E?style=for-the-badge&logo=phpunit&logoColor=white)](#5--struktur--pengujian)
+[![RBAC](https://img.shields.io/badge/RBAC-9%20Roles-0EA5E9?style=for-the-badge)](#3--cara-pakai)
+[![PHP](https://img.shields.io/badge/PHP-%5E8.3-777BB4?style=for-the-badge&logo=php&logoColor=white)](https://www.php.net/)
+[![Laravel](https://img.shields.io/badge/Laravel-13.x-FF2D20?style=for-the-badge&logo=laravel&logoColor=white)](https://laravel.com/)
+[![React](https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://react.dev/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.7-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-22C55E?style=for-the-badge)](https://opensource.org/licenses/MIT)
+[![Status: Archived](https://img.shields.io/badge/Status-Archived-64748B?style=for-the-badge)](#6--status-arsip-keamanan--lisensi)
 
-### 1. 🌐 Public Digital Showroom
-* **Katalog Kendaraan Interaktif**: Filter dinamis berdasarkan merek, model, transmisi, bahan bakar, dan rentang harga.
-* **Detail Mobil & Galeri Foto**: Tampilan spesifikasi teknis lengkap, foto multi-sudut, dan ringkasan skor inspeksi.
-* **Komparasi Mobil (*Vehicle Compare*)**: Fitur perbandingan hingga beberapa unit mobil secara berdampingan (*side-by-side spec comparison*).
-* **Simulasi Kredit & Pembiayaan**: Kalkulator simulasi kredit terintegrasi dengan estimasi DP, bunga, tenor, dan rekanan leasing/fintech berizin OJK.
-* **Booking & Reservasi Online**:
-  * Pengajuan reservasi *Test Drive*.
-  * Permohonan estimasi tukar tambah (*Trade-In Valuation*).
-  * Pelacakan status pemesanan (*Order Tracking SPK*).
-  * Booking servis bengkel online (*Service Reservation*).
-* **AI Showroom Assistant**: Chatbot asisten pintar untuk menjawab pertanyaan pelanggan seputar unit mobil dan promo.
+🌐 **Bahasa:** **Indonesia (Utama)** · [English Version](README.en.md)
 
-### 2. 👥 CRM & Sales Pipeline
-* **Kanban Board Pipeline**: Visualisasi prospek (*Leads*) dari tahap *New Lead*, *Contacted*, *Test Drive*, *Quotation*, *Negotiation*, hingga *Won / Lost*.
-* **Manajemen Prospek & Pelanggan**: Pencatatan data prospek lengkap dengan riwayat kontak, jadwal *follow-up*, dan estimasi nilai transaksi.
-* **AI/ML Predictive Lead Scoring**: Skor probabilitas konversi otomatis untuk memprioritaskan prospek berpotensi tinggi.
+[Highlights](#1--highlights) · [Overview](#2-%EF%B8%8F-overview) · [Cara Pakai](#3--cara-pakai) · [Instalasi](#4-%EF%B8%8F-instalasi) · [Struktur & Test](#5--struktur--pengujian)
 
-### 3. 🚘 Inventaris, Pengadaan & Inspeksi Kendaraan
-* **Manajemen Armada Stok**: Status unit transparan (*Available*, *Reserved*, *In Inspection*, *Sold*).
-* **Multi-Channel Procurement**: Pengadaan unit via beli langsung (*Direct Inbound*), konsinyasi (*Consignment*), maupun tukar tambah (*Trade-In*).
-* **Digital Inspection Checklist**: Formulir inspeksi teknis mencakup mesin, transmisi, bodi, interior, dan kelistrikan.
-* **Audit & Gate Approval**: Verifikasi administratif dokumen kepemilikan (BPKB, STNK, Faktur).
-
-### 4. 📝 Operasional Penjualan & Test Drive
-* **Penerbitan Surat Penawaran (Quotation) & SPK (Surat Pemesanan Kendaraan)**: Dilengkapi format cetak resmi dan konversi angka ke terbilang otomatis.
-* **Manajemen Komisi Sales**: Perhitungan komisi sales eksekutif per transaksi penjualan.
-* **Test Drive Management**: Monitoring jadwal, verifikasi SIM, pencatatan rute, hingga klaim risiko atau insiden.
-
-### 5. 💳 Keuangan, Kasir & Pembiayaan (Finance)
-* **Pencatatan Pembayaran Multi-Metode**: Tunai, transfer bank, dan QRIS/Virtual Account.
-* **Manajemen Leasing/Kredit**: Tracking persetujuan pembiayaan dari mitra lembaga keuangan.
-* **Proses Refund & Settlement Trade-In**: Pencairan dana atau penyesuaian nilai appraisal tukar tambah ke SPK baru.
-* **Laporan Arus Kas & Kasir**: Analitik transaksi dan rekapitulasi penerimaan kasir harian.
-
-### 6. 🔧 Aftersales, Bengkel (Workshop) & Suku Cadang
-* **Surat Perintah Kerja (Work Order - SPK Bengkel)**: Alur kerja servis (*Pending*, *Diagnosing*, *In Progress*, *Quality Control*, *Completed*).
-* **Penugasan Mekanik & KPI**: Distribusi pekerjaan ke mekanik bersertifikasi dan tracking durasi pengerjaan.
-* **Manajemen Gudang Suku Cadang (*Spare Parts*)**: Stok opname, kartu riwayat stok (*stock history*), penyesuaian stok minimum, dan penjualan langsung part kasir bengkel.
-* **Pengingat Servis Berkala & Garansi**: *Automated service reminders* dan tracking garansi kendaraan.
+</div>
 
 ---
 
-## 🛠️ Tech Stack
+## [1] 🌟 Highlights
 
-* **Backend**: Laravel 11.x, PHP 8.3+, Laravel Sanctum (Token Auth)
-* **Frontend**: React 19, TypeScript, React Router 7, TanStack Query v5, Tailwind CSS, Lucide Icons, Radix UI Primitives, Recharts
-* **Build Tool**: Vite 6, Laravel Vite Plugin
-* **Database**: MySQL 8.0+ / MariaDB 10.4+ (support SQLite untuk pengujian)
-
----
-
-## 📦 Panduan Instalasi untuk Developer
-
-Ikuti langkah-langkah berikut untuk menjalankan project ini di komputer lokal:
-
-### 1. Prasyarat Sistem
-* **PHP** `>= 8.2` atau `8.3` (ekstensi: `pdo_mysql`, `mbstring`, `openssl`, `curl`, `fileinfo`)
-* **Composer** `>= 2.x`
-* **Node.js** `>= 18.x` & **npm**
-* **MySQL** / **MariaDB** (bisa menggunakan XAMPP, Laragon, Docker, atau standalone MySQL)
+- 🚘 **Satu aplikasi untuk seluruh alur dealer:** Katalog showroom publik, live web chat, CRM sales, kasir showroom & bengkel, stok spare part, hingga after-sales dalam satu codebase.
+- 🔄 **Sinkronisasi stok otomatis:** Unit yang lolos *inbound procurement* dan inspeksi langsung tayang di katalog publik, terkunci saat booking/SPK, dan otomatis `SOLD` saat serah terima.
+- 🔐 **9 Role RBAC siap pakai:** Setiap staf (`ADMIN`, `MANAGEMENT`, `SALES_MANAGER`, `SALES`, `INVENTORY_STAFF`, `FINANCE_STAFF`, `WORKSHOP_STAFF`, `SPARE_PART_STAFF`) dan `CUSTOMER` punya dashboard & hak akses masing-masing.
+- ✅ **Teruji otomatis:** **204 automated tests** (1.598 assertions) menjaga aturan bisnis penting—seperti isolasi kasir showroom vs bengkel dan anti-double-booking—tetap konsisten.
+- ⚡ **Langsung jalan dalam hitungan menit:** Clone, jalankan `php artisan migrate --seed`, lalu login dengan 9 akun demo yang sudah tersedia.
 
 ---
 
-### 2. Clone Repository
+## [2] ℹ️ Overview
+
+**AutoMobil** adalah platform **Dealer Management System (DMS)** dan **Portal Showroom Publik** berbasis full-stack monolith (**Laravel 13** + **React 19** + **TypeScript**). Proyek ini dibuat untuk menggantikan cara kerja dealer yang masih terpecah—stok di spreadsheet, prospek di chat pribadi, dan tagihan bengkel di aplikasi terpisah—menjadi satu sistem terpadu yang rapi dan mudah diaudit.
+
+Di sisi luar, pengunjung bisa menjelajahi katalog mobil, membandingkan spesifikasi, menghitung simulasi kredit, mengajukan test drive/trade-in, hingga chatting langsung dengan tim dealer. Di sisi dalam, tim sales, inventory, kasir, mekanik, dan manajemen bekerja di atas data yang sama secara *real-time*.
+
+| Aspek | AutoMobil (Monolith DMS) | Spreadsheet / Sistem Terpisah |
+| :--- | :--- | :--- |
+| **Sinkronisasi Stok & Harga** | Otomatis dari Procurement → Showroom → SPK | Input ulang manual antar divisi |
+| **Audit Keuangan** | Terpusat dengan bukti bayar & verifikasi kasir | Tersebar di banyak file, rawan selisih |
+| **Portal Pelanggan & Chat** | Langsung terhubung ke pipeline Lead CRM | Memakai aplikasi pihak ketiga terpisah |
+
+### 🗺️ Alur Sistem
+
+```mermaid
+flowchart LR
+    subgraph Client["Frontend SPA (React 19 + TypeScript + Vite)"]
+        PUB["Public Showroom\n(Katalog, Simulasi, Web Chat)"]
+        CUST["Customer Portal\n(Pembayaran, Test Drive, Trade-In)"]
+        ADMIN["Backoffice DMS\n(8 Role Staf & Manajemen)"]
+    end
+
+    subgraph API["Backend Monolith (Laravel 13 + Sanctum)"]
+        AUTH["Sanctum Auth & RBAC"]
+        CTRL["REST API (/api/*)"]
+        SVC["Domain Services"]
+    end
+
+    subgraph Data["Storage & Cache"]
+        DB[("MySQL / MariaDB")]
+        CACHE[("Cache / Session")]
+    end
+
+    PUB -->|"Axios + TanStack Query"| CTRL
+    CUST -->|"Bearer Token"| AUTH
+    ADMIN -->|"Bearer Token"| AUTH
+    AUTH --> CTRL
+    CTRL --> SVC
+    SVC --> DB
+    SVC --> CACHE
+```
+
+---
+
+## [3] 🚀 Cara Pakai
+
+Setelah server berjalan di `http://localhost:8000`, Anda bisa langsung mengakses:
+- **Portal Publik:** `http://localhost:8000` (katalog mobil, simulasi kredit, test drive, web chat)
+- **Login Staf & Customer:** `http://localhost:8000/login`
+
+Contoh cepat memanggil API dari terminal:
+
 ```bash
-git clone https://github.com/Revaldi-Winata/automobil-dealer.git
-cd automobil-dealer
+# 1. Login untuk mendapatkan Sanctum Bearer Token
+curl -X POST http://localhost:8000/api/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email":"admin@automobil.com","password":"password123"}'
+
+# 2. Ambil daftar kendaraan publik
+curl -X GET http://localhost:8000/api/vehicles
 ```
+
+<details>
+<summary><strong>🔑 Daftar 9 Akun Demo Hasil Seeder (Password: <code>password123</code>)</strong></summary>
+
+| Role | Email | Cakupan Utama |
+| :--- | :--- | :--- |
+| `ADMIN` | `admin@automobil.com` | Akses penuh sistem, user management, web chat |
+| `MANAGEMENT` | `management@automobil.com` | Dashboard eksekutif & laporan lintas modul |
+| `SALES_MANAGER` | `sales.manager@automobil.com` | Approval pengadaan, pipeline CRM, performa sales |
+| `SALES` | `sales@automobil.com` | Leads, follow-up, test drive, quotation, booking, SPK |
+| `INVENTORY_STAFF` | `inventory@automobil.com` | Stok unit showroom, inbound procurement, inspeksi |
+| `FINANCE_STAFF` | `finance@automobil.com` | Kasir showroom, kasir bengkel, leasing, refund, log |
+| `WORKSHOP_STAFF` | `workshop@automobil.com` | Work order, reservasi servis, mekanik & KPI |
+| `SPARE_PART_STAFF` | `sparepart@automobil.com` | Stok suku cadang, kategori, mutasi, penjualan OTC |
+| `CUSTOMER` | `customer@automobil.com` | Customer portal (pembayaran, test drive, trade-in, chat) |
+
+</details>
+
+<details>
+<summary><strong>📡 Ringkasan Endpoint Inti</strong></summary>
+
+| Modul | Endpoint | Akses | Fungsi |
+| :--- | :--- | :--- | :--- |
+| **Auth** | `POST /api/auth/login` | Publik | Login & generate Sanctum token |
+| **Showroom** | `GET /api/vehicles` | Publik | Daftar unit tersedia & filter |
+| **Web Chat** | `POST /api/public/web-chat/init` | Publik | Inisiasi sesi chat pengunjung |
+| **Web Chat** | `GET /api/public/web-chat/messages` | Publik | Polling pesan via `sessionToken` |
+| **Dashboard** | `GET /api/reports/dashboard` | Staf (RBAC) | KPI & daftar kerja sesuai role |
+| **Customer** | `GET /api/customer/overview` | `CUSTOMER` | Ringkasan transaksi & jadwal |
+| **Workshop** | `GET /api/workshop/analytics` | `WORKSHOP_STAFF` | Analitik work order & bengkel |
+
+</details>
 
 ---
 
-### 3. Install Dependensi
-```bash
-# Install dependensi PHP
-composer install
+## [4] ⬇️ Instalasi
 
-# Install dependensi JavaScript/Frontend
-npm install
+### Prasyarat Minimum
+- **PHP >= 8.3** (ekstensi `pdo_mysql`, `mbstring`, `openssl`, `fileinfo` aktif)
+- **Composer >= 2.x**
+- **Node.js >= 20.x** & **npm**
+- **MySQL / MariaDB** (XAMPP, Laragon, atau Docker)
+
+### Langkah Setup
+
+```bash
+# 1. Clone repository & install dependensi
+git clone https://github.com/Revaldi-Winata/automobil.showroom.git
+cd automobil.showroom
+composer install && npm install
+
+# 2. Siapkan konfigurasi .env & encryption key
+cp .env.example .env && php artisan key:generate
 ```
+
+> [!IMPORTANT]
+> Buat database kosong bernama `autodealer_laravel_db` di MySQL/phpMyAdmin terlebih dahulu sebelum menjalankan perintah migrasi.
+
+```bash
+# 3. Migrasi database & isi data demo (atau import database/autodealer_laravel_db.sql)
+php artisan migrate --seed
+
+# 4. Build asset & jalankan aplikasi
+npm run build && php artisan serve
+```
+
+> [!TIP]
+> Untuk pengembangan UI dengan *hot-reload*, jalankan `npm run dev` dan `php artisan serve` di dua terminal terpisah.
+
+<details>
+<summary><strong>⚙️ Referensi Parameter <code>.env</code></strong></summary>
+
+| Variabel | Default | Wajib | Keterangan |
+| :--- | :--- | :---: | :--- |
+| `APP_KEY` | *(generated)* | Ya | Kunci enkripsi Laravel (`php artisan key:generate`) |
+| `APP_URL` | `http://localhost:8000` | Ya | URL aplikasi lokal |
+| `DB_CONNECTION` | `mysql` | Ya | Driver database (`mysql` atau `sqlite`) |
+| `DB_HOST` | `127.0.0.1` | Ya | Host database |
+| `DB_PORT` | `3306` | Ya | Port MySQL/MariaDB |
+| `DB_DATABASE` | `autodealer_laravel_db` | Ya | Nama database target |
+| `DB_USERNAME` | `root` | Ya | Username database |
+| `DB_PASSWORD` | *(kosong)* | Opsional | Password database lokal |
+
+</details>
 
 ---
 
-### 4. Konfigurasi Environment (`.env`)
-Salin file `.env.example` menjadi `.env`:
-```bash
-cp .env.example .env
-# Atau di Windows Command Prompt / PowerShell:
-copy .env.example .env
+## [5] 🏗️ Struktur & Pengujian
+
+```text
+├── app/
+│   ├── Http/Controllers/Api/   # Controller REST API per modul
+│   ├── Models/                 # Model Eloquent & relasi
+│   ├── Requests/               # Validasi Form Request
+│   ├── Resources/              # API JSON resources
+│   └── Services/               # Business logic layer
+├── database/
+│   ├── migrations/             # Skema migrasi MySQL/MariaDB
+│   ├── seeders/                # Seeder modular + DatabaseSeeder
+│   └── autodealer_laravel_db.sql
+├── resources/js/
+│   ├── components/             # Komponen UI per domain
+│   ├── hooks/                  # Custom React hooks
+│   ├── layouts/                # Layout Public & Dashboard
+│   ├── pages/                  # Halaman Public, Customer, dan Backoffice
+│   └── services/api.ts         # Klien HTTP Axios terpusat
+├── routes/                     # web.php & api.php
+└── tests/                      # 204 PHPUnit unit & feature tests
 ```
 
-Buka file `.env` dan pastikan konfigurasi database sesuai dengan server MySQL lokal Anda:
-```env
-DB_CONNECTION=mysql
-DB_HOST=127.0.0.1
-DB_PORT=3306
-DB_DATABASE=autodealer_laravel_db
-DB_USERNAME=root
-DB_PASSWORD=
-```
+Untuk menjalankan seluruh test suite:
 
-Generate application key Laravel:
-```bash
-php artisan key:generate
-```
-
----
-
-### 5. Setup Database
-
-Developer lain dapat memilih **salah satu dari 2 opsi** berikut:
-
-#### 👉 Opsi A: Menggunakan Laravel Migration & Seeder (Direkomendasikan)
-Buat database kosong bernama `autodealer_laravel_db` di MySQL, lalu jalankan:
 ```bash
 php artisan migrate:fresh --seed
+php artisan test
 ```
-*Perintah ini akan membuat seluruh tabel secara otomatis dan mengisinya dengan data master, katalog mobil demo, mekanik, suku cadang, dan akun pengguna multi-role.*
 
-#### 👉 Opsi B: Import Langsung File SQL Dump
-File dump database MySQL lengkap sudah disediakan di dalam repositori: [`database/autodealer_laravel_db.sql`](database/autodealer_laravel_db.sql).
-
-* **Via Command Line / Terminal:**
-  ```bash
-  mysql -u root -p < database/autodealer_laravel_db.sql
-  ```
-* **Via phpMyAdmin / DBeaver / Navicat:**
-  Buka phpMyAdmin, buat/pilih database `autodealer_laravel_db`, lalu pilih menu **Import** dan unggah file `database/autodealer_laravel_db.sql`.
+> [!NOTE]
+> Jika muncul error `No query results for model [App\Models\User]` saat test, artinya tabel database masih kosong—jalankan `php artisan migrate:fresh --seed` terlebih dahulu.
 
 ---
 
-### 6. Storage Symlink
-Buat symlink folder storage agar aset dan foto kendaraan dapat diakses oleh browser:
-```bash
-php artisan storage:link
-```
+## [6] 📄 Status Arsip, Keamanan & Lisensi
 
----
-
-### 7. Menjalankan Aplikasi
-
-Buka dua terminal terpisah:
-
-**Terminal 1 (Backend Laravel API):**
-```bash
-php artisan serve
-```
-*Server API berjalan di `http://127.0.0.1:8000`.*
-
-**Terminal 2 (Frontend React Vite):**
-```bash
-npm run dev
-```
-*Aplikasi frontend dapat diakses di `http://localhost:5173` atau sesuai port yang dimunculkan Vite.*
-
----
-
-## 🔑 Akun Demo Pengguna (Default Credentials)
-
-Semua akun demo di bawah ini menggunakan **password yang sama**:
-> **Password:** `password123`
-
-| Role | Email Login | Nama Akun | Akses Fitur Utama |
-|---|---|---|---|
-| **Super Administrator** | `admin@automobil.com` | System Administrator | Akses penuh seluruh sistem, manajemen pengguna, konfigurasi modul |
-| **Direksi / Management** | `management@automobil.com` | Bambang Soedirgo | Dashboard analitik eksekutif, KPI performa dealer & bengkel |
-| **Sales Manager** | `sales.manager@automobil.com` | Hendrawan Wijaya | Pipeline CRM, approval diskon & penawaran, penugasan prospek |
-| **Sales Executive** | `sales@automobil.com` | Rian Pratama | Follow-up lead, SPK, simulasi kredit, booking test drive |
-| **Inventory Officer** | `inventory@automobil.com` | Bagus Prasetyo | Manajemen stok mobil, pengadaan (procurement), inspeksi teknis |
-| **Finance & Cashier** | `finance@automobil.com` | Siti Nurhaliza | Pencatatan pembayaran, verifikasi kasir, settlement leasing |
-| **Service Advisor / Bengkel** | `workshop@automobil.com` | Agus Santoso | Surat Perintah Kerja (WO), reservasi servis, alokasi mekanik |
-| **Gudang Suku Cadang** | `sparepart@automobil.com` | Dedi Kurniawan | Stok opname sparepart, kartu stok, penjualan part langsung |
-| **Customer Demo** | `customer@automobil.com` | Ahmad Zulkarnain | Portal pelanggan, riwayat servis, wishlist & pemesanan |
-
-> **Catatan Praktis:** Pada halaman login (`/login`), terdapat tombol **"Quick Demo Login"** untuk beralih antar role akun secara instan tanpa perlu mengetik kredensial secara manual.
-
----
-
-## 📁 Struktur Direktori Penting
-
-```plaintext
-autodealer-apps/
-├── app/
-│   ├── Http/Controllers/Api/   # Controller endpoint REST API
-│   ├── Models/                 # Eloquent Models (Vehicle, Lead, WorkOrder, dll.)
-│   └── Services/               # Domain business logic & services
-├── config/                     # Konfigurasi aplikasi & database
-├── database/
-│   ├── autodealer_laravel_db.sql # MySQL Database Dump lengkap
-│   ├── migrations/             # Migration skema database Laravel
-│   └── seeders/                # Seeder data master, katalog & akun demo
-├── public/                     # Public web assets
-├── resources/
-│   ├── css/                    # Tailwind stylesheet
-│   └── js/
-│       ├── components/         # Komponen UI modular (CRM, Finance, Workshop, UI kit)
-│       ├── context/            # React Context (Auth, Theme, Notification, Compare)
-│       ├── layouts/            # Layout dashboard & public showroom
-│       ├── pages/
-│       │   ├── auth/           # Login & Register
-│       │   ├── dashboard/      # Backoffice (CRM, Sales, Bengkel, Kasir, Inventory)
-│       │   └── public/         # Digital Showroom pelanggan
-│       └── App.tsx             # Root router & layout orchestration
-├── routes/
-│   ├── api.php                 # Rute REST API
-│   └── web.php                 # Rute web fallback
-└── vite.config.ts              # Konfigurasi bundling Vite
-```
-
----
-
-## 📄 Lisensi
-Dikembangkan untuk keperluan akademik dan demonstrasi Enterprise Automotive Solution.
-Hak cipta dilindungi undang-undang.
+- **Status Proyek:** Repository ini berstatus **Archived** (pengembangan aktif telah selesai). Kode sumber tersedia terbuka untuk dipelajari, di-*fork*, atau dikembangkan lebih lanjut secara mandiri.
+- **Catatan Keamanan:** Sebelum men-deploy *fork* dari repository ini ke lingkungan publik, pastikan untuk mengganti `APP_KEY`, mengubah seluruh kredensial akun demo hasil seeder, dan menyetel `APP_DEBUG=false`.
+- **Dokumen Pendukung:** [DESIGN.md](DESIGN.md), `AUTOMOBIL - PROPOSAL.docx`, `AUTOMOBIL - PROJECT CLOSURE REPORT.docx`, dan `AUTOMOBIL - PROJECT CLOSURE PRESENTATION.pptx`.
+- **Lisensi:** Dirilis di bawah lisensi terbuka [MIT License](https://opensource.org/licenses/MIT).

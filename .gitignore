@@ -61,7 +61,10 @@ scratch/
 /storage/*.key
 
 # AI Agents & Project Internal Docs
+.agent/
 .agents/
+.kanban/
+.template/
 AGENTS.md
 PROJECT.md
 PROJECTS.md
