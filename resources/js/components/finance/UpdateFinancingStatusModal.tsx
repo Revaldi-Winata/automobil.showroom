@@ -1,19 +1,19 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { ArrowRightCircle, Loader2 } from 'lucide-react';
 import { useToast } from '../../context/ToastContext';
 import { financingApi } from '../../services/api';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { Button } from '../ui/button';
+import { Checkbox } from '../ui/checkbox';
 import {
   Dialog,
   DialogContent,
-  DialogHeader,
-  DialogTitle,
   DialogDescription,
   DialogFooter,
+  DialogHeader,
+  DialogTitle,
 } from '../ui/dialog';
-import { Button } from '../ui/button';
 import { Label } from '../ui/label';
-import { Textarea } from '../ui/textarea';
-import { Checkbox } from '../ui/checkbox';
 import {
   Select,
   SelectContent,
@@ -21,13 +21,32 @@ import {
   SelectTrigger,
   SelectValue,
 } from '../ui/select';
-import { Building2, ArrowRightCircle } from 'lucide-react';
+import { Textarea } from '../ui/textarea';
 
 interface UpdateFinancingStatusModalProps {
   isOpen: boolean;
   onClose: () => void;
   application: any;
 }
+
+const STATUS_OPTIONS: Record<string, Array<{ value: string; label: string }>> = {
+  SUBMITTED: [
+    { value: 'SURVEY_IN_PROGRESS', label: 'Survei - Analisis Kredit & Survei Lapangan' },
+    { value: 'APPROVED', label: 'Disetujui - Purchase Order Leasing Terbit' },
+    { value: 'REJECTED', label: 'Ditolak - Pengajuan Kredit Ditolak' },
+  ],
+  SURVEY_IN_PROGRESS: [
+    { value: 'APPROVED', label: 'Disetujui - Purchase Order Leasing Terbit' },
+    { value: 'REJECTED', label: 'Ditolak - Pengajuan Kredit Ditolak' },
+  ],
+  APPROVED: [
+    { value: 'DISBURSED', label: 'Dana Cair - Kliring ke Rekening Giro Dealer' },
+    { value: 'REJECTED', label: 'Ditolak - Pembatalan PO Leasing' },
+  ],
+};
+
+const formatRupiah = (val?: number | string | null) =>
+  `Rp ${(Number(val) || 0).toLocaleString('id-ID')}`;
 
 export const UpdateFinancingStatusModal: React.FC<UpdateFinancingStatusModalProps> = ({
   isOpen,
@@ -37,14 +56,23 @@ export const UpdateFinancingStatusModal: React.FC<UpdateFinancingStatusModalProp
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
-  const [status, setStatus] = useState<string>('SURVEY_IN_PROGRESS');
+  const currentStatus =
+    application?.status === 'UNDER_REVIEW' ? 'SURVEY_IN_PROGRESS' : application?.status || 'SUBMITTED';
+
+  const allowedTargets = useMemo(() => STATUS_OPTIONS[currentStatus] || [], [currentStatus]);
+  const isTerminal = allowedTargets.length === 0;
+
+  const [status, setStatus] = useState<string>(currentStatus);
   const [approvalNotes, setApprovalNotes] = useState<string>('');
   const [autoRecordDisbursement, setAutoRecordDisbursement] = useState<boolean>(true);
 
   useEffect(() => {
     if (application) {
-      setStatus(application.status || 'SURVEY_IN_PROGRESS');
+      const normalized =
+        application.status === 'UNDER_REVIEW' ? 'SURVEY_IN_PROGRESS' : application.status;
+      setStatus(normalized || 'SUBMITTED');
       setApprovalNotes(application.approvalNotes || '');
+      setAutoRecordDisbursement(true);
     }
   }, [application]);
 
@@ -52,13 +80,14 @@ export const UpdateFinancingStatusModal: React.FC<UpdateFinancingStatusModalProp
     mutationFn: () =>
       financingApi.updateStatus(application.id, {
         status,
-        approvalNotes: approvalNotes || undefined,
+        approvalNotes: approvalNotes.trim() || undefined,
         autoRecordDisbursement: status === 'DISBURSED' ? autoRecordDisbursement : false,
       }),
     onSuccess: (res: any) => {
       queryClient.invalidateQueries({ queryKey: ['financing-applications'] });
       queryClient.invalidateQueries({ queryKey: ['payments-list'] });
       queryClient.invalidateQueries({ queryKey: ['financial-summary'] });
+      queryClient.invalidateQueries({ queryKey: ['cashier-daily-analytics'] });
       queryClient.invalidateQueries({ queryKey: ['sales-orders'] });
       toast.success(
         res.message || 'Status aplikasi leasing berhasil diperbarui.',
@@ -77,145 +106,134 @@ export const UpdateFinancingStatusModal: React.FC<UpdateFinancingStatusModalProp
   if (!application) return null;
 
   const so = application.salesOrder;
+  const hasStatusChanged = status !== currentStatus && !isTerminal;
 
-  const handleSubmit = (e: React.SyntheticEvent<HTMLFormElement>) => {
+  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (!hasStatusChanged || updateMutation.isPending) return;
     updateMutation.mutate();
   };
 
-  const formatRupiah = (val?: number | string | null) =>
-    `Rp ${(Number(val) || 0).toLocaleString('id-ID')}`;
-
   return (
-    <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-lg p-0 overflow-hidden rounded-[14px] border border-border/80 bg-card shadow-xl flex flex-col max-h-[85vh]">
-        <DialogHeader className="p-5 pb-4 bg-muted/30 border-b border-border/80 shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="h-9 w-9 rounded-lg bg-muted flex items-center justify-center text-foreground shrink-0">
-              <Building2 className="h-4.5 w-4.5" />
-            </div>
-            <div>
-              <DialogTitle className="text-base font-bold tracking-tight text-foreground font-heading">
-                Perbarui Status Aplikasi Leasing
-              </DialogTitle>
-              <DialogDescription className="text-xs text-muted-foreground mt-0.5">
-                Kelola tahapan siklus kredit pembiayaan dari Purchase Order hingga pencairan dana.
-              </DialogDescription>
-            </div>
-          </div>
+    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="sm:max-w-lg overflow-hidden border bg-card flex flex-col max-h-[85vh]">
+        <DialogHeader className="p-5 pb-4 bg-stone-50 border-b border-border shrink-0">
+          <DialogTitle className="flex items-center gap-2 text-base font-semibold tracking-tight text-foreground">
+            <ArrowRightCircle className="h-4 w-4 text-flush-orange-600" strokeWidth={1.75} />
+            <span>Perbarui Status Aplikasi Leasing</span>
+          </DialogTitle>
+          <DialogDescription className="text-xs text-muted-foreground">
+            Kelola tahapan siklus kredit pembiayaan dari Purchase Order hingga pencairan dana.
+          </DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
           <div className="p-5 space-y-4 overflow-y-auto flex-1">
-          {/* Ringkasan Aplikasi */}
-          <div className="p-4 rounded-xl bg-zinc-50 border border-zinc-200 text-xs font-mono space-y-2">
-            <div className="flex justify-between">
-              <span className="text-zinc-500">Lembaga Pembiayaan:</span>
-              <span className="font-bold text-zinc-900">{application.leasingProviderName}</span>
+            <div className="p-4 rounded-xl bg-stone-50 border border-border text-xs font-mono space-y-2">
+              <div className="flex justify-between gap-2">
+                <span className="text-muted-foreground">Lembaga Pembiayaan:</span>
+                <span className="font-semibold text-foreground">{application.leasingProviderName}</span>
+              </div>
+              <div className="flex justify-between gap-2">
+                <span className="text-muted-foreground">Target Sales Order:</span>
+                <span className="font-semibold text-foreground tabular-nums">
+                  {so?.orderNumber || `#SO-${application.salesOrderId}`}
+                </span>
+              </div>
+              <div className="flex justify-between gap-2">
+                <span className="text-muted-foreground">Pelanggan:</span>
+                <span className="font-semibold text-foreground">{so?.customer?.fullName || '-'}</span>
+              </div>
+              <div className="flex justify-between gap-2">
+                <span className="text-muted-foreground">Pokok Dibiayai:</span>
+                <span className="font-semibold text-emerald-700 tabular-nums">
+                  {formatRupiah(application.financedAmount)}
+                </span>
+              </div>
+              <div className="flex justify-between gap-2">
+                <span className="text-muted-foreground">Tenor / Cicilan:</span>
+                <span className="text-foreground tabular-nums">
+                  {application.tenorMonths} Bulan &bull; {formatRupiah(application.estimatedMonthlyCost)}/bln
+                </span>
+              </div>
             </div>
-            <div className="flex justify-between">
-              <span className="text-zinc-500">Target Sales Order:</span>
-              <span className="font-bold text-zinc-900">
-                {so?.orderNumber || `#SO-${application.salesOrderId}`}
-              </span>
+
+            <div className="space-y-1.5">
+              <Label className="text-xs font-medium text-foreground">Status Tahapan Leasing</Label>
+              <Select
+                disabled={isTerminal || updateMutation.isPending}
+                value={status}
+                onValueChange={setStatus}
+              >
+                <SelectTrigger className="w-full">
+                  <SelectValue placeholder="Pilih Status Tujuan" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={currentStatus} disabled className="text-xs">
+                    Status Saat Ini: {currentStatus}
+                  </SelectItem>
+                  {allowedTargets.map((opt) => (
+                    <SelectItem key={opt.value} value={opt.value} className="text-xs">
+                      {opt.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
-            <div className="flex justify-between">
-              <span className="text-zinc-500">Pelanggan:</span>
-              <span className="font-bold text-zinc-900">{so?.customer?.fullName || '-'}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-zinc-500">Pokok Dibiayai:</span>
-              <span className="font-bold text-emerald-700">
-                {formatRupiah(application.financedAmount)}
-              </span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-zinc-500">Tenor / Cicilan:</span>
-              <span className="text-zinc-800">
-                {application.tenorMonths} Bulan &bull; {formatRupiah(application.estimatedMonthlyCost)}/bln
-              </span>
+
+            {status === 'DISBURSED' && (
+              <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs">
+                <label className="flex items-start gap-2.5 cursor-pointer">
+                  <Checkbox
+                    checked={autoRecordDisbursement}
+                    onCheckedChange={(checked) => setAutoRecordDisbursement(Boolean(checked))}
+                    className="mt-0.5"
+                    disabled={updateMutation.isPending}
+                  />
+                  <div className="space-y-0.5">
+                    <span className="font-semibold text-foreground block">
+                      Otomatis Catat Setoran LEASING_DISBURSEMENT
+                    </span>
+                    <span className="text-xs text-muted-foreground block">
+                      Sistem langsung mencatat transaksi kas masuk terverifikasi senilai{' '}
+                      <strong className="text-foreground tabular-nums">
+                        {formatRupiah(application.financedAmount)}
+                      </strong>{' '}
+                      ke rekening giro dealer secara atomik.
+                    </span>
+                  </div>
+                </label>
+              </div>
+            )}
+
+            <div className="space-y-1.5">
+              <Label className="text-xs font-medium text-foreground">
+                Nomor PO Leasing &amp; Catatan Tambahan
+              </Label>
+              <Textarea
+                placeholder="Mis. PO BCA Finance terbit No: PO-BCAF-998231..."
+                value={approvalNotes}
+                onChange={(e) => setApprovalNotes(e.target.value)}
+                className="min-h-[75px]"
+                disabled={isTerminal || updateMutation.isPending}
+              />
             </div>
           </div>
 
-          {/* Pilihan Status Pipeline */}
-          <div className="space-y-1.5">
-            <Label className="text-xs font-semibold text-zinc-700">Status Tahapan Leasing</Label>
-            <Select value={status} onValueChange={(val) => setStatus(val)}>
-              <SelectTrigger className="w-full h-10 rounded-lg text-xs border-zinc-200 bg-white">
-                <SelectValue placeholder="Pilih Status Leasing" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="SUBMITTED" className="text-xs">
-                  SUBMITTED - Berkas Diajukan ke Leasing
-                </SelectItem>
-                <SelectItem value="SURVEY_IN_PROGRESS" className="text-xs">
-                  SURVEY_IN_PROGRESS - Analisis Kredit & Survei Lapangan
-                </SelectItem>
-                <SelectItem value="APPROVED" className="text-xs">
-                  APPROVED - Disetujui (Purchase Order Leasing Terbit)
-                </SelectItem>
-                <SelectItem value="REJECTED" className="text-xs">
-                  REJECTED - Pengajuan Kredit Ditolak
-                </SelectItem>
-                <SelectItem value="DISBURSED" className="text-xs">
-                  DISBURSED - Dana Pokok Cair ke Rekening Giro Dealer
-                </SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-
-          {/* Opsi Otomasi Pencatatan Kas Masuk saat DISBURSED */}
-          {status === 'DISBURSED' && (
-            <div className="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-2 text-xs">
-              <label className="flex items-start gap-2.5 cursor-pointer">
-                <Checkbox
-                  checked={autoRecordDisbursement}
-                  onCheckedChange={(checked) => setAutoRecordDisbursement(Boolean(checked))}
-                  className="mt-0.5"
-                />
-                <div>
-                  <span className="font-bold text-zinc-900 block">
-                    Otomatis Catat Setoran LEASING_DISBURSEMENT
-                  </span>
-                  <span className="text-[11px] text-zinc-600 block">
-                    Sistem akan langsung membuat transaksi kas masuk terverifikasi senilai{' '}
-                    <strong>{formatRupiah(application.financedAmount)}</strong> ke rekening giro dealer untuk
-                    mengurangi sisa tagihan SPK secara atomik.
-                  </span>
-                </div>
-              </label>
-            </div>
-          )}
-
-          {/* Catatan Verifikator */}
-          <div className="space-y-1.5">
-            <Label className="text-xs font-semibold text-zinc-700">Nomor PO Leasing & Catatan Tambahan</Label>
-            <Textarea
-              placeholder="e.g. PO BCA Finance terbit No: PO-BCAF-998231. Tim analis telah konfirmasi kliring dana..."
-              value={approvalNotes}
-              onChange={(e) => setApprovalNotes(e.target.value)}
-              className="rounded-lg text-xs min-h-[75px] border-zinc-200 bg-white"
-            />
-          </div>
-
-          </div>
-
-          <DialogFooter className="p-4 px-5 bg-card border-t border-border/80 shrink-0 flex flex-row items-center justify-end gap-2">
+          <DialogFooter className="p-4 px-5 bg-card border-t border-border shrink-0 flex flex-row items-center justify-end gap-2">
             <Button
               type="button"
               variant="outline"
               onClick={onClose}
-              className="rounded-lg text-xs h-9 border-border"
+              disabled={updateMutation.isPending}
             >
               Batal
             </Button>
-            <Button
-              type="submit"
-              disabled={updateMutation.isPending}
-              className="rounded-lg text-xs h-9 font-semibold gap-1.5 bg-zinc-900 text-white hover:bg-zinc-800 shadow-xs"
-            >
-              <ArrowRightCircle className="h-4 w-4" />
-              <span>Simpan Status</span>
+            <Button type="submit" disabled={updateMutation.isPending || !hasStatusChanged}>
+              {updateMutation.isPending && (
+                <Loader2 className="h-4 w-4 mr-1.5 animate-spin" strokeWidth={1.75} />
+              )}
+              <span>{updateMutation.isPending ? 'Menyimpan...' : 'Simpan Status'}</span>
             </Button>
           </DialogFooter>
         </form>

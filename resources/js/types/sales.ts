@@ -189,3 +189,25 @@ export interface SalesOrderItem {
   createdAt: string;
   updatedAt: string;
 }
+
+export interface SalesOrderListMeta {
+  currentPage: number;
+  perPage: number;
+  total: number;
+  lastPage: number;
+}
+
+export interface SalesOrderSummary {
+  total: number;
+  confirmed: number;
+  paid: number;
+  delivered: number;
+}
+
+export interface SalesOrderListResponse {
+  success: boolean;
+  statusCode: number;
+  data: SalesOrderItem[];
+  meta: SalesOrderListMeta;
+  summary: SalesOrderSummary;
+}

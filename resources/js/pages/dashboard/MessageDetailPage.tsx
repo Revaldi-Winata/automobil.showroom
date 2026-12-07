@@ -37,7 +37,7 @@ export const MessageDetailPage: React.FC = () => {
 
   if (!message) {
     return (
-      <Card className="rounded-[14px] border border-border bg-card p-12 text-center space-y-4 shadow-xs">
+      <Card className="rounded-lg border border-border bg-card p-12 text-center space-y-4 shadow-xs">
         <Bell className="h-10 w-10 text-muted-foreground mx-auto" />
         <div className="space-y-1">
           <h2 className="text-base font-bold text-foreground">Pesan Tidak Ditemukan</h2>
@@ -131,7 +131,7 @@ export const MessageDetailPage: React.FC = () => {
       </div>
 
       {/* 2. Kartu Utama Detail Pesan Menggunakan Reusable Card */}
-      <Card className="rounded-[14px] border border-border/80 bg-card shadow-xs overflow-hidden">
+      <Card className="rounded-lg border border-border/80 bg-card shadow-xs overflow-hidden">
         {/* Header Pesan */}
         <CardHeader className="p-6 border-b border-border/60 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">

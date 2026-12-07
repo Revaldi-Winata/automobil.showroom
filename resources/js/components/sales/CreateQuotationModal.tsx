@@ -14,7 +14,7 @@ import {
   DialogFooter,
 } from '../ui/dialog';
 import { Button } from '../ui/button';
-import { Input } from '../ui/input';
+import { NumericInput } from '../ui/numeric-input';
 import { Label } from '../ui/label';
 import { Textarea } from '../ui/textarea';
 import {
@@ -32,10 +32,12 @@ import {
   Loader2,
 } from 'lucide-react';
 
-interface CreateQuotationModalProps {
+export interface CreateQuotationModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  leadId?: number;
   preselectedLeadId?: number;
+  customerName?: string;
 }
 
 /**
@@ -47,14 +49,18 @@ interface CreateQuotationModalProps {
 export const CreateQuotationModal: React.FC<CreateQuotationModalProps> = ({
   open,
   onOpenChange,
+  leadId: leadIdProp,
   preselectedLeadId,
+  customerName,
 }) => {
   const { t, language } = useLanguage();
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
+  const effectiveLeadId = leadIdProp ?? preselectedLeadId;
+
   const [leadId, setLeadId] = useState<string>(
-    preselectedLeadId ? String(preselectedLeadId) : ''
+    effectiveLeadId ? String(effectiveLeadId) : ''
   );
   const [selectedVehicleId, setSelectedVehicleId] = useState<string>('');
   const [vehiclePrice, setVehiclePrice] = useState<number>(0);
@@ -64,19 +70,19 @@ export const CreateQuotationModal: React.FC<CreateQuotationModalProps> = ({
   const [notes, setNotes] = useState<string>('');
 
   useEffect(() => {
-    if (preselectedLeadId) {
-      setLeadId(String(preselectedLeadId));
+    if (effectiveLeadId) {
+      setLeadId(String(effectiveLeadId));
     }
-  }, [preselectedLeadId]);
+  }, [effectiveLeadId]);
 
-  // Ambil daftar prospek (Leads)
+  // Ambil daftar prospek (Leads) jika leadId tidak dikunci
   const { data: leadsData, isLoading: isLoadingLeads } = useQuery({
     queryKey: ['leads-for-quotation'],
     queryFn: () => crmApi.getLeads({ limit: 100 }),
-    enabled: open,
+    enabled: open && !effectiveLeadId,
   });
 
-  // Ambil daftar unit showroom
+  // Ambil daftar unit showroom berstatus AVAILABLE
   const { data: vehicleData, isLoading: isLoadingVehicles } = useQuery({
     queryKey: ['vehicles-for-quotation'],
     queryFn: () => vehicleApi.getVehicles({ limit: 100 }),
@@ -97,11 +103,13 @@ export const CreateQuotationModal: React.FC<CreateQuotationModalProps> = ({
   }, [selectedVehicleId, vehicles]);
 
   // Kalkulasi harga bersih dan evaluasi ambang batas diskon TC-FIN-01
-  const finalPrice = Math.max(0, vehiclePrice - discountAmount - estimatedTradeIn);
+  const netQuotation = vehiclePrice - discountAmount - estimatedTradeIn;
+  const isNegativeNet = netQuotation < 0;
+  const isDiscountOverPrice = discountAmount > vehiclePrice;
   const isDiscountOverThreshold = discountAmount > 5_000_000;
 
   const resetForm = () => {
-    if (!preselectedLeadId) setLeadId('');
+    if (!effectiveLeadId) setLeadId('');
     setSelectedVehicleId('');
     setVehiclePrice(0);
     setDiscountAmount(0);
@@ -112,15 +120,26 @@ export const CreateQuotationModal: React.FC<CreateQuotationModalProps> = ({
 
   const quotationMutation = useMutation({
     mutationFn: async () => {
-      if (!leadId) throw new Error('Prospek pelanggan wajib dipilih.');
-      if (!selectedVehicleId) throw new Error('Unit kendaraan wajib dipilih.');
+      const targetLeadId = effectiveLeadId ?? (leadId ? Number(leadId) : undefined);
+      if (!targetLeadId) {
+        throw new Error('Prospek pelanggan wajib dipilih.');
+      }
+      if (!selectedVehicleId) {
+        throw new Error('Unit kendaraan wajib dipilih.');
+      }
+      if (isNegativeNet) {
+        throw new Error('Harga akhir penawaran tidak boleh kurang dari Rp 0.');
+      }
+      if (isDiscountOverPrice) {
+        throw new Error('Diskon tidak boleh melebihi harga dasar kendaraan.');
+      }
 
       const validUntil = new Date(
         Date.now() + validDays * 24 * 60 * 60 * 1000
       ).toISOString();
 
       return salesApi.createQuotation({
-        leadId: Number(leadId),
+        leadId: targetLeadId,
         vehicleId: Number(selectedVehicleId),
         vehiclePrice,
         discountAmount,
@@ -131,14 +150,18 @@ export const CreateQuotationModal: React.FC<CreateQuotationModalProps> = ({
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['quotations'] });
+      queryClient.invalidateQueries({ queryKey: ['quotations-list'] });
       queryClient.invalidateQueries({ queryKey: ['crm-leads'] });
-      toast.success(t('sales.quotationSuccess'));
+      if (effectiveLeadId) {
+        queryClient.invalidateQueries({ queryKey: ['crm-lead', Number(effectiveLeadId)] });
+      }
+      toast.success(t('sales.quotationSuccess') || 'Surat penawaran harga berhasil diterbitkan.');
       resetForm();
       onOpenChange(false);
     },
     onError: (err: any) => {
       const errorMsg =
-        err?.response?.data?.message || err?.message || t('common.error');
+        err?.response?.data?.message || err?.message || t('common.error') || 'Gagal menerbitkan penawaran';
       toast.error(errorMsg);
     },
   });
@@ -156,56 +179,55 @@ export const CreateQuotationModal: React.FC<CreateQuotationModalProps> = ({
     }).format(val);
   };
 
+  const isMissingRequired =
+    (!effectiveLeadId && !leadId) || !selectedVehicleId || vehiclePrice <= 0;
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl bg-card border-border rounded-[24px] shadow-2xl p-6">
-        <DialogHeader>
-          <div className="flex items-center gap-3">
-            <div className="h-10 w-10 rounded-[12px] bg-primary flex items-center justify-center text-primary-foreground shadow">
-              <FileText className="h-5 w-5" />
-            </div>
-            <div>
-              <DialogTitle className="text-lg font-bold">
-                {t('sales.btnNewQuotation')}
-              </DialogTitle>
-              <DialogDescription className="text-xs text-muted-foreground mt-0.5">
-                {t('crm.quotation.modalDesc')}
-              </DialogDescription>
-            </div>
-          </div>
+      <DialogContent className="max-w-xl max-h-[90vh] overflow-y-auto">
+        <DialogHeader className="space-y-1">
+          <DialogTitle className="flex items-center gap-2">
+            <FileText className="h-4 w-4 text-flush-orange-600" strokeWidth={1.75} />
+            <span>{t('sales.btnNewQuotation')}</span>
+          </DialogTitle>
+          <DialogDescription>
+            {customerName
+              ? t('crm.quotation.customerPrefix', { name: customerName })
+              : t('crm.quotation.modalDesc')}
+          </DialogDescription>
         </DialogHeader>
 
         {/* Banner Peringatan Invariant TC-FIN-01 */}
         {isDiscountOverThreshold ? (
-          <div className="p-3.5 rounded-[14px] bg-amber-500/10 border border-amber-500/30 flex items-start gap-3 my-1 text-xs">
-            <ShieldAlert className="h-4 w-4 text-amber-500 mt-0.5 shrink-0" />
+          <div className="p-3.5 rounded-lg bg-amber-50 border border-amber-200 flex items-start gap-3 text-xs">
+            <ShieldAlert className="h-4 w-4 text-amber-600 mt-0.5 shrink-0" strokeWidth={1.75} />
             <div className="space-y-1">
-              <div className="flex items-center gap-2">
-                <span className="font-bold text-amber-700 dark:text-amber-300">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-semibold text-amber-800">
                   {t('sales.tcFinWarningBadge')}
                 </span>
-                <Badge variant="outline" className="text-[10px] bg-amber-500/20 text-amber-600 dark:text-amber-300 border-amber-500/40">
-                  DRAFT STATUS
+                <Badge variant="warning">
+                  Perlu Persetujuan Manajer
                 </Badge>
               </div>
-              <p className="text-muted-foreground text-[11px] leading-relaxed">
+              <p className="text-muted-foreground leading-relaxed">
                 {t('crm.quotation.discountWarning')}
               </p>
             </div>
           </div>
         ) : (
-          <div className="p-3.5 rounded-[14px] bg-emerald-500/10 border border-emerald-500/30 flex items-start gap-3 my-1 text-xs">
-            <CheckCircle2 className="h-4 w-4 text-emerald-500 mt-0.5 shrink-0" />
+          <div className="p-3.5 rounded-lg bg-emerald-50 border border-emerald-200 flex items-start gap-3 text-xs">
+            <CheckCircle2 className="h-4 w-4 text-emerald-600 mt-0.5 shrink-0" strokeWidth={1.75} />
             <div className="space-y-1">
-              <div className="flex items-center gap-2">
-                <span className="font-bold text-emerald-700 dark:text-emerald-300">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-semibold text-emerald-800">
                   {t('sales.tcFinAutoApproved')}
                 </span>
-                <Badge variant="outline" className="text-[10px] bg-emerald-500/20 text-emerald-600 dark:text-emerald-300 border-emerald-500/40">
-                  ISSUED STATUS
+                <Badge variant="success">
+                  Disetujui Otomatis
                 </Badge>
               </div>
-              <p className="text-muted-foreground text-[11px] leading-relaxed">
+              <p className="text-muted-foreground leading-relaxed">
                 {t('crm.quotation.discountSafe')}
               </p>
             </div>
@@ -216,44 +238,53 @@ export const CreateQuotationModal: React.FC<CreateQuotationModalProps> = ({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {/* 1. Prospek / Lead Pelanggan */}
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold">
-                {t('sales.selectLead')} <span className="text-rose-500">*</span>
+              <Label>
+                {t('sales.selectLead')} <span className="text-destructive">*</span>
               </Label>
-              <Select
-                value={leadId}
-                onValueChange={setLeadId}
-                disabled={isLoadingLeads || !!preselectedLeadId}
-              >
-                <SelectTrigger className="h-10 rounded-[12px]">
-                  <SelectValue
-                    placeholder={
-                      isLoadingLeads
-                        ? t('common.loading')
-                        : t('sales.selectLead')
-                    }
-                  />
-                </SelectTrigger>
-                <SelectContent className="max-h-60 rounded-[12px]">
-                  {leads.map((l) => (
-                    <SelectItem key={l.id} value={String(l.id)}>
-                      {l.customer.fullName} ({l.customer.phone})
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              {effectiveLeadId ? (
+                <div className="h-10 px-3 py-2 rounded-lg border border-stone-200 bg-stone-50 text-xs flex items-center justify-between gap-2">
+                  <span className="font-medium text-foreground truncate">
+                    {customerName || `Lead #${effectiveLeadId}`}
+                  </span>
+                  <Badge variant="secondary" className="shrink-0">Terkunci</Badge>
+                </div>
+              ) : (
+                <Select
+                  value={leadId}
+                  onValueChange={setLeadId}
+                  disabled={isLoadingLeads}
+                >
+                  <SelectTrigger>
+                    <SelectValue
+                      placeholder={
+                        isLoadingLeads
+                          ? t('common.loading')
+                          : t('sales.selectLead')
+                      }
+                    />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {leads.map((l) => (
+                      <SelectItem key={l.id} value={String(l.id)}>
+                        {l.customer.fullName} ({l.customer.phone})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
             </div>
 
             {/* 2. Unit Kendaraan Showroom */}
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold">
-                {t('sales.selectVehicle')} <span className="text-rose-500">*</span>
+              <Label>
+                {t('sales.selectVehicle')} <span className="text-destructive">*</span>
               </Label>
               <Select
                 value={selectedVehicleId}
                 onValueChange={setSelectedVehicleId}
                 disabled={isLoadingVehicles}
               >
-                <SelectTrigger className="h-10 rounded-[12px]">
+                <SelectTrigger>
                   <SelectValue
                     placeholder={
                       isLoadingVehicles
@@ -262,7 +293,7 @@ export const CreateQuotationModal: React.FC<CreateQuotationModalProps> = ({
                     }
                   />
                 </SelectTrigger>
-                <SelectContent className="max-h-60 rounded-[12px]">
+                <SelectContent>
                   {vehicles.map((v) => (
                     <SelectItem key={v.id} value={String(v.id)}>
                       {v.brand} {v.model} {v.variant} ({v.manufactureYear}) - {formatCurrency(Number(v.price))}
@@ -273,104 +304,107 @@ export const CreateQuotationModal: React.FC<CreateQuotationModalProps> = ({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
-            {/* 3. Harga Katalog Unit */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {/* 3. Harga Dasar Unit */}
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold">
-                {t('sales.basePrice')}
+              <Label>
+                {t('sales.basePrice')} <span className="text-destructive">*</span>
               </Label>
-              <Input
-                type="number"
+              <NumericInput
                 value={vehiclePrice || ''}
-                onChange={(e) => setVehiclePrice(Number(e.target.value) || 0)}
-                className="font-mono text-xs rounded-[12px]"
+                onValueChange={(val) => setVehiclePrice(Number(val) || 0)}
+                placeholder="0"
                 required
               />
             </div>
 
             {/* 4. Nominal Diskon (TC-FIN-01) */}
             <div className="space-y-1.5">
-              <div className="flex items-center justify-between">
-                <Label className="text-xs font-semibold">
-                  {t('sales.colDiscount')}
-                </Label>
+              <div className="flex items-center justify-between gap-2">
+                <Label>{t('sales.colDiscount')}</Label>
                 {isDiscountOverThreshold && (
-                  <span className="text-[10px] text-amber-500 font-bold">
+                  <span className="text-xs text-amber-700 font-medium">
                     &gt; 5 Juta
                   </span>
                 )}
               </div>
-              <Input
-                type="number"
+              <NumericInput
                 value={discountAmount || ''}
-                onChange={(e) => setDiscountAmount(Number(e.target.value) || 0)}
-                className={`font-mono text-xs rounded-[12px] ${
+                onValueChange={(val) => setDiscountAmount(Number(val) || 0)}
+                className={
                   isDiscountOverThreshold
-                    ? 'border-amber-500 ring-1 ring-amber-500'
-                    : ''
-                }`}
+                    ? 'border-amber-500 focus-visible:ring-amber-500'
+                    : isDiscountOverPrice
+                      ? 'border-destructive focus-visible:ring-destructive'
+                      : ''
+                }
                 placeholder="0"
-                min="0"
               />
+              {isDiscountOverPrice && (
+                <p className="text-xs text-destructive">
+                  Diskon tidak boleh melebihi harga dasar kendaraan.
+                </p>
+              )}
             </div>
 
             {/* 5. Estimasi Trade-In Allowance */}
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold">
-                {t('sales.tradeInAllowance')}
-              </Label>
-              <Input
-                type="number"
+              <Label>{t('sales.tradeInAllowance')}</Label>
+              <NumericInput
                 value={estimatedTradeIn || ''}
-                onChange={(e) => setEstimatedTradeIn(Number(e.target.value) || 0)}
-                className="font-mono text-xs rounded-[12px]"
+                onValueChange={(val) => setEstimatedTradeIn(Number(val) || 0)}
                 placeholder="0"
-                min="0"
               />
             </div>
           </div>
 
           {/* Rincian Harga Bersih (Net Quotation) */}
-          <div className="p-4 rounded-[16px] bg-muted/60 border border-border/80 flex items-center justify-between">
+          <div
+            className={`p-4 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-2 ${
+              isNegativeNet
+                ? 'bg-rose-50 border-rose-200'
+                : 'bg-stone-50 border-stone-200'
+            }`}
+          >
             <div>
-              <span className="text-[11px] text-muted-foreground uppercase font-bold tracking-wider">
+              <span className="text-xs font-medium text-muted-foreground">
                 {t('sales.colNet')}
               </span>
-              <p className="text-[11px] text-muted-foreground mt-0.5">
+              <p className="text-xs text-muted-foreground mt-0.5">
                 {t('sales.basePrice')} - {t('sales.colDiscount')} - {t('sales.tradeInAllowance')}
               </p>
+              {isNegativeNet && (
+                <p className="text-xs text-destructive font-medium mt-1">
+                  Harga akhir penawaran tidak boleh kurang dari Rp 0.
+                </p>
+              )}
             </div>
-            <div className="text-xl md:text-2xl font-black font-mono tracking-tight text-foreground">
-              {formatCurrency(finalPrice)}
+            <div
+              className={`text-2xl font-semibold font-mono tabular-nums tracking-tight ${
+                isNegativeNet ? 'text-destructive' : 'text-foreground'
+              }`}
+            >
+              {formatCurrency(netQuotation)}
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {/* Masa Berlaku */}
             <div className="space-y-1.5 md:col-span-1">
-              <Label className="text-xs font-semibold">
-                {t('sales.colValidity')} (Hari)
-              </Label>
-              <Input
-                type="number"
+              <Label>{t('sales.colValidity')} (Hari)</Label>
+              <NumericInput
                 value={validDays}
-                onChange={(e) => setValidDays(Number(e.target.value) || 14)}
-                className="font-mono text-xs rounded-[12px]"
-                min="1"
-                max="60"
+                onValueChange={(val) => setValidDays(Math.min(60, Math.max(1, Number(val) || 1)))}
               />
             </div>
 
             {/* Catatan Khusus */}
             <div className="space-y-1.5 md:col-span-2">
-              <Label className="text-xs font-semibold">
-                {t('sales.bookingNotesLabel')}
-              </Label>
+              <Label>{t('sales.bookingNotesLabel')}</Label>
               <Textarea
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 placeholder={t('crm.quotation.notesPlaceholder')}
-                className="text-xs rounded-[12px]"
                 rows={2}
               />
             </div>
@@ -381,17 +415,20 @@ export const CreateQuotationModal: React.FC<CreateQuotationModalProps> = ({
               type="button"
               variant="outline"
               onClick={() => onOpenChange(false)}
-              className="rounded-[12px] text-xs"
             >
               {t('common.cancel')}
             </Button>
             <Button
               type="submit"
-              disabled={quotationMutation.isPending}
-              className="rounded-[12px] text-xs font-semibold bg-zinc-800 hover:bg-zinc-700 text-zinc-100 shadow"
+              disabled={
+                quotationMutation.isPending ||
+                isNegativeNet ||
+                isDiscountOverPrice ||
+                isMissingRequired
+              }
             >
               {quotationMutation.isPending && (
-                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                <Loader2 className="h-4 w-4 mr-1.5 animate-spin" strokeWidth={1.75} />
               )}
               {t('sales.btnNewQuotation')}
             </Button>

@@ -119,7 +119,7 @@ export const QuickDemoLoginModal: React.FC<QuickDemoLoginModalProps> = ({
           size="sm"
           onClick={() => setOpen(true)}
           disabled={loading}
-          className="w-full h-10 rounded-[12px] border-dashed border-border/80 hover:border-foreground/40 bg-muted/20 hover:bg-muted/50 text-xs font-semibold text-muted-foreground hover:text-foreground flex items-center justify-center gap-2 transition-all shadow-none"
+          className="w-full h-10 rounded-md border-dashed border-border/80 hover:border-foreground/40 bg-muted/20 hover:bg-muted/50 text-xs font-semibold text-muted-foreground hover:text-foreground flex items-center justify-center gap-2 transition-all shadow-none"
         >
           <Sparkles className="h-3.5 w-3.5 text-amber-500 shrink-0" />
           <span>Quick Demo Login (8 System Roles)</span>
@@ -128,10 +128,10 @@ export const QuickDemoLoginModal: React.FC<QuickDemoLoginModalProps> = ({
 
       {/* Dialog modal pemilih akun demo */}
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto rounded-[24px] p-6 sm:p-8">
+        <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
           <DialogHeader className="space-y-1.5 text-left border-b pb-4">
             <div className="flex items-center gap-2">
-              <div className="h-8 w-8 rounded-[10px] bg-primary/10 flex items-center justify-center text-primary">
+              <div className="h-8 w-8 rounded-sm bg-primary/10 flex items-center justify-center text-primary">
                 <Sparkles className="h-4 w-4 text-amber-500" />
               </div>
               <DialogTitle className="text-lg font-bold tracking-tight">
@@ -157,14 +157,14 @@ export const QuickDemoLoginModal: React.FC<QuickDemoLoginModalProps> = ({
                   type="button"
                   disabled={loading}
                   onClick={() => handleRoleClick(role)}
-                  className="flex flex-col text-left p-3.5 rounded-[16px] border border-border/80 bg-card hover:bg-muted/50 hover:border-foreground/30 transition-all duration-200 group relative disabled:opacity-60 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="flex flex-col text-left p-3.5 rounded-xl border border-border/80 bg-card hover:bg-muted/50 hover:border-foreground/30 transition-all duration-200 group relative disabled:opacity-60 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <div className="flex items-center justify-between gap-2 mb-2">
                     <div className="flex items-center gap-2 min-w-0">
-                      <div className="h-7 w-7 rounded-[8px] bg-muted flex items-center justify-center text-foreground shrink-0 group-hover:scale-105 transition-transform">
+                      <div className="h-7 w-7 rounded-xs bg-muted flex items-center justify-center text-foreground shrink-0 group-hover:scale-105 transition-transform">
                         <Icon className="h-3.5 w-3.5 text-muted-foreground group-hover:text-foreground" />
                       </div>
-                      <Badge variant={meta.badgeVariant} className="text-[10px] font-mono px-2 py-0">
+                      <Badge variant={meta.badgeVariant} className="font-mono">
                         {role}
                       </Badge>
                     </div>

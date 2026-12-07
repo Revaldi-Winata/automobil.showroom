@@ -130,7 +130,7 @@ export const PhysicalChecklistSheetModal: React.FC<PhysicalChecklistSheetModalPr
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-4xl rounded-[18px] p-6 max-h-[92vh] flex flex-col font-sans print:p-0 print:border-none print:shadow-none print:max-w-none print:w-full">
+      <DialogContent className="max-w-4xl max-h-[92vh] flex flex-col font-sans print:p-0 print:border-none print:shadow-none print:max-w-none print:w-full">
         {/* Toolbar Header (Hidden on Print) */}
         <div className="flex items-center justify-between pb-3 border-b border-border/70 print:hidden">
           <div className="flex items-center gap-2">
@@ -150,7 +150,7 @@ export const PhysicalChecklistSheetModal: React.FC<PhysicalChecklistSheetModalPr
               variant="outline"
               size="sm"
               onClick={handlePrint}
-              className="rounded-[10px] text-xs h-8"
+
             >
               <Printer className="w-3.5 h-3.5 mr-1.5" />
               Cetak Kertas Fisik (A4)
@@ -160,7 +160,7 @@ export const PhysicalChecklistSheetModal: React.FC<PhysicalChecklistSheetModalPr
               variant="ghost"
               size="sm"
               onClick={onClose}
-              className="rounded-[10px] text-xs h-8"
+
             >
               Tutup
             </Button>
@@ -168,7 +168,7 @@ export const PhysicalChecklistSheetModal: React.FC<PhysicalChecklistSheetModalPr
         </div>
 
         {/* Scrollable Printable Document Container */}
-        <div className="flex-1 overflow-y-auto p-4 bg-card rounded-[14px] border border-border/80 print:border-none print:p-0 print:bg-white text-xs space-y-4">
+        <div className="flex-1 overflow-y-auto p-4 bg-card rounded-lg border border-border/80 print:border-none print:p-0 print:bg-white text-xs space-y-4">
           {/* Header AutoMobil */}
           <div className="border-b-2 border-neutral-800 pb-3 flex justify-between items-start">
             <div>
@@ -193,7 +193,7 @@ export const PhysicalChecklistSheetModal: React.FC<PhysicalChecklistSheetModalPr
           </div>
 
           {/* Vehicle & Customer Info Bar */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-neutral-100 p-3 rounded-[10px] text-[11px]">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-neutral-100 p-3 text-[11px]">
             <div>
               <span className="text-neutral-500 block">Pelanggan:</span>
               <strong className="text-neutral-900">{customerName}</strong>
@@ -213,12 +213,12 @@ export const PhysicalChecklistSheetModal: React.FC<PhysicalChecklistSheetModalPr
           </div>
 
           {/* Customer Complaint */}
-          <div className="p-2.5 rounded-[8px] bg-amber-50/70 border border-amber-200/80 text-[11px] text-amber-950">
+          <div className="p-2.5 bg-amber-50/70 border border-amber-200/80 text-[11px] text-amber-950">
             <strong>Keluhan Pelanggan: </strong> {workOrder.customer_complaint || 'Pemeriksaan rutin & servis berkala.'}
           </div>
 
           {/* Checklist Matrix Table */}
-          <div className="border border-neutral-300 rounded-[10px] overflow-hidden">
+          <div className="border border-neutral-300 overflow-hidden">
             <table className="w-full text-left border-collapse text-[11px]">
               <thead>
                 <tr className="bg-neutral-200 text-neutral-800 font-bold border-b border-neutral-300">
@@ -292,7 +292,7 @@ export const PhysicalChecklistSheetModal: React.FC<PhysicalChecklistSheetModalPr
                           value={item.notes}
                           onChange={(e) => updateItemNotes(item.id, e.target.value)}
                           placeholder="Catatan..."
-                          className="h-6 text-[10px] rounded-[6px]"
+                          className="h-6 text-[10px]"
                         />
                       ) : (
                         <span className="text-neutral-600">{item.notes || '-'}</span>
@@ -305,7 +305,7 @@ export const PhysicalChecklistSheetModal: React.FC<PhysicalChecklistSheetModalPr
           </div>
 
           {/* Mechanic's Handwritten Opinion Box */}
-          <div className="border border-neutral-300 rounded-[10px] p-3 bg-neutral-50/50">
+          <div className="border border-neutral-300 p-3 bg-neutral-50/50">
             <div className="flex items-center justify-between mb-1.5">
               <span className="font-bold text-[11px] uppercase tracking-wider text-neutral-800 flex items-center gap-1.5">
                 <Wrench className="w-3.5 h-3.5 text-neutral-600" />
@@ -322,10 +322,10 @@ export const PhysicalChecklistSheetModal: React.FC<PhysicalChecklistSheetModalPr
                 value={handwrittenNotes}
                 onChange={(e) => setHandwrittenNotes(e.target.value)}
                 placeholder="Tuliskan catatan teknis dari lembar kertas mekanik... (cth: Busi ruang 2 berkerak, disarankan kuras injector dan ganti filter oli)."
-                className="text-xs rounded-[8px]"
+                className="text-xs"
               />
             ) : (
-              <div className="min-h-[80px] p-2.5 rounded-[8px] bg-white border border-neutral-200 text-neutral-700 whitespace-pre-wrap leading-relaxed">
+              <div className="min-h-[80px] p-2.5 bg-white border border-neutral-200 text-neutral-700 whitespace-pre-wrap leading-relaxed">
                 {handwrittenNotes || (
                   <div className="h-20 flex flex-col justify-around text-neutral-300 print:text-neutral-400">
                     <div className="border-b border-dashed border-neutral-300 pb-2">1. ____________________________________________________________________________________</div>
@@ -368,7 +368,7 @@ export const PhysicalChecklistSheetModal: React.FC<PhysicalChecklistSheetModalPr
               variant="outline"
               size="sm"
               onClick={onClose}
-              className="rounded-[10px] text-xs h-9"
+
             >
               Tutup
             </Button>
@@ -376,7 +376,7 @@ export const PhysicalChecklistSheetModal: React.FC<PhysicalChecklistSheetModalPr
               type="button"
               size="sm"
               onClick={handleSave}
-              className="rounded-[12px] text-xs font-semibold h-9 bg-primary hover:bg-primary/90 text-primary-foreground shadow"
+              className="font-semibold bg-primary hover:bg-primary/90 text-primary-foreground shadow"
             >
               <FileCheck2 className="w-4 h-4 mr-1.5" />
               Simpan Hasil Checklist ke Sistem

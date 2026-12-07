@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
 import { LeadLostReason } from '../../types/crm';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '../ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '../ui/dialog';
 import { Button } from '../ui/button';
+import { Label } from '../ui/label';
 import { Textarea } from '../ui/textarea';
 import {
   Select,
@@ -11,7 +12,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '../ui/select';
-import { AlertTriangle } from 'lucide-react';
+import { AlertTriangle, Loader2 } from 'lucide-react';
 
 interface LostReasonModalProps {
   isOpen: boolean;
@@ -37,42 +38,39 @@ export const LostReasonModal: React.FC<LostReasonModalProps> = ({
   isPending,
 }) => {
   const { language } = useLanguage();
-  const [reason, setReason] = useState<LeadLostReason>('PRICE_TOO_HIGH');
+  const [reason, setReason] = useState<LeadLostReason | ''>('');
   const [details, setDetails] = useState('');
 
   const handleConfirm = () => {
-    onConfirm(reason, details.trim() || undefined);
+    if (!reason) return;
+    onConfirm(reason as LeadLostReason, details.trim() || undefined);
   };
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-md rounded-[24px] p-6 border-border/80 shadow-2xl">
+      <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <div className="flex items-center gap-2.5">
-            <div className="h-10 w-10 rounded-[12px] bg-rose-500/10 text-rose-600 flex items-center justify-center">
-              <AlertTriangle className="h-5 w-5" />
-            </div>
-            <div>
-              <DialogTitle className="text-base font-bold text-foreground">
-                Evaluasi Pembatalan Prospek (Closing Lost)
-              </DialogTitle>
-              <p className="text-xs text-muted-foreground">
-                Wajib memilih alasan pembatalan untuk bahan evaluasi manajerial
-              </p>
-            </div>
-          </div>
+          <DialogTitle className="flex items-center gap-2">
+            <AlertTriangle className="h-4 w-4 text-destructive" strokeWidth={1.75} />
+            <span>Evaluasi Pembatalan Prospek</span>
+          </DialogTitle>
+          <DialogDescription>
+            Wajib memilih alasan pembatalan untuk bahan evaluasi manajerial.
+          </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-3.5 pt-2">
-          <div className="space-y-1">
-            <label className="text-xs font-medium text-foreground">Kategori Alasan Pembatalan *</label>
+        <div className="space-y-4 py-2">
+          <div className="space-y-1.5">
+            <Label>
+              Kategori Alasan Pembatalan <span className="text-destructive">*</span>
+            </Label>
             <Select value={reason} onValueChange={(val) => setReason(val as LeadLostReason)}>
-              <SelectTrigger className="rounded-[12px] text-xs">
-                <SelectValue />
+              <SelectTrigger>
+                <SelectValue placeholder="Pilih Alasan Pembatalan..." />
               </SelectTrigger>
-              <SelectContent className="rounded-[14px]">
+              <SelectContent>
                 {LOST_REASONS.map((r) => (
-                  <SelectItem key={r.value} value={r.value} className="text-xs">
+                  <SelectItem key={r.value} value={r.value}>
                     {language === 'id' ? r.labelId : r.labelEn}
                   </SelectItem>
                 ))}
@@ -80,30 +78,36 @@ export const LostReasonModal: React.FC<LostReasonModalProps> = ({
             </Select>
           </div>
 
-          <div className="space-y-1">
-            <label className="text-xs font-medium text-foreground">Rincian Penjelasan (Opsional):</label>
+          <div className="space-y-1.5">
+            <Label htmlFor="lost-details">Rincian Penjelasan (Opsional)</Label>
             <Textarea
+              id="lost-details"
               rows={3}
               placeholder="Jelaskan detail pertimbangan konsumen atau kendala yang dihadapi..."
               value={details}
               onChange={(e) => setDetails(e.target.value)}
-              className="rounded-[12px] text-xs"
             />
           </div>
         </div>
 
-        <DialogFooter className="pt-2">
-          <Button type="button" variant="ghost" size="sm" onClick={onClose} className="rounded-[12px] text-xs">
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={onClose} disabled={isPending}>
             Batal
           </Button>
           <Button
             type="button"
-            size="sm"
+            variant="destructive"
             onClick={handleConfirm}
-            disabled={isPending}
-            className="rounded-[12px] text-xs bg-rose-600 hover:bg-rose-700 text-white"
+            disabled={!reason || isPending}
           >
-            {isPending ? 'Menyimpan...' : 'Simpan'}
+            {isPending ? (
+              <>
+                <Loader2 className="h-4 w-4 mr-1.5 animate-spin" strokeWidth={1.75} />
+                Menyimpan...
+              </>
+            ) : (
+              'Simpan Pembatalan'
+            )}
           </Button>
         </DialogFooter>
       </DialogContent>

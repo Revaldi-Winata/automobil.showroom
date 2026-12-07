@@ -1,19 +1,15 @@
 import React, { useEffect } from 'react';
 import { Outlet, Link } from 'react-router-dom';
 import { useTheme } from '../context/ThemeContext';
-import { useLanguage } from '../context/LanguageContext';
-import { Car, ArrowLeft } from 'lucide-react';
+import { Car, ArrowLeft, ShieldCheck } from 'lucide-react';
 
 export const AuthLayout: React.FC = () => {
   const { theme } = useTheme();
-  const { t } = useLanguage();
 
-  // Memastikan Auth selalu beroperasi pada mode terang murni (menghapus dark mode di Auth)
   useEffect(() => {
     const root = document.documentElement;
     root.classList.remove('dark');
     return () => {
-      // Pulihkan preferensi dark mode jika pengguna kembali ke portal publik
       if (theme === 'dark') {
         root.classList.add('dark');
       }
@@ -21,61 +17,76 @@ export const AuthLayout: React.FC = () => {
   }, [theme]);
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] text-[#09090B] flex flex-col justify-between p-4 sm:p-8 transition-colors">
-      {/* Top Header Navigation - Sejajar proporsional dengan layout sistem */}
-      <header className="max-w-7xl mx-auto w-full flex items-center justify-between py-2">
-        <Link
-          to="/vehicles"
-          className="inline-flex items-center gap-2.5 px-3.5 py-2 rounded-[12px] border border-border/80 bg-card/80 hover:bg-card text-xs font-semibold text-muted-foreground hover:text-foreground shadow-sm backdrop-blur-md transition-all group hover:border-zinc-300"
-        >
-          <ArrowLeft className="h-4 w-4 transition-transform group-hover:-translate-x-0.5" />
-          <span>{t('nav.explorePublicCatalog')}</span>
-        </Link>
-      </header>
+    <div className="min-h-screen bg-[#FAFAF9] text-[#1C1917] grid grid-cols-1 lg:grid-cols-12">
+      {/* LEFT: Dark Showroom Visual & Branding (Sticky, tetap saat kanan di-scroll) */}
+      <div className="relative lg:col-span-6 min-h-[280px] lg:sticky lg:top-0 lg:h-screen bg-[#141210] text-white flex flex-col justify-between p-6 sm:p-10 overflow-hidden">
+        <img
+          src="/images/showroom/hyundai-ioniq5.jpg"
+          alt="AutoMobil Showroom"
+          fetchPriority="high"
+          decoding="async"
+          className="absolute inset-0 h-full w-full object-cover object-center"
+        />
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 bg-gradient-to-t from-[#141210] via-[#141210]/70 to-[#141210]/45"
+        />
 
-      {/* Main Centered Auth Card Container (rounded-[28px]) */}
-      <div className="my-auto py-8 flex flex-col items-center justify-center">
-        <div className="w-full max-w-lg bg-card/90 border border-border/80 shadow-2xl rounded-[28px] p-6 sm:p-10 backdrop-blur-md relative overflow-hidden">
-          {/* Top Brand Emblem */}
-          <div className="flex flex-col items-center text-center mb-6">
-            <div className="h-12 w-12 rounded-[16px] bg-primary flex items-center justify-center text-primary-foreground font-bold shadow-md mb-3">
-              <Car className="h-6 w-6" />
-            </div>
-            <h1 className="text-2xl font-extrabold tracking-tight">AutoMobil</h1>
-            <p className="text-xs text-muted-foreground font-mono mt-0.5">
-              Dealership Operating System
-            </p>
+        {/* Top Bar */}
+        <div className="relative z-10 flex items-center justify-between">
+          <Link to="/" className="flex items-center gap-2.5 font-semibold tracking-tight text-white">
+            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-flush-orange-600 text-white">
+              <Car className="h-4 w-4" strokeWidth={2} />
+            </span>
+            <span className="text-base sm:text-lg">
+              Auto<span className="text-flush-orange-500">Mobil</span>
+            </span>
+          </Link>
+
+          <Link
+            to="/"
+            className="inline-flex items-center gap-1.5 rounded-full bg-white/10 border border-white/15 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-white/20 transition-colors"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Beranda
+          </Link>
+        </div>
+
+        {/* Bottom Editorial Copy */}
+        <div className="relative z-10 max-w-md space-y-3 pt-12 lg:pt-0">
+          <div className="inline-flex items-center gap-1.5 rounded-full bg-white/10 border border-white/15 px-3 py-1 text-[11px] font-medium text-flush-orange-400">
+            <ShieldCheck className="h-3.5 w-3.5" />
+            Portal Pelanggan &amp; Staf
           </div>
-
-          {/* Child Auth Page View (Login / Register) */}
-          <Outlet />
+          <h1 className="text-2xl sm:text-4xl font-bold tracking-[-0.03em] leading-[1.1]">
+            Kelola Transaksi &amp; <span className="text-flush-orange-500">Servis Anda.</span>
+          </h1>
+          <p className="text-xs sm:text-sm text-stone-300 leading-relaxed">
+            Pantau status pesanan, jadwal servis bengkel, riwayat pembayaran, dan komunikasi
+            langsung dengan tim AutoMobil.
+          </p>
         </div>
       </div>
 
-      {/* Auth Legal Footer dengan Tautan Resmi Bahasa Indonesia */}
-      <footer className="max-w-7xl mx-auto w-full text-center py-3 text-xs text-muted-foreground">
-        <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
-          <span>&copy; {new Date().getFullYear()} AutoMobil. Seluruh Hak Cipta Dilindungi.</span>
-          <span className="text-border">&bull;</span>
-          <Link
-            to="/terms"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="hover:text-foreground transition-colors underline underline-offset-4 font-medium"
-          >
-            Syarat &amp; Ketentuan
-          </Link>
-          <span className="text-border">&bull;</span>
-          <Link
-            to="/privacy"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="hover:text-foreground transition-colors underline underline-offset-4 font-medium"
-          >
-            Kebijakan Privasi
-          </Link>
+      {/* RIGHT: Clean Form Area with Geometric Decorations */}
+      <div className="relative lg:col-span-6 flex items-center justify-center p-6 sm:p-10 lg:p-14 overflow-hidden">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
+          <div
+            className="absolute inset-0 opacity-55"
+            style={{
+              backgroundImage: 'radial-gradient(#d6d3d1 1.25px, transparent 1.25px)',
+              backgroundSize: '24px 24px',
+            }}
+          />
+          <div className="absolute -top-20 -right-20 h-64 w-64 rounded-full border-[16px] border-flush-orange-500/15" />
+          <div className="absolute -bottom-16 -left-16 h-52 w-52 rounded-full bg-flush-orange-400/12" />
+          <div className="absolute top-20 left-12 h-20 w-20 rounded-2xl border-2 border-dashed border-stone-400/45 rotate-12" />
         </div>
-      </footer>
+
+        <div className="relative z-10 w-full max-w-md rounded-3xl bg-white border border-stone-200 shadow-[0_12px_36px_rgba(28,25,23,0.06)] p-6 sm:p-8">
+          <Outlet />
+        </div>
+      </div>
     </div>
   );
 };

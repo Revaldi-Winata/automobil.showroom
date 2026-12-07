@@ -98,10 +98,10 @@ Hubungi Tim Sales AutoMobil untuk verifikasi dan persetujuan pengajuan kredit.`;
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-xl rounded-[24px] p-6 border-border/80 shadow-2xl">
+      <DialogContent className="max-w-xl">
         <DialogHeader>
           <div className="flex items-center gap-2.5">
-            <div className="h-10 w-10 rounded-[12px] bg-primary/10 text-primary flex items-center justify-center">
+            <div className="h-10 w-10 rounded-md bg-primary/10 text-primary flex items-center justify-center">
               <Calculator className="h-5 w-5" />
             </div>
             <div>
@@ -123,7 +123,7 @@ Hubungi Tim Sales AutoMobil untuk verifikasi dan persetujuan pengajuan kredit.`;
               type="number"
               value={otrPrice}
               onChange={(e) => setOtrPrice(Number(e.target.value) || 0)}
-              className="rounded-[12px] font-mono text-sm font-semibold"
+              className="rounded-md font-mono text-sm font-semibold"
             />
           </div>
 
@@ -139,7 +139,7 @@ Hubungi Tim Sales AutoMobil untuk verifikasi dan persetujuan pengajuan kredit.`;
                   key={l.id}
                   type="button"
                   onClick={() => setSelectedLeasing(l.id)}
-                  className={`p-2.5 rounded-[12px] text-left border transition-all text-xs ${
+                  className={`p-2.5 rounded-md text-left border transition-all text-xs ${
                     selectedLeasing === l.id
                       ? 'border-primary bg-primary/5 ring-1 ring-primary'
                       : 'border-border/70 bg-card hover:bg-muted/40'
@@ -157,7 +157,7 @@ Hubungi Tim Sales AutoMobil untuk verifikasi dan persetujuan pengajuan kredit.`;
             <div className="space-y-1.5">
               <div className="flex items-center justify-between text-xs">
                 <span className="font-medium text-foreground">Uang Muka (DP):</span>
-                <Badge variant="outline" className="font-mono rounded-[6px] text-xs">
+                <Badge variant="outline" className="font-mono">
                   {dpPercent}% (Rp {(calculations.dpNominal / 1_000_000).toLocaleString('id-ID')} Jt)
                 </Badge>
               </div>
@@ -190,7 +190,7 @@ Hubungi Tim Sales AutoMobil untuk verifikasi dan persetujuan pengajuan kredit.`;
                     size="sm"
                     variant={tenorYears === y ? 'default' : 'outline'}
                     onClick={() => setTenorYears(y)}
-                    className="h-8 rounded-[8px] text-xs font-mono p-0"
+                    className="h-8 rounded-xs text-xs font-mono p-0"
                   >
                     {y} Th
                   </Button>
@@ -200,7 +200,7 @@ Hubungi Tim Sales AutoMobil untuk verifikasi dan persetujuan pengajuan kredit.`;
           </div>
 
           {/* Results Box */}
-          <div className="rounded-[16px] bg-card border border-border/80 p-4 shadow-sm space-y-3">
+          <div className="rounded-xl bg-card border border-border/80 p-4 shadow-sm space-y-3">
             <div className="flex items-center justify-between border-b border-border/50 pb-2">
               <span className="text-xs text-muted-foreground">Estimasi Cicilan Bulanan:</span>
               <div className="text-right">
@@ -234,7 +234,7 @@ Hubungi Tim Sales AutoMobil untuk verifikasi dan persetujuan pengajuan kredit.`;
             variant="outline"
             size="sm"
             onClick={handleCopySummary}
-            className="rounded-[12px] text-xs flex items-center gap-1.5"
+            className="flex items-center gap-1.5"
           >
             {copied ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
             <span>{copied ? 'Tersalin' : 'Salin Simulasi WhatsApp'}</span>
@@ -244,7 +244,7 @@ Hubungi Tim Sales AutoMobil untuk verifikasi dan persetujuan pengajuan kredit.`;
             type="button"
             size="sm"
             onClick={onClose}
-            className="rounded-[12px] text-xs"
+
           >
             Tutup
           </Button>

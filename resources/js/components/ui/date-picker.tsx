@@ -55,7 +55,7 @@ export const DatePicker: React.FC<DatePickerProps> = ({
           )}
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-auto p-0 rounded-[14px] border-border/80 shadow-lg" align="start">
+      <PopoverContent className="w-auto p-0 rounded-lg border-border/80 shadow-lg" align="start">
         <Calendar
           selected={parsedDate}
           minDate={minDate}

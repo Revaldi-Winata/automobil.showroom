@@ -8,7 +8,7 @@ const badgeVariants = cva(
     variants: {
       variant: {
         default:
-          "border-transparent bg-zinc-900 text-white shadow-xs",
+          "border-transparent bg-primary text-primary-foreground shadow-none",
         secondary:
           "border-zinc-200/80 bg-zinc-100 text-zinc-700",
         destructive:

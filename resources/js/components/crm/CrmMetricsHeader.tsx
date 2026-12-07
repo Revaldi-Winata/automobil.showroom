@@ -61,7 +61,7 @@ export const CrmMetricsHeader: React.FC<CrmMetricsHeaderProps> = ({ summary, isL
         return (
           <div
             key={index}
-            className="group relative rounded-[20px] bg-card/80 backdrop-blur border border-border/60 p-5 shadow-sm hover:border-border transition-all duration-300"
+            className="group relative rounded-xl bg-card/80 backdrop-blur border border-border/60 p-5 shadow-sm hover:border-border transition-all duration-300"
           >
             <div className="flex items-start justify-between">
               <div className="space-y-1">
@@ -79,14 +79,14 @@ export const CrmMetricsHeader: React.FC<CrmMetricsHeaderProps> = ({ summary, isL
                   </span>
                 </div>
               </div>
-              <div className="h-10 w-10 rounded-[12px] bg-muted/50 border border-border/40 flex items-center justify-center text-muted-foreground group-hover:text-foreground group-hover:bg-muted transition-colors">
+              <div className="h-10 w-10 rounded-md bg-muted/50 border border-border/40 flex items-center justify-center text-muted-foreground group-hover:text-foreground group-hover:bg-muted transition-colors">
                 <Icon className="h-5 w-5" />
               </div>
             </div>
 
             <div className="mt-3 pt-3 border-t border-border/40 flex items-center justify-between text-xs text-muted-foreground">
               <span className="truncate">{item.subtext}</span>
-              <span className="text-[10px] font-mono px-2 py-0.5 rounded-[6px] bg-muted/60 border border-border/30 text-foreground/80">
+              <span className="text-[10px] font-mono px-2 py-0.5 rounded-xs bg-muted/60 border border-border/30 text-foreground/80">
                 {item.badgeText}
               </span>
             </div>

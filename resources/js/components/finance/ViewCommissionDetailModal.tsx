@@ -18,15 +18,11 @@ import { Label } from '../ui/label';
 import {
   DollarSign,
   Car,
-  User,
-  Users,
   Globe,
   Store,
   CheckCircle2,
-  Clock,
-  ShieldCheck,
-  FileText,
   AlertCircle,
+  Loader2,
 } from 'lucide-react';
 
 interface ViewCommissionDetailModalProps {
@@ -52,7 +48,7 @@ export const ViewCommissionDetailModal: React.FC<ViewCommissionDetailModalProps>
       queryClient.invalidateQueries({ queryKey: ['payments-list'] });
       queryClient.invalidateQueries({ queryKey: ['financial-summary'] });
       queryClient.invalidateQueries({ queryKey: ['sales-orders'] });
-      queryClient.invalidateQueries({ queryKey: ['sales-orders-cashier-list'] });
+      queryClient.invalidateQueries({ queryKey: ['sales-orders-cashier-master'] });
       toast.success(
         res?.message || 'Komisi sales berhasil dicairkan dan dibukukan.',
         'Pencairan Komisi Berhasil'
@@ -86,10 +82,7 @@ export const ViewCommissionDetailModal: React.FC<ViewCommissionDetailModalProps>
   const commOnlinePct = Number(order.commission_online_percent) || (isOnlineOrigin ? 20 : 0);
   const commOfflinePct = Number(order.commission_offline_percent) || (isOnlineOrigin ? 80 : 100);
 
-  const isFinanceOrAdmin =
-    user?.role === 'FINANCE_STAFF' ||
-    user?.role === 'ADMIN' ||
-    user?.role === 'MANAGEMENT';
+  const canWrite = user?.role === 'FINANCE_STAFF' || user?.role === 'ADMIN';
 
   const isReadyToDisburse =
     (order.status === 'PAID' || order.status === 'DELIVERED') &&
@@ -99,20 +92,20 @@ export const ViewCommissionDetailModal: React.FC<ViewCommissionDetailModalProps>
     switch (status) {
       case 'DISBURSED':
         return (
-          <Badge className="bg-emerald-50 text-emerald-700 border-emerald-200 text-xs font-semibold select-text rounded-md px-2 py-0.5">
+          <Badge className="bg-emerald-50 text-emerald-700 border-emerald-200 font-semibold select-text">
             TERCAIRKAN (LUNAS)
           </Badge>
         );
       case 'ACCRUED':
         return (
-          <Badge className="bg-blue-50 text-blue-700 border-blue-200 text-xs font-semibold select-text rounded-md px-2 py-0.5">
+          <Badge className="bg-blue-50 text-blue-700 border-blue-200 font-semibold select-text">
             SIAP CAIR (INVOICE LUNAS)
           </Badge>
         );
       case 'PENDING':
       default:
         return (
-          <Badge className="bg-amber-50 text-amber-700 border-amber-200 text-xs font-semibold select-text rounded-md px-2 py-0.5">
+          <Badge className="bg-amber-50 text-amber-700 border-amber-200 font-semibold select-text">
             MENUNGGU PELUNASAN SPK
           </Badge>
         );
@@ -121,22 +114,18 @@ export const ViewCommissionDetailModal: React.FC<ViewCommissionDetailModalProps>
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-xl max-h-[85vh] overflow-y-auto p-0 rounded-[14px] border border-border/80 bg-card shadow-xl">
+      <DialogContent className="sm:max-w-xl max-h-[85vh] overflow-y-auto border bg-card shadow-xl">
         {/* Header */}
-        <DialogHeader className="p-5 pb-4 bg-muted/20 border-b border-border/80">
+        <DialogHeader className="p-5 pb-4 border-b border-border">
           <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <div className="h-9 w-9 rounded-lg bg-primary/10 text-primary flex items-center justify-center font-bold shrink-0">
-                <DollarSign className="h-5 w-5" />
-              </div>
-              <div>
-                <DialogTitle className="text-base sm:text-lg font-heading font-bold text-foreground tracking-tight">
-                  Audit & Distribusi Komisi Sales
-                </DialogTitle>
-                <DialogDescription className="text-xs text-muted-foreground font-mono mt-0.5">
-                  SPK #{order.order_number || order.orderNumber} &bull; {order.customer?.fullName || order.customer?.full_name}
-                </DialogDescription>
-              </div>
+            <div>
+              <DialogTitle className="flex items-center gap-2 text-base font-semibold text-foreground">
+                <DollarSign className="h-4 w-4 text-flush-orange-600" strokeWidth={1.75} />
+                <span>Audit &amp; Distribusi Komisi Sales</span>
+              </DialogTitle>
+              <DialogDescription className="text-xs text-muted-foreground font-mono mt-0.5 tabular-nums">
+                SPK #{order.order_number || order.orderNumber} &bull; {order.customer?.fullName || order.customer?.full_name}
+              </DialogDescription>
             </div>
             {getStatusBadge(order.commission_status || 'PENDING')}
           </div>
@@ -150,7 +139,7 @@ export const ViewCommissionDetailModal: React.FC<ViewCommissionDetailModalProps>
                 <Car className="h-4 w-4 text-foreground" />
                 <span className="text-xs font-bold text-foreground">{fullVehicleName}</span>
               </div>
-              <Badge variant="outline" className="text-[10px] font-mono border-border/80 text-foreground select-text rounded-md px-1.5 py-0.5">
+              <Badge variant="outline" className="font-mono text-foreground select-text">
                 Plat: {vehicle?.plate_number || vehicle?.plateNumber || 'B 1055 ION'}
               </Badge>
             </div>
@@ -177,12 +166,12 @@ export const ViewCommissionDetailModal: React.FC<ViewCommissionDetailModalProps>
                 Kanal Penjualan (Origin Attribution)
               </span>
               {isOnlineOrigin ? (
-                <Badge className="bg-blue-50 text-blue-700 border-blue-200 text-[11px] font-semibold gap-1 select-text rounded-md px-2 py-0.5">
+                <Badge className="bg-blue-50 text-blue-700 border-blue-200 font-semibold gap-1 select-text">
                   <Globe className="h-3 w-3" />
                   ONLINE LEAD (SPLIT {commOnlinePct}% : {commOfflinePct}%)
                 </Badge>
               ) : (
-                <Badge className="bg-muted text-muted-foreground border-border text-[11px] font-semibold gap-1 select-text rounded-md px-2 py-0.5">
+                <Badge className="bg-muted text-muted-foreground border-border font-semibold gap-1 select-text">
                   <Store className="h-3 w-3" />
                   WALK-IN SHOWROOM (100% OFFLINE)
                 </Badge>
@@ -208,7 +197,7 @@ export const ViewCommissionDetailModal: React.FC<ViewCommissionDetailModalProps>
                   <Globe className="h-3.5 w-3.5" />
                   Sales Online (BDC)
                 </span>
-                <Badge variant="outline" className="font-mono text-[10px] border-blue-300 text-blue-700 rounded-md px-1.5 py-0.5 select-text">
+                <Badge variant="outline" className="font-mono border-blue-300 text-blue-700 select-text">
                   {commOnlinePct}% Porsi
                 </Badge>
               </div>
@@ -231,7 +220,7 @@ export const ViewCommissionDetailModal: React.FC<ViewCommissionDetailModalProps>
                   <Store className="h-3.5 w-3.5" />
                   Sales Offline (Closer)
                 </span>
-                <Badge variant="outline" className="font-mono text-[10px] border-emerald-300 text-emerald-700 rounded-md px-1.5 py-0.5 select-text">
+                <Badge variant="outline" className="font-mono border-emerald-300 text-emerald-700 select-text">
                   {commOfflinePct}% Porsi
                 </Badge>
               </div>
@@ -253,7 +242,7 @@ export const ViewCommissionDetailModal: React.FC<ViewCommissionDetailModalProps>
           </div>
 
           {/* Form Konfirmasi Pencairan Komisi Kasir */}
-          {isReadyToDisburse && isFinanceOrAdmin && (
+          {isReadyToDisburse && canWrite && (
             <div className="p-3.5 rounded-xl border border-amber-200 bg-amber-50/40 space-y-2.5">
               <div className="flex items-center gap-2 text-amber-900 font-bold text-xs">
                 <AlertCircle className="h-4 w-4 text-amber-600" />
@@ -284,20 +273,27 @@ export const ViewCommissionDetailModal: React.FC<ViewCommissionDetailModalProps>
         </div>
 
         {/* Footer */}
-        <DialogFooter className="p-4 bg-muted/20 border-t border-border/80 flex items-center justify-between sm:justify-between">
-          <Button variant="outline" size="sm" onClick={onClose} className="rounded-lg text-xs h-9 border-border/80 hover:bg-muted/40">
+        <DialogFooter className="p-4 border-t border-border flex items-center justify-between sm:justify-between">
+          <Button type="button" variant="outline" size="sm" onClick={onClose} className="rounded-lg">
             Tutup
           </Button>
 
-          {isReadyToDisburse && isFinanceOrAdmin && (
+          {isReadyToDisburse && canWrite && (
             <Button
+              type="button"
               size="sm"
               onClick={() => disburseMutation.mutate()}
               disabled={disburseMutation.isPending}
-              className="rounded-lg text-xs font-semibold h-9 bg-primary hover:bg-primary/90 text-primary-foreground gap-1.5 shadow-xs"
+              className="rounded-lg text-xs font-semibold h-9"
             >
-              <CheckCircle2 className="h-3.5 w-3.5" />
-              <span>{disburseMutation.isPending ? 'Memproses...' : 'Tandai Komisi Dicairkan'}</span>
+              {disburseMutation.isPending ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" strokeWidth={1.75} />
+                  Memproses...
+                </>
+              ) : (
+                'Cairkan Komisi'
+              )}
             </Button>
           )}
         </DialogFooter>

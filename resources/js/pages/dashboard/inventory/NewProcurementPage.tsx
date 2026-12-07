@@ -14,6 +14,7 @@ import {
 } from '../../../types/vehicle';
 import { Button } from '../../../components/ui/button';
 import { Input } from '../../../components/ui/input';
+import { NumericInput } from '../../../components/ui/numeric-input';
 import { Label } from '../../../components/ui/label';
 import { Badge } from '../../../components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../components/ui/select';
@@ -292,7 +293,7 @@ export const NewProcurementPage: React.FC = () => {
       </div>
 
       {/* SECTION 1: ASAL UNIT / PEMILIK / KONTRAK (Berbeda per 4 Tipe) */}
-      <div className="bg-card rounded-[14px] border border-border/80 p-4 shadow-xs space-y-4">
+      <div className="bg-card rounded-lg border border-border/80 p-4 shadow-xs space-y-4">
         <div className="flex items-center justify-between">
           <div>
             <h2 className="text-sm font-semibold text-foreground">
@@ -307,7 +308,7 @@ export const NewProcurementPage: React.FC = () => {
                 : 'Informasi asal unit serta jadwal kedatangan ke bay showroom.'}
             </p>
           </div>
-          <Badge className="bg-zinc-100 text-zinc-700 border-zinc-200 text-[10px] font-mono select-text">
+          <Badge className="bg-stone-100 text-stone-700 border-stone-200 text-[10px] font-mono select-text">
             {formData.conditionType === 'BRAND_NEW' ? 'UNIT BARU' : 'UNIT BEKAS'}
           </Badge>
         </div>
@@ -327,11 +328,11 @@ export const NewProcurementPage: React.FC = () => {
               </div>
               <div>
                 <Label className="text-xs">No. HP / WhatsApp Pemilik *</Label>
-                <Input
+                <NumericInput
                   placeholder="081234567890"
                   value={consignmentData.consignorPhone}
-                  onChange={(e) => setConsignmentData({ ...consignmentData, consignorPhone: e.target.value })}
-                  className="h-9 text-xs font-mono rounded-lg mt-1 bg-background border-border/80"
+                  onValueChange={(val) => setConsignmentData({ ...consignmentData, consignorPhone: val })}
+                  className="mt-1"
                   required
                 />
               </div>
@@ -401,11 +402,11 @@ export const NewProcurementPage: React.FC = () => {
               </div>
               <div>
                 <Label className="text-xs">No. Telepon / WhatsApp</Label>
-                <Input
+                <NumericInput
                   placeholder="081234567890"
                   value={formData.vendorContactPhone}
-                  onChange={(e) => setFormData({ ...formData, vendorContactPhone: e.target.value })}
-                  className="h-9 text-xs font-mono rounded-lg mt-1 bg-background border-border/80"
+                  onValueChange={(val) => setFormData({ ...formData, vendorContactPhone: val })}
+                  className="mt-1"
                 />
               </div>
               <div>
@@ -457,7 +458,7 @@ export const NewProcurementPage: React.FC = () => {
       </div>
 
       {/* SECTION 2: SPESIFIKASI & IDENTITAS FISIK */}
-      <div className="bg-card rounded-[14px] border border-border/80 p-4 shadow-xs space-y-4">
+      <div className="bg-card rounded-lg border border-border/80 p-4 shadow-xs space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-sm font-semibold text-foreground">2. Spesifikasi & Identitas Kendaraan</h2>
@@ -494,7 +495,7 @@ export const NewProcurementPage: React.FC = () => {
               </SelectContent>
             </Select>
             {selectedVariant && (
-              <div className="mt-2 p-3 rounded-[10px] bg-zinc-50 border border-border/80 text-xs text-zinc-600 flex flex-wrap items-center gap-4">
+              <div className="mt-2 p-3 rounded-lg bg-stone-50 border border-border/80 text-xs text-stone-600 flex flex-wrap items-center gap-4">
                 <span>Merek: <strong className="text-foreground">{selectedVariant.model?.brand?.name}</strong></span>
                 <span>Model: <strong className="text-foreground">{selectedVariant.model?.name}</strong></span>
                 <span>Kategori: <strong className="text-foreground">{selectedVariant.model?.category || 'SUV'}</strong></span>
@@ -503,7 +504,7 @@ export const NewProcurementPage: React.FC = () => {
             )}
           </div>
         ) : (
-          <div className="p-3.5 rounded-[10px] bg-blue-50/60 border border-blue-200 space-y-3">
+          <div className="p-3.5 rounded-lg bg-blue-50/60 border border-blue-200 space-y-3">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
                 <Label className="text-xs">Nama Merek *</Label>
@@ -574,11 +575,10 @@ export const NewProcurementPage: React.FC = () => {
               </div>
               <div>
                 <Label className="text-xs">Kapasitas (CC)</Label>
-                <Input
-                  type="number"
+                <NumericInput
                   value={inlineSpec.engineCapacity}
-                  onChange={(e) => setInlineSpec({ ...inlineSpec, engineCapacity: Number(e.target.value) })}
-                  className="h-8 text-xs font-mono rounded-lg mt-1 bg-white border-border/80"
+                  onValueChange={(val) => setInlineSpec({ ...inlineSpec, engineCapacity: Number(val) || 0 })}
+                  className="mt-1 bg-white"
                 />
               </div>
             </div>
@@ -587,7 +587,7 @@ export const NewProcurementPage: React.FC = () => {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <Label className="text-xs font-mono">Nomor Rangka (VIN) *</Label>
+            <Label className="text-xs font-mono">VIN (Nomor Rangka) *</Label>
             <Input
               placeholder="MHFK1234567890..."
               value={formData.vin}
@@ -621,13 +621,10 @@ export const NewProcurementPage: React.FC = () => {
           </div>
           <div>
             <Label className="text-xs">Tahun Perakitan *</Label>
-            <Input
-              type="number"
-              min="1995"
-              max="2030"
+            <NumericInput
               value={formData.manufactureYear}
-              onChange={(e) => setFormData({ ...formData, manufactureYear: Number(e.target.value) })}
-              className="h-9 text-xs font-mono rounded-lg mt-1 bg-background border-border/80"
+              onValueChange={(val) => setFormData({ ...formData, manufactureYear: Number(val) || 0 })}
+              className="mt-1"
               required
             />
           </div>
@@ -644,12 +641,10 @@ export const NewProcurementPage: React.FC = () => {
               </div>
               <div>
                 <Label className="text-xs">Odometer Masuk (KM)</Label>
-                <Input
-                  type="number"
-                  min="0"
+                <NumericInput
                   value={formData.expectedOdometer}
-                  onChange={(e) => setFormData({ ...formData, expectedOdometer: Number(e.target.value) })}
-                  className="h-9 text-xs font-mono rounded-lg mt-1 bg-background border-border/80"
+                  onValueChange={(val) => setFormData({ ...formData, expectedOdometer: Number(val) || 0 })}
+                  className="mt-1"
                 />
               </div>
             </>
@@ -658,9 +653,9 @@ export const NewProcurementPage: React.FC = () => {
       </div>
 
       {/* SECTION 3: KELENGKAPAN DOKUMEN & LEGALITAS SAMSAT */}
-      <div className="bg-card rounded-[14px] border border-border/80 p-4 shadow-xs space-y-4">
+      <div className="bg-card rounded-lg border border-border/80 p-4 shadow-xs space-y-4">
         <div className="flex items-center gap-2">
-          <FileText className="h-4 w-4 text-zinc-700" />
+          <FileText className="h-4 w-4 text-stone-700" />
           <div>
             <h2 className="text-sm font-semibold text-foreground">
               {isNewUnit ? '3. Kelengkapan Dokumen Pabrikan' : '3. Legalitas BPKB, STNK, Pajak & Kelengkapan'}
@@ -709,17 +704,16 @@ export const NewProcurementPage: React.FC = () => {
             </div>
             <div>
               <Label className="text-xs">Tahun Plat 5-Tahunan</Label>
-              <Input
-                type="number"
+              <NumericInput
                 value={formData.plateExpiryYear}
-                onChange={(e) => setFormData({ ...formData, plateExpiryYear: Number(e.target.value) })}
-                className="h-9 text-xs font-mono rounded-lg mt-1 bg-background border-border/80"
+                onValueChange={(val) => setFormData({ ...formData, plateExpiryYear: Number(val) || 0 })}
+                className="mt-1"
               />
             </div>
           </div>
         )}
 
-        <div className="p-3 rounded-[10px] bg-zinc-50 border border-border/80 grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div className="p-3 rounded-lg bg-stone-50 border border-stone-200 grid grid-cols-2 sm:grid-cols-4 gap-3">
           <label className="flex items-center gap-2 text-xs cursor-pointer">
             <Checkbox
               checked={formData.hasFakturOriginal}
@@ -752,10 +746,10 @@ export const NewProcurementPage: React.FC = () => {
       </div>
 
       {/* SECTION 4: FINANSIAL & INTEGRASI KASIR SHOWROOM (Berbeda per 4 Tipe) */}
-      <div className="bg-card rounded-[14px] border border-border/80 p-4 shadow-xs space-y-4">
+      <div className="bg-card rounded-lg border border-border/80 p-4 shadow-xs space-y-4">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Wallet className="h-4 w-4 text-zinc-700" />
+            <Wallet className="h-4 w-4 text-stone-700" />
             <div>
               <h2 className="text-sm font-semibold text-foreground">
                 {isConsignment
@@ -782,16 +776,13 @@ export const NewProcurementPage: React.FC = () => {
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
             <div>
               <Label className="text-xs">Hak Bersih Pemilik (Net Payout) *</Label>
-              <Input
-                type="number"
-                min="0"
-                step="1000000"
+              <NumericInput
                 value={consignmentData.agreedOwnerPayout}
-                onChange={(e) => setConsignmentData({ ...consignmentData, agreedOwnerPayout: Number(e.target.value) })}
-                className="h-9 text-xs font-mono font-bold rounded-lg mt-1 bg-background border-border/80"
+                onValueChange={(val) => setConsignmentData({ ...consignmentData, agreedOwnerPayout: Number(val) || 0 })}
+                className="font-bold mt-1"
                 required
               />
-              <span className="text-[11px] text-muted-foreground font-mono mt-1 block">
+              <span className="text-xs text-muted-foreground font-mono mt-1 block">
                 Rp {Number(consignmentData.agreedOwnerPayout || 0).toLocaleString('id-ID')}
               </span>
             </div>
@@ -810,23 +801,18 @@ export const NewProcurementPage: React.FC = () => {
             </div>
             <div>
               <Label className="text-xs">Nilai Komisi</Label>
-              <Input
-                type="number"
-                min="0"
+              <NumericInput
                 value={consignmentData.commissionValue}
-                onChange={(e) => setConsignmentData({ ...consignmentData, commissionValue: Number(e.target.value) })}
-                className="h-9 text-xs font-mono rounded-lg mt-1 bg-background border-border/80"
+                onValueChange={(val) => setConsignmentData({ ...consignmentData, commissionValue: Number(val) || 0 })}
+                className="mt-1"
               />
             </div>
             <div>
               <Label className="text-xs">Estimasi Biaya Poles/Rekondisi</Label>
-              <Input
-                type="number"
-                min="0"
-                step="500000"
+              <NumericInput
                 value={formData.estimatedRepairCost}
-                onChange={(e) => setFormData({ ...formData, estimatedRepairCost: Number(e.target.value) })}
-                className="h-9 text-xs font-mono rounded-lg mt-1 bg-background border-border/80"
+                onValueChange={(val) => setFormData({ ...formData, estimatedRepairCost: Number(val) || 0 })}
+                className="mt-1"
               />
             </div>
           </div>
@@ -836,16 +822,13 @@ export const NewProcurementPage: React.FC = () => {
               <Label className="text-xs">
                 {isNewUnit ? 'Harga Tebus Dealer (HPP) *' : isTradeIn ? 'Nilai Taksiran Trade-In *' : 'Harga Beli Bersih (HPP) *'}
               </Label>
-              <Input
-                type="number"
-                min="0"
-                step="1000000"
+              <NumericInput
                 value={formData.purchaseCost}
-                onChange={(e) => setFormData({ ...formData, purchaseCost: Number(e.target.value) })}
-                className="h-9 text-xs font-mono font-bold rounded-lg mt-1 bg-background border-border/80"
+                onValueChange={(val) => setFormData({ ...formData, purchaseCost: Number(val) || 0 })}
+                className="font-bold mt-1"
                 required
               />
-              <span className="text-[11px] text-muted-foreground font-mono mt-1 block">
+              <span className="text-xs text-muted-foreground font-mono mt-1 block">
                 Rp {Number(formData.purchaseCost || 0).toLocaleString('id-ID')}
               </span>
             </div>
@@ -853,15 +836,12 @@ export const NewProcurementPage: React.FC = () => {
             {!isNewUnit && (
               <div>
                 <Label className="text-xs">Estimasi Biaya Rekondisi / Poles</Label>
-                <Input
-                  type="number"
-                  min="0"
-                  step="500000"
+                <NumericInput
                   value={formData.estimatedRepairCost}
-                  onChange={(e) => setFormData({ ...formData, estimatedRepairCost: Number(e.target.value) })}
-                  className="h-9 text-xs font-mono rounded-lg mt-1 bg-background border-border/80"
+                  onValueChange={(val) => setFormData({ ...formData, estimatedRepairCost: Number(val) || 0 })}
+                  className="mt-1"
                 />
-                <span className="text-[11px] text-muted-foreground font-mono mt-1 block">
+                <span className="text-xs text-muted-foreground font-mono mt-1 block">
                   Rp {Number(formData.estimatedRepairCost || 0).toLocaleString('id-ID')}
                 </span>
               </div>
@@ -895,7 +875,7 @@ export const NewProcurementPage: React.FC = () => {
                   onChange={(e) => setFormData({ ...formData, dpAmount: Number(e.target.value) })}
                   className="h-9 text-xs font-mono rounded-lg mt-1 bg-background border-border/80"
                 />
-                <span className="text-[11px] text-amber-700 font-mono mt-1 block">
+                <span className="text-xs text-amber-700 font-mono mt-1 block">
                   Sisa tagihan Kasir: Rp {Math.max(0, Number(formData.purchaseCost || 0) - Number(formData.dpAmount || 0)).toLocaleString('id-ID')}
                 </span>
               </div>
@@ -903,13 +883,13 @@ export const NewProcurementPage: React.FC = () => {
           </div>
         )}
 
-        <p className="text-[11px] text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           Harga jual OTR Showroom akan ditentukan oleh Tim Management pada menu <strong>Persetujuan Masuk</strong> setelah hasil inspeksi fisik selesai.
         </p>
       </div>
 
       {/* Footer Submit Bar */}
-      <div className="flex items-center justify-end gap-2 bg-card rounded-[14px] border border-border/80 p-4 shadow-xs">
+      <div className="flex items-center justify-end gap-2 bg-card rounded-lg border border-border/80 p-4 shadow-xs">
         <Button
           type="button"
           variant="outline"
@@ -933,9 +913,9 @@ export const NewProcurementPage: React.FC = () => {
 
       {/* Confirm Discard Draft Dialog */}
       <Dialog open={confirmDiscardOpen} onOpenChange={setConfirmDiscardOpen}>
-        <DialogContent className="max-w-sm bg-white border border-border/80 rounded-[14px] p-5 shadow-2xl">
+        <DialogContent className="max-w-sm bg-white border border-border/80 rounded-lg p-5 shadow-2xl">
           <DialogHeader>
-            <DialogTitle className="text-base font-bold text-zinc-900">Batalkan Pengadaan Unit?</DialogTitle>
+            <DialogTitle className="text-base font-bold text-stone-900">Batalkan Pengadaan Unit?</DialogTitle>
             <p className="text-xs text-muted-foreground pt-1">
               Anda sudah mengisi data pada form ini. Jika dibatalkan, seluruh data yang belum disimpan akan hilang.
             </p>

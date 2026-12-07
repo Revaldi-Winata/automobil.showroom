@@ -1,14 +1,13 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useLanguage } from '../../../context/LanguageContext';
 import { useAuth } from '../../../context/AuthContext';
 import { useQuery } from '@tanstack/react-query';
 import { salesApi } from '../../../services/api';
 import { QuotationItem } from '../../../types/sales';
 import { CreateQuotationModal } from '../../../components/sales/CreateQuotationModal';
-import { ApproveQuotationModal } from '../../../components/sales/ApproveQuotationModal';
-import { ViewQuotationModal } from '../../../components/sales/ViewQuotationModal';
+import { QuotationDetailModal } from '../../../components/sales/QuotationDetailModal';
 import { CreateBookingModal } from '../../../components/sales/CreateBookingModal';
-import { Card, CardContent } from '../../../components/ui/card';
+import { Card, CardHeader, CardTitle, CardContent, CardFooter } from '../../../components/ui/card';
 import { Button } from '../../../components/ui/button';
 import { Input } from '../../../components/ui/input';
 import { Badge } from '../../../components/ui/badge';
@@ -28,36 +27,70 @@ import {
   TableCell,
 } from '../../../components/ui/table';
 import {
-  FileText,
-  ShieldAlert,
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+} from '../../../components/ui/dropdown-menu';
+import {
+  Pagination,
+  PaginationContent,
+  PaginationFirst,
+  PaginationItem,
+  PaginationJump,
+  PaginationLast,
+  PaginationLink,
+  PaginationNext,
+  PaginationPrevious,
+} from '../../../components/ui/pagination';
+import {
+  AlertTriangle,
   CheckCircle2,
   Clock,
-  Search,
-  Plus,
-  Check,
-  Eye,
-  Lock,
+  FileText,
   Filter,
-  DollarSign,
-  AlertCircle,
+  Inbox,
+  Loader2,
+  Lock,
+  MessageCircle,
+  MoreHorizontal,
+  Plus,
+  Printer,
+  RotateCcw,
+  Search,
+  ShieldAlert,
+  ShieldCheck,
+  X,
+  XCircle,
+  Eye,
 } from 'lucide-react';
 
 export const QuotationsPage: React.FC = () => {
   const { t, language } = useLanguage();
   const { role } = useAuth();
+  const isManagerOrAdmin = role === 'SALES_MANAGER' || role === 'ADMIN';
 
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [debouncedSearch, setDebouncedSearch] = useState<string>('');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
+  const [page, setPage] = useState<number>(1);
+  const perPage = 15;
 
   // State Modal Dialogs
   const [isCreateModalOpen, setIsCreateModalOpen] = useState<boolean>(false);
-  const [isApproveModalOpen, setIsApproveModalOpen] = useState<boolean>(false);
-  const [isViewModalOpen, setIsViewModalOpen] = useState<boolean>(false);
+  const [isDetailModalOpen, setIsDetailModalOpen] = useState<boolean>(false);
   const [isBookingModalOpen, setIsBookingModalOpen] = useState<boolean>(false);
-
   const [selectedQuotation, setSelectedQuotation] = useState<QuotationItem | null>(null);
 
-  const isManagerOrAdmin = role === 'SALES_MANAGER' || role === 'ADMIN';
+  // Debounce search input by 300ms
+  useEffect(() => {
+    const handler = setTimeout(() => {
+      setDebouncedSearch(searchQuery);
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(handler);
+  }, [searchQuery]);
 
   const getVehicleLabel = (v?: any) => {
     if (!v) return '-';
@@ -69,42 +102,48 @@ export const QuotationsPage: React.FC = () => {
   };
 
   const {
-    data: quotationsData,
+    data: quotationsResponse,
     isLoading,
-    refetch,
+    isError,
     isFetching,
+    refetch,
   } = useQuery({
-    queryKey: ['quotations-list', statusFilter],
+    queryKey: ['quotations-list', statusFilter, debouncedSearch, page, perPage],
     queryFn: () =>
       salesApi.getQuotations({
         status: statusFilter !== 'ALL' ? statusFilter : undefined,
-        limit: 100,
+        search: debouncedSearch.trim() || undefined,
+        page,
+        per_page: perPage,
       }),
+    staleTime: 30000,
   });
 
-  const quotations: QuotationItem[] = quotationsData?.data || [];
+  const quotations: QuotationItem[] = quotationsResponse?.data || [];
+  const meta = quotationsResponse?.meta;
+  const totalItems = meta?.total ?? quotations.length;
+  const lastPage = Math.max(1, meta?.last_page ?? 1);
+  const isFiltered = Boolean(searchQuery.trim() || statusFilter !== 'ALL');
 
-  const filteredQuotations = useMemo(() => {
-    return quotations.filter((q) => {
-      const matchStatus = statusFilter === 'ALL' || q.status === statusFilter;
-      const search = searchQuery.toLowerCase().trim();
-      const matchSearch =
-        !search ||
-        q.quotationNumber.toLowerCase().includes(search) ||
-        q.lead?.customer?.fullName?.toLowerCase().includes(search) ||
-        q.lead?.customer?.phone?.includes(search) ||
-        getVehicleLabel(q.vehicle).toLowerCase().includes(search);
-      return matchStatus && matchSearch;
-    });
-  }, [quotations, statusFilter, searchQuery]);
+  const handleResetFilters = () => {
+    setSearchQuery('');
+    setDebouncedSearch('');
+    setStatusFilter('ALL');
+    setPage(1);
+  };
 
+  // Stats calculation
   const stats = useMemo(() => {
-    const total = quotations.length;
     const draft = quotations.filter((q) => q.status === 'DRAFT').length;
     const issued = quotations.filter((q) => q.status === 'ISSUED').length;
     const accepted = quotations.filter((q) => q.status === 'ACCEPTED').length;
-    return { total, draft, issued, accepted };
-  }, [quotations]);
+    return {
+      total: totalItems,
+      draft,
+      issued,
+      accepted,
+    };
+  }, [quotations, totalItems]);
 
   const formatCurrency = (val: number | string) => {
     return new Intl.NumberFormat(language === 'id' ? 'id-ID' : 'en-US', {
@@ -126,310 +165,477 @@ export const QuotationsPage: React.FC = () => {
     }
   };
 
+  const renderStatusBadge = (status: string) => {
+    switch (status) {
+      case 'DRAFT':
+        return (
+          <Badge variant="warning">
+            <Clock className="h-3 w-3 mr-1" strokeWidth={1.75} />
+            Menunggu Persetujuan
+          </Badge>
+        );
+      case 'ISSUED':
+        return (
+          <Badge variant="success">
+            <CheckCircle2 className="h-3 w-3 mr-1" strokeWidth={1.75} />
+            Resmi Terbit
+          </Badge>
+        );
+      case 'ACCEPTED':
+        return (
+          <Badge variant="info">
+            <CheckCircle2 className="h-3 w-3 mr-1" strokeWidth={1.75} />
+            Disetujui
+          </Badge>
+        );
+      case 'REJECTED':
+        return (
+          <Badge variant="destructive">
+            <XCircle className="h-3 w-3 mr-1" strokeWidth={1.75} />
+            Ditolak
+          </Badge>
+        );
+      case 'EXPIRED':
+        return <Badge variant="secondary">Kedaluwarsa</Badge>;
+      default:
+        return <Badge variant="secondary">{status}</Badge>;
+    }
+  };
+
+  const visiblePages = useMemo(() => {
+    const start = Math.max(1, page - 2);
+    const end = Math.min(lastPage, start + 4);
+    const adjustedStart = Math.max(1, end - 4);
+    return Array.from({ length: end - adjustedStart + 1 }, (_, i) => adjustedStart + i);
+  }, [page, lastPage]);
+
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       {/* 1. Header & Actions */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-bold tracking-tight text-foreground">
+        <div className="space-y-1">
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
             Penawaran Harga
           </h1>
-          <p className="text-xs text-muted-foreground mt-0.5 max-w-2xl leading-relaxed">
-            Penerbitan surat penawaran harga resmi (OTR), kalkulasi estimasi tukar tambah, simulasi pembiayaan, dan persetujuan diskon berjenjang.
+          <p className="text-sm text-muted-foreground">
+            Penerbitan surat penawaran harga resmi (OTR), kalkulasi estimasi tukar tambah, dan persetujuan diskon berjenjang.
           </p>
         </div>
 
         <div className="flex items-center gap-2.5">
           <Button
-            size="sm"
             onClick={() => {
               setSelectedQuotation(null);
               setIsCreateModalOpen(true);
             }}
-            className="rounded-lg text-xs font-semibold h-9 px-3.5 bg-primary hover:bg-primary/90 text-primary-foreground shadow-xs flex items-center gap-1.5"
           >
-            <Plus className="h-4 w-4" />
+            <Plus className="h-4 w-4 mr-1.5" strokeWidth={1.75} />
             {t('sales.btnNewQuotation')}
           </Button>
         </div>
       </div>
 
       {/* 2. KPI Telemetry Summary Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5">
-        <Card className="rounded-[14px] bg-card border border-border/80 p-4 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-muted-foreground">Total Penawaran Terbit</span>
-            <FileText className="h-4 w-4 text-muted-foreground" />
-          </div>
-          <div className="text-2xl font-bold font-mono tracking-tight mt-2 text-foreground select-text">
-            {stats.total}
-          </div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-xs font-medium text-muted-foreground">
+              Total Penawaran
+            </CardTitle>
+            <FileText className="h-4 w-4 text-flush-orange-600" strokeWidth={1.75} />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-semibold font-mono tabular-nums text-foreground">
+              {stats.total}
+            </div>
+            <p className="text-xs text-muted-foreground mt-1">
+              Seluruh surat penawaran terdaftar
+            </p>
+          </CardContent>
         </Card>
 
-        <Card className="rounded-[14px] bg-card border border-border/80 p-4 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-muted-foreground">Perlu Approval (TC-FIN-01)</span>
-            <ShieldAlert className="h-4 w-4 text-amber-600" />
-          </div>
-          <div className="text-2xl font-bold font-mono tracking-tight mt-2 text-amber-600 select-text">
-            {stats.draft}
-          </div>
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-xs font-medium text-muted-foreground">
+              Perlu Persetujuan
+            </CardTitle>
+            <Clock className="h-4 w-4 text-flush-orange-600" strokeWidth={1.75} />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-semibold font-mono tabular-nums text-foreground">
+              {stats.draft}
+            </div>
+            <p className="text-xs text-muted-foreground mt-1">
+              Menunggu persetujuan diskon manajer
+            </p>
+          </CardContent>
         </Card>
 
-        <Card className="rounded-[14px] bg-card border border-border/80 p-4 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-muted-foreground">Resmi Terbit (Issued)</span>
-            <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-          </div>
-          <div className="text-2xl font-bold font-mono tracking-tight mt-2 text-emerald-600 select-text">
-            {stats.issued}
-          </div>
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-xs font-medium text-muted-foreground">
+              Resmi Terbit
+            </CardTitle>
+            <CheckCircle2 className="h-4 w-4 text-flush-orange-600" strokeWidth={1.75} />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-semibold font-mono tabular-nums text-foreground">
+              {stats.issued}
+            </div>
+            <p className="text-xs text-muted-foreground mt-1">
+              Siap diserahkan ke calon pembeli
+            </p>
+          </CardContent>
         </Card>
 
-        <Card className="rounded-[14px] bg-card border border-border/80 p-4 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-muted-foreground">Diterima & Lanjut Booking</span>
-            <Lock className="h-4 w-4 text-blue-600" />
-          </div>
-          <div className="text-2xl font-bold font-mono tracking-tight mt-2 text-blue-600 select-text">
-            {stats.accepted}
-          </div>
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-xs font-medium text-muted-foreground">
+              Disetujui &amp; Booking
+            </CardTitle>
+            <Lock className="h-4 w-4 text-flush-orange-600" strokeWidth={1.75} />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-semibold font-mono tabular-nums text-foreground">
+              {stats.accepted}
+            </div>
+            <p className="text-xs text-muted-foreground mt-1">
+              Telah berlanjut ke pemesanan unit
+            </p>
+          </CardContent>
         </Card>
       </div>
 
-      {/* 3. Search & Compact Filter Bar */}
-      <Card className="rounded-[14px] bg-card border border-border/80 shadow-xs">
-        <CardContent className="p-4 space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            {/* Input Pencarian di KIRI */}
-            <div className="relative w-full sm:w-80">
-              <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-              <Input
-                type="text"
-                placeholder="Cari no. penawaran, customer, unit..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-9 h-9 text-xs rounded-lg"
-              />
-            </div>
+      {/* 3. Filter Controls Toolbar */}
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 p-3 rounded-lg bg-stone-50 border border-stone-200">
+        <div className="relative flex-1">
+          <Search
+            className="h-4 w-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+            strokeWidth={1.75}
+          />
+          <Input
+            placeholder="Cari no. penawaran, pelanggan, atau unit kendaraan..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="pl-9 pr-8"
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => setSearchQuery('')}
+              aria-label="Hapus pencarian"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+            >
+              <X className="h-3.5 w-3.5" strokeWidth={1.75} />
+            </button>
+          )}
+        </div>
 
-            {/* Filter Status Menggunakan Dropdown Select Rapi di KANAN */}
-            <div className="w-full sm:w-auto">
-              <Select value={statusFilter} onValueChange={setStatusFilter}>
-                <SelectTrigger className="w-full sm:w-64 h-9 rounded-lg text-xs bg-muted/30">
-                  <div className="flex items-center gap-2 truncate">
-                    <Filter className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                    <SelectValue placeholder="Pilih Status Penawaran" />
-                  </div>
-                </SelectTrigger>
-                <SelectContent className="rounded-lg">
-                  <SelectItem value="ALL">Semua Status Penawaran</SelectItem>
-                  <SelectItem value="DRAFT">Draft (Perlu Persetujuan Diskon)</SelectItem>
-                  <SelectItem value="ISSUED">Resmi Terbit (Issued)</SelectItem>
-                  <SelectItem value="ACCEPTED">Disetujui Pelanggan (Accepted)</SelectItem>
-                  <SelectItem value="REJECTED">Ditolak (Rejected)</SelectItem>
-                  <SelectItem value="EXPIRED">Telah Kadaluwarsa (Expired)</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
+        <div className="w-full sm:w-56">
+          <Select
+            value={statusFilter}
+            onValueChange={(val) => {
+              setStatusFilter(val);
+              setPage(1);
+            }}
+          >
+            <SelectTrigger>
+              <div className="flex items-center gap-2 truncate">
+                <Filter className="h-3.5 w-3.5 text-muted-foreground shrink-0" strokeWidth={1.75} />
+                <SelectValue placeholder="Filter status" />
+              </div>
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ALL">Semua Status</SelectItem>
+              <SelectItem value="DRAFT">Menunggu Persetujuan</SelectItem>
+              <SelectItem value="ISSUED">Resmi Terbit</SelectItem>
+              <SelectItem value="ACCEPTED">Disetujui</SelectItem>
+              <SelectItem value="REJECTED">Ditolak</SelectItem>
+              <SelectItem value="EXPIRED">Kedaluwarsa</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
 
-          {/* Table Quotations */}
-          <div className="rounded-[10px] border border-border/80 overflow-hidden">
+        {isFiltered && (
+          <Button variant="outline" size="sm" onClick={handleResetFilters}>
+            <RotateCcw className="h-4 w-4 mr-1.5" strokeWidth={1.75} />
+            Reset Filter
+          </Button>
+        )}
+      </div>
+
+      {/* 4. Data Table & Pagination */}
+      <Card>
+        <CardContent
+          className={`p-0 transition-opacity ${
+            isFetching && !isLoading ? 'opacity-60' : 'opacity-100'
+          }`}
+        >
+          {isLoading ? (
+            <div className="p-6 space-y-4">
+              <div className="flex items-center justify-center gap-2 text-xs text-muted-foreground">
+                <Loader2 className="h-4 w-4 animate-spin text-flush-orange-600" strokeWidth={1.75} />
+                <span>Memuat data penawaran harga...</span>
+              </div>
+              <div className="space-y-2.5">
+                <div className="h-10 w-full rounded-lg bg-stone-100 animate-pulse" />
+                <div className="h-10 w-full rounded-lg bg-stone-100 animate-pulse" />
+              </div>
+            </div>
+          ) : isError ? (
+            <div className="py-12 px-6 text-center space-y-3">
+              <AlertTriangle className="h-6 w-6 text-rose-600 mx-auto" strokeWidth={1.75} />
+              <p className="text-xs text-rose-600">Gagal memuat data penawaran harga.</p>
+              <Button variant="outline" size="sm" onClick={() => refetch()}>
+                Coba Lagi
+              </Button>
+            </div>
+          ) : quotations.length === 0 ? (
+            <div className="py-12 px-6 text-center space-y-3">
+              <div className="mx-auto h-12 w-12 rounded-full bg-flush-orange-50 border border-flush-orange-200 flex items-center justify-center text-flush-orange-600">
+                <Inbox className="h-5 w-5" strokeWidth={1.75} />
+              </div>
+              <div className="space-y-1">
+                <p className="text-sm font-semibold text-foreground">
+                  Tidak ada penawaran harga ditemukan
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  Ubah filter pencarian atau buat surat penawaran harga baru.
+                </p>
+              </div>
+              {isFiltered && (
+                <div className="pt-1 flex items-center justify-center">
+                  <Button variant="outline" size="sm" onClick={handleResetFilters}>
+                    Reset Filter
+                  </Button>
+                </div>
+              )}
+            </div>
+          ) : (
             <Table>
-              <TableHeader className="bg-muted/40">
-                <TableRow>
-                  <TableHead className="text-[11px] font-bold">{t('sales.colQuotationNo')}</TableHead>
-                  <TableHead className="text-[11px] font-bold">{t('sales.colLead')}</TableHead>
-                  <TableHead className="text-[11px] font-bold">{t('sales.colVehicle')}</TableHead>
-                  <TableHead className="text-[11px] font-bold">{t('sales.colDiscount')}</TableHead>
-                  <TableHead className="text-[11px] font-bold">{t('sales.colNet')}</TableHead>
-                  <TableHead className="text-[11px] font-bold">{t('sales.colStatus')}</TableHead>
-                  <TableHead className="text-[11px] font-bold text-right">{t('sales.colActions')}</TableHead>
+              <TableHeader>
+                <TableRow className="h-12">
+                  <TableHead>{t('sales.colQuotationNo')}</TableHead>
+                  <TableHead>{t('sales.colLead')}</TableHead>
+                  <TableHead>{t('sales.colVehicle')}</TableHead>
+                  <TableHead>{t('sales.colDiscount')}</TableHead>
+                  <TableHead className="text-right">{t('sales.colNet')}</TableHead>
+                  <TableHead>{t('sales.colStatus')}</TableHead>
+                  <TableHead className="text-right">{t('sales.colActions')}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {isLoading ? (
-                  <TableRow>
-                    <TableCell colSpan={7} className="text-center py-12 text-xs font-mono">
-                      {t('common.loading')}
-                    </TableCell>
-                  </TableRow>
-                ) : filteredQuotations.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={7} className="text-center py-12 text-xs text-muted-foreground">
-                      {t('sales.noQuotations')}
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  filteredQuotations.map((q) => {
-                    const isHighDiscount = Number(q.discountAmount) > 5_000_000;
-                    return (
-                      <TableRow key={q.id} className="hover:bg-muted/30 transition-colors">
-                        <TableCell>
-                          <div className="space-y-0.5">
-                            <span className="font-mono font-bold text-xs text-foreground block">
-                              {q.quotationNumber}
-                            </span>
-                            <span className="text-[10px] text-muted-foreground">
-                              {formatDate(q.createdAt)}
-                            </span>
-                          </div>
-                        </TableCell>
-
-                        <TableCell>
-                          <div className="space-y-0.5 text-xs">
-                            <span className="font-semibold text-foreground block">
-                              {q.lead?.customer?.fullName || 'Customer'}
-                            </span>
-                            <span className="text-[10px] text-muted-foreground font-mono">
-                              {q.lead?.customer?.phone || '-'}
-                            </span>
-                          </div>
-                        </TableCell>
-
-                        <TableCell>
-                          <div className="space-y-0.5 text-xs">
-                            <span className="font-medium text-foreground block">
-                              {getVehicleLabel(q.vehicle)}
-                            </span>
-                            <span className="text-[10px] text-muted-foreground font-mono">
-                              Base: {formatCurrency(q.vehiclePrice)}
-                            </span>
-                          </div>
-                        </TableCell>
-
-                        {/* Nominal Diskon & Badge TC-FIN-01 */}
-                        <TableCell>
-                          <div className="space-y-1">
-                            <span className="font-mono font-bold text-xs text-foreground block select-text">
-                              {formatCurrency(q.discountAmount)}
-                            </span>
-                            {isHighDiscount ? (
-                              <Badge
-                                variant="outline"
-                                className="text-[10px] bg-amber-50 text-amber-700 border-amber-200 flex items-center gap-1 w-fit rounded-md select-text font-medium"
-                              >
-                                <ShieldAlert className="h-2.5 w-2.5" />
-                                TC-FIN-01 Approval
-                              </Badge>
-                            ) : (
-                              <Badge
-                                variant="outline"
-                                className="text-[10px] bg-emerald-50 text-emerald-700 border-emerald-200 flex items-center gap-1 w-fit rounded-md select-text font-medium"
-                              >
-                                <CheckCircle2 className="h-2.5 w-2.5" />
-                                Auto-Approved
-                              </Badge>
-                            )}
-                          </div>
-                        </TableCell>
-
-                        {/* Net Quotation */}
-                        <TableCell>
-                          <span className="font-mono font-bold text-xs text-foreground block select-text">
-                            {formatCurrency(q.netQuotation)}
+                {quotations.map((q) => {
+                  const isHighDiscount = Number(q.discountAmount) > 5_000_000;
+                  return (
+                    <TableRow key={q.id} className="h-12">
+                      <TableCell>
+                        <div className="space-y-0.5">
+                          <span className="font-mono text-xs tabular-nums whitespace-nowrap font-medium text-foreground block select-text">
+                            {q.quotationNumber}
                           </span>
-                        </TableCell>
+                          <span className="text-xs text-muted-foreground tabular-nums">
+                            {formatDate(q.createdAt)}
+                          </span>
+                        </div>
+                      </TableCell>
 
-                        {/* Status */}
-                        <TableCell>
-                          {q.status === 'DRAFT' ? (
-                            <Badge className="bg-amber-50 text-amber-700 border-amber-200 rounded-md text-[11px] font-sans select-text font-medium">
-                              <Clock className="h-3 w-3 mr-1" />
-                              DRAFT
-                            </Badge>
-                          ) : q.status === 'ISSUED' ? (
-                            <Badge className="bg-emerald-50 text-emerald-700 border-emerald-200 rounded-md text-[11px] font-sans select-text font-medium">
-                              <CheckCircle2 className="h-3 w-3 mr-1" />
-                              ISSUED
-                            </Badge>
-                          ) : q.status === 'ACCEPTED' ? (
-                            <Badge className="bg-blue-50 text-blue-700 border-blue-200 rounded-md text-[11px] font-sans select-text font-medium">
-                              <CheckCircle2 className="h-3 w-3 mr-1" />
-                              ACCEPTED
+                      <TableCell>
+                        <div className="space-y-0.5 max-w-[180px]">
+                          <span className="font-medium text-foreground block truncate">
+                            {q.lead?.customer?.fullName || 'Pelanggan'}
+                          </span>
+                          <span className="text-xs text-muted-foreground font-mono tabular-nums select-text">
+                            {q.lead?.customer?.phone || '-'}
+                          </span>
+                        </div>
+                      </TableCell>
+
+                      <TableCell>
+                        <div className="space-y-0.5 max-w-[220px]">
+                          <span className="font-medium text-foreground block truncate" title={getVehicleLabel(q.vehicle)}>
+                            {getVehicleLabel(q.vehicle)}
+                          </span>
+                          <span className="text-xs text-muted-foreground font-mono tabular-nums whitespace-nowrap select-text">
+                            OTR: {formatCurrency(q.vehiclePrice)}
+                          </span>
+                        </div>
+                      </TableCell>
+
+                      <TableCell>
+                        <div className="space-y-1">
+                          <span className="font-semibold tabular-nums whitespace-nowrap text-foreground block select-text">
+                            {formatCurrency(q.discountAmount)}
+                          </span>
+                          {isHighDiscount ? (
+                            <Badge variant="warning">
+                              <ShieldAlert className="h-3 w-3 mr-1" strokeWidth={1.75} />
+                              Persetujuan Manajer
                             </Badge>
                           ) : (
-                            <Badge variant="outline" className="rounded-md text-[11px] font-sans select-text font-medium bg-zinc-100 text-zinc-700 border-zinc-200">
-                              {q.status}
+                            <Badge variant="success">
+                              <CheckCircle2 className="h-3 w-3 mr-1" strokeWidth={1.75} />
+                              Disetujui Otomatis
                             </Badge>
                           )}
-                        </TableCell>
+                        </div>
+                      </TableCell>
 
-                        {/* Actions */}
-                        <TableCell className="text-right">
-                          <div className="flex items-center justify-end gap-1.5">
-                            {/* Tombol Lihat Rincian */}
-                            <Button
-                              size="sm"
-                              variant="outline"
+                      <TableCell className="text-right font-semibold tabular-nums whitespace-nowrap text-foreground select-text">
+                        {formatCurrency(q.netQuotation)}
+                      </TableCell>
+
+                      <TableCell>{renderStatusBadge(q.status)}</TableCell>
+
+                      <TableCell className="text-right">
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" size="icon" aria-label="Menu aksi">
+                              <MoreHorizontal className="h-4 w-4" strokeWidth={1.75} />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end" className="w-52">
+                            <DropdownMenuItem
                               onClick={() => {
                                 setSelectedQuotation(q);
-                                setIsViewModalOpen(true);
+                                setIsDetailModalOpen(true);
                               }}
-                              className="h-8 rounded-lg text-xs font-semibold"
+                              className="flex items-center justify-between gap-4 cursor-pointer"
                             >
-                              <Eye className="h-3 w-3 mr-1" />
-                              {t('sales.btnViewDetail')}
-                            </Button>
+                              <span>Lihat Rincian</span>
+                              <Eye className="h-3.5 w-3.5 text-muted-foreground" strokeWidth={1.75} />
+                            </DropdownMenuItem>
 
-                            {/* Tombol Persetujuan Diskon Manajer */}
                             {q.status === 'DRAFT' && isManagerOrAdmin && (
-                              <Button
-                                size="sm"
+                              <DropdownMenuItem
                                 onClick={() => {
                                   setSelectedQuotation(q);
-                                  setIsApproveModalOpen(true);
+                                  setIsDetailModalOpen(true);
                                 }}
-                                className="h-8 rounded-[10px] text-[11px] font-semibold bg-amber-600 hover:bg-amber-700 text-white shadow"
+                                className="flex items-center justify-between gap-4 cursor-pointer text-amber-700"
                               >
-                                <Check className="h-3 w-3 mr-1" />
-                                {t('sales.btnApprove')}
-                              </Button>
+                                <span>Persetujuan Diskon</span>
+                                <ShieldCheck className="h-3.5 w-3.5" strokeWidth={1.75} />
+                              </DropdownMenuItem>
                             )}
 
-                            {/* Lanjut Booking jika sudah ISSUED */}
                             {q.status === 'ISSUED' && (
-                              <Button
-                                size="sm"
-                                variant="outline"
+                              <DropdownMenuItem
                                 onClick={() => {
                                   setSelectedQuotation(q);
                                   setIsBookingModalOpen(true);
                                 }}
-                                className="h-8 rounded-[10px] text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/10"
+                                className="flex items-center justify-between gap-4 cursor-pointer text-flush-orange-700"
                               >
-                                <Lock className="h-3 w-3 mr-1" />
-                                {t('sales.btnProceedBooking')}
-                              </Button>
+                                <span>Lanjut ke Booking Unit</span>
+                                <Lock className="h-3.5 w-3.5" strokeWidth={1.75} />
+                              </DropdownMenuItem>
                             )}
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })
-                )}
+
+                            <DropdownMenuItem
+                              onClick={() => {
+                                setSelectedQuotation(q);
+                                setIsDetailModalOpen(true);
+                                setTimeout(() => window.print(), 350);
+                              }}
+                              className="flex items-center justify-between gap-4 cursor-pointer"
+                            >
+                              <span>Cetak Surat Penawaran</span>
+                              <Printer className="h-3.5 w-3.5 text-muted-foreground" strokeWidth={1.75} />
+                            </DropdownMenuItem>
+
+                            {q.lead?.customer?.phone && (
+                              <>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem
+                                  onClick={() => {
+                                    const rawPhone = q.lead?.customer?.phone || '';
+                                    const phone = rawPhone.replace(/^0/, '62').replace(/[^0-9]/g, '');
+                                    const text = encodeURIComponent(
+                                      `Halo ${q.lead?.customer?.fullName || 'Bapak/Ibu'}, kami dari dealer Automobil ingin mengonfirmasi surat penawaran harga #${q.quotationNumber}.`
+                                    );
+                                    window.open(`https://wa.me/${phone}?text=${text}`, '_blank');
+                                  }}
+                                  className="flex items-center justify-between gap-4 cursor-pointer text-emerald-700"
+                                >
+                                  <span>Hubungi via WhatsApp</span>
+                                  <MessageCircle className="h-3.5 w-3.5" strokeWidth={1.75} />
+                                </DropdownMenuItem>
+                              </>
+                            )}
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
               </TableBody>
             </Table>
-          </div>
+          )}
         </CardContent>
+
+        <CardFooter className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-t border-border pt-4">
+          <span className="text-xs text-muted-foreground tabular-nums">
+            Menampilkan {isLoading || isError ? 0 : quotations.length} dari {totalItems} penawaran (Halaman {page}/{lastPage})
+          </span>
+          <div className="flex flex-wrap items-center gap-3">
+            <PaginationJump
+              currentPage={page}
+              totalPages={lastPage}
+              onJump={setPage}
+            />
+            <Pagination>
+              <PaginationContent>
+                <PaginationItem>
+                  <PaginationFirst
+                    disabled={page <= 1 || isLoading}
+                    onClick={() => setPage(1)}
+                  />
+                </PaginationItem>
+                <PaginationItem>
+                  <PaginationPrevious
+                    disabled={page <= 1 || isLoading}
+                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  />
+                </PaginationItem>
+                {visiblePages.map((pageNum) => (
+                  <PaginationItem key={pageNum}>
+                    <PaginationLink
+                      isActive={page === pageNum}
+                      disabled={isLoading}
+                      onClick={() => setPage(pageNum)}
+                    >
+                      {pageNum}
+                    </PaginationLink>
+                  </PaginationItem>
+                ))}
+                <PaginationItem>
+                  <PaginationNext
+                    disabled={page >= lastPage || isLoading}
+                    onClick={() => setPage((p) => Math.min(lastPage, p + 1))}
+                  />
+                </PaginationItem>
+                <PaginationItem>
+                  <PaginationLast
+                    disabled={page >= lastPage || isLoading}
+                    onClick={() => setPage(lastPage)}
+                  />
+                </PaginationItem>
+              </PaginationContent>
+            </Pagination>
+          </div>
+        </CardFooter>
       </Card>
 
-      {/* Modals and Dialogs */}
+      {/* Unified Modals and Dialogs */}
       <CreateQuotationModal
         open={isCreateModalOpen}
         onOpenChange={setIsCreateModalOpen}
       />
 
-      <ApproveQuotationModal
-        open={isApproveModalOpen}
-        onOpenChange={setIsApproveModalOpen}
-        quotation={selectedQuotation}
-      />
-
-      <ViewQuotationModal
-        open={isViewModalOpen}
-        onOpenChange={setIsViewModalOpen}
+      <QuotationDetailModal
+        open={isDetailModalOpen}
+        onOpenChange={setIsDetailModalOpen}
         quotation={selectedQuotation}
         onProceedBooking={(q) => {
           setSelectedQuotation(q);
@@ -445,4 +651,3 @@ export const QuotationsPage: React.FC = () => {
     </div>
   );
 };
-

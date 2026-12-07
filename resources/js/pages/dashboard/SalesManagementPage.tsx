@@ -11,12 +11,18 @@ import {
   SalesOrderItem,
 } from '../../types/sales';
 import { CreateQuotationModal } from '../../components/sales/CreateQuotationModal';
-import { ApproveQuotationModal } from '../../components/sales/ApproveQuotationModal';
+import { QuotationDetailModal } from '../../components/sales/QuotationDetailModal';
 import { CreateBookingModal } from '../../components/sales/CreateBookingModal';
 import { CreateSalesOrderModal } from '../../components/sales/CreateSalesOrderModal';
-import { ViewQuotationModal } from '../../components/sales/ViewQuotationModal';
-import { ViewSalesOrderModal } from '../../components/sales/ViewSalesOrderModal';
-import { PrintSalesOrderModal } from '../../components/sales/PrintSalesOrderModal';
+import { SalesOrderDetailModal } from '../../components/sales/SalesOrderDetailModal';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from '../../components/ui/dialog';
 import { Card, CardContent } from '../../components/ui/card';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
@@ -92,6 +98,7 @@ export const SalesManagementPage: React.FC = () => {
   const [isApproveModalOpen, setIsApproveModalOpen] = useState<boolean>(false);
   const [isBookingModalOpen, setIsBookingModalOpen] = useState<boolean>(false);
   const [isOrderModalOpen, setIsOrderModalOpen] = useState<boolean>(false);
+  const [cancelTargetBookingId, setCancelTargetBookingId] = useState<number | null>(null);
 
   // Modal Dialogs Baru
   const [isViewQuotationModalOpen, setIsViewQuotationModalOpen] = useState<boolean>(false);
@@ -339,7 +346,7 @@ export const SalesManagementPage: React.FC = () => {
             size="sm"
             onClick={handleRefresh}
             disabled={isRefreshing}
-            className="rounded-[12px] text-xs h-9"
+            className="rounded-md text-xs h-9"
           >
             <RefreshCw
               className={`h-3.5 w-3.5 mr-1.5 ${isRefreshing ? 'animate-spin' : ''}`}
@@ -353,7 +360,7 @@ export const SalesManagementPage: React.FC = () => {
               size="sm"
               onClick={() => releaseExpiredMutation.mutate()}
               disabled={releaseExpiredMutation.isPending}
-              className="rounded-[12px] text-xs h-9 border-amber-500/30 text-amber-600 dark:text-amber-400 hover:bg-amber-500/10"
+              className="rounded-md text-xs h-9 border-amber-500/30 text-amber-600 dark:text-amber-400 hover:bg-amber-500/10"
               title="Pindai dan pulihkan unit dari booking yang melewati batas 7 hari"
             >
               {releaseExpiredMutation.isPending ? (
@@ -371,7 +378,7 @@ export const SalesManagementPage: React.FC = () => {
               setSelectedQuotation(null);
               setIsQuotationModalOpen(true);
             }}
-            className="rounded-[14px] text-xs font-semibold h-9 bg-zinc-800 hover:bg-zinc-700 text-zinc-100 shadow"
+            className="rounded-lg text-xs font-semibold h-9 bg-zinc-800 hover:bg-zinc-700 text-zinc-100 shadow"
           >
             <Plus className="h-4 w-4 mr-1.5" />
             {t('sales.btnNewQuotation')}
@@ -383,7 +390,7 @@ export const SalesManagementPage: React.FC = () => {
               setSelectedQuotation(null);
               setIsBookingModalOpen(true);
             }}
-            className="rounded-[14px] text-xs font-semibold h-9 bg-primary hover:bg-primary/90 text-primary-foreground shadow"
+            className="rounded-lg text-xs font-semibold h-9 bg-primary hover:bg-primary/90 text-primary-foreground shadow"
           >
             <Lock className="h-4 w-4 mr-1.5" />
             {t('sales.btnNewBooking')}
@@ -393,7 +400,7 @@ export const SalesManagementPage: React.FC = () => {
 
       {/* 2. KPI Telemetry Summary Cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5">
-        <Card className="rounded-[20px] bg-card border-border/80 p-4 shadow-sm">
+        <Card className="rounded-xl bg-card border-border/80 p-4 shadow-sm">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-medium text-muted-foreground">
               {t('sales.tabQuotations')}
@@ -405,7 +412,7 @@ export const SalesManagementPage: React.FC = () => {
           </div>
         </Card>
 
-        <Card className="rounded-[20px] bg-card border-border/80 p-4 shadow-sm">
+        <Card className="rounded-xl bg-card border-border/80 p-4 shadow-sm">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-medium text-muted-foreground">
               Approval Manager (TC-FIN-01)
@@ -417,7 +424,7 @@ export const SalesManagementPage: React.FC = () => {
           </div>
         </Card>
 
-        <Card className="rounded-[20px] bg-card border-border/80 p-4 shadow-sm">
+        <Card className="rounded-xl bg-card border-border/80 p-4 shadow-sm">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-medium text-muted-foreground">
               Unit Reserved (TC-INV-01)
@@ -429,7 +436,7 @@ export const SalesManagementPage: React.FC = () => {
           </div>
         </Card>
 
-        <Card className="rounded-[20px] bg-card border-border/80 p-4 shadow-sm">
+        <Card className="rounded-xl bg-card border-border/80 p-4 shadow-sm">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-medium text-muted-foreground">
               SPK Diterbitkan
@@ -452,24 +459,24 @@ export const SalesManagementPage: React.FC = () => {
         className="space-y-4"
       >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b pb-3">
-          <TabsList className="bg-muted/60 p-1 rounded-[14px]">
+          <TabsList className="bg-muted/60 p-1 rounded-lg">
             <TabsTrigger
               value="quotations"
-              className="rounded-[10px] text-xs font-semibold data-[state=active]:bg-card data-[state=active]:text-foreground shadow-sm"
+              className="rounded-sm text-xs font-semibold data-[state=active]:bg-card data-[state=active]:text-foreground shadow-sm"
             >
               <FileText className="h-3.5 w-3.5 mr-1.5" />
               {t('sales.tabQuotations')} ({quotations.length})
             </TabsTrigger>
             <TabsTrigger
               value="bookings"
-              className="rounded-[10px] text-xs font-semibold data-[state=active]:bg-card data-[state=active]:text-foreground shadow-sm"
+              className="rounded-sm text-xs font-semibold data-[state=active]:bg-card data-[state=active]:text-foreground shadow-sm"
             >
               <Lock className="h-3.5 w-3.5 mr-1.5" />
               {t('sales.tabBookings')} ({bookings.length})
             </TabsTrigger>
             <TabsTrigger
               value="orders"
-              className="rounded-[10px] text-xs font-semibold data-[state=active]:bg-card data-[state=active]:text-foreground shadow-sm"
+              className="rounded-sm text-xs font-semibold data-[state=active]:bg-card data-[state=active]:text-foreground shadow-sm"
             >
               <Receipt className="h-3.5 w-3.5 mr-1.5" />
               {t('sales.tabOrders')} ({orders.length})
@@ -484,7 +491,7 @@ export const SalesManagementPage: React.FC = () => {
               placeholder={t('common.search')}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-9 h-9 text-xs rounded-[12px]"
+              className="pl-9 h-9 text-xs rounded-md"
             />
           </div>
         </div>
@@ -493,7 +500,7 @@ export const SalesManagementPage: React.FC = () => {
         {/* TAB 1: QUOTATIONS TABLE                                  */}
         {/* ======================================================== */}
         <TabsContent value="quotations" className="space-y-4 mt-0">
-          <Card className="rounded-[24px] bg-card border-border shadow-sm">
+          <Card className="rounded-2xl bg-card border-border shadow-sm">
             <CardContent className="p-4 space-y-4">
               {/* Filter status */}
               <div className="flex flex-wrap items-center gap-1.5">
@@ -507,7 +514,7 @@ export const SalesManagementPage: React.FC = () => {
                   <button
                     key={pill.key}
                     onClick={() => setStatusFilter(pill.key)}
-                    className={`px-3 py-1.5 rounded-[10px] text-xs font-semibold transition-all ${
+                    className={`px-3 py-1.5 rounded-sm text-xs font-semibold transition-all ${
                       statusFilter === pill.key
                         ? 'bg-zinc-800 text-zinc-100 dark:bg-zinc-800 dark:text-zinc-100 border border-zinc-700/80 shadow-sm'
                         : 'bg-muted/50 text-muted-foreground hover:bg-muted hover:text-foreground'
@@ -519,7 +526,7 @@ export const SalesManagementPage: React.FC = () => {
               </div>
 
               {/* Table */}
-              <div className="rounded-[16px] border border-border/80 overflow-hidden">
+              <div className="rounded-xl border border-border/80 overflow-hidden">
                 <Table>
                   <TableHeader className="bg-muted/40">
                     <TableRow>
@@ -633,17 +640,17 @@ export const SalesManagementPage: React.FC = () => {
                             {/* Status */}
                             <TableCell>
                               {q.status === 'DRAFT' ? (
-                                <Badge className="bg-amber-950/40 text-amber-400 border border-amber-800/60 rounded-[8px] text-[10px] font-mono">
+                                <Badge className="bg-amber-950/40 text-amber-400 border border-amber-800/60 rounded-xs text-[10px] font-mono">
                                   <Clock className="h-3 w-3 mr-1" />
                                   {t('sales.status.DRAFT')}
                                 </Badge>
                               ) : q.status === 'ISSUED' ? (
-                                <Badge className="bg-emerald-950/40 text-emerald-400 border border-emerald-800/60 rounded-[8px] text-[10px] font-mono">
+                                <Badge className="bg-emerald-950/40 text-emerald-400 border border-emerald-800/60 rounded-xs text-[10px] font-mono">
                                   <CheckCircle2 className="h-3 w-3 mr-1" />
                                   {t('sales.status.ISSUED')}
                                 </Badge>
                               ) : (
-                                <Badge variant="outline" className="rounded-[8px] text-[10px] font-mono">
+                                <Badge variant="outline" className="rounded-xs text-[10px] font-mono">
                                   {q.status}
                                 </Badge>
                               )}
@@ -660,7 +667,7 @@ export const SalesManagementPage: React.FC = () => {
                                     setSelectedQuotationForView(q);
                                     setIsViewQuotationModalOpen(true);
                                   }}
-                                  className="h-8 rounded-[10px] text-[11px] font-semibold"
+                                  className="h-8 rounded-sm text-[11px] font-semibold"
                                 >
                                   <Eye className="h-3 w-3 mr-1" />
                                   {t('sales.btnViewDetail')}
@@ -671,7 +678,7 @@ export const SalesManagementPage: React.FC = () => {
                                   <Button
                                     size="sm"
                                     onClick={() => handleOpenApproveModal(q)}
-                                    className="h-8 rounded-[10px] text-[11px] font-semibold bg-amber-600 hover:bg-amber-700 text-white shadow"
+                                    className="h-8 rounded-sm text-[11px] font-semibold bg-amber-600 hover:bg-amber-700 text-white shadow"
                                   >
                                     <Check className="h-3 w-3 mr-1" />
                                     {t('sales.btnApprove')}
@@ -684,7 +691,7 @@ export const SalesManagementPage: React.FC = () => {
                                     size="sm"
                                     variant="outline"
                                     onClick={() => handleProceedBookingFromQuotation(q)}
-                                    className="h-8 rounded-[10px] text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/10"
+                                    className="h-8 rounded-sm text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/10"
                                   >
                                     <Lock className="h-3 w-3 mr-1" />
                                     {t('sales.btnProceedBooking')}
@@ -707,7 +714,7 @@ export const SalesManagementPage: React.FC = () => {
         {/* TAB 2: BOOKINGS TABLE                                    */}
         {/* ======================================================== */}
         <TabsContent value="bookings" className="space-y-4 mt-0">
-          <Card className="rounded-[24px] bg-card border-border shadow-sm">
+          <Card className="rounded-2xl bg-card border-border shadow-sm">
             <CardContent className="p-4 space-y-4">
               {/* Filter status */}
               <div className="flex flex-wrap items-center gap-1.5">
@@ -721,7 +728,7 @@ export const SalesManagementPage: React.FC = () => {
                   <button
                     key={pill.key}
                     onClick={() => setStatusFilter(pill.key)}
-                    className={`px-3 py-1.5 rounded-[10px] text-xs font-semibold transition-all ${
+                    className={`px-3 py-1.5 rounded-sm text-xs font-semibold transition-all ${
                       statusFilter === pill.key
                         ? 'bg-zinc-800 text-zinc-100 dark:bg-zinc-800 dark:text-zinc-100 border border-zinc-700/80 shadow-sm'
                         : 'bg-muted/50 text-muted-foreground hover:bg-muted hover:text-foreground'
@@ -733,7 +740,7 @@ export const SalesManagementPage: React.FC = () => {
               </div>
 
               {/* Table */}
-              <div className="rounded-[16px] border border-border/80 overflow-hidden">
+              <div className="rounded-xl border border-border/80 overflow-hidden">
                 <Table>
                   <TableHeader className="bg-muted/40">
                     <TableRow>
@@ -845,22 +852,22 @@ export const SalesManagementPage: React.FC = () => {
                           {/* Status */}
                           <TableCell>
                             {b.status === 'CONFIRMED' ? (
-                              <Badge className="bg-emerald-950/40 text-emerald-400 border border-emerald-800/60 rounded-[8px] text-[10px] font-mono">
+                              <Badge className="bg-emerald-950/40 text-emerald-400 border border-emerald-800/60 rounded-xs text-[10px] font-mono">
                                 <Lock className="h-3 w-3 mr-1" />
                                 {t('sales.status.CONFIRMED')}
                               </Badge>
                             ) : b.status === 'CONVERTED_TO_ORDER' ? (
-                              <Badge className="bg-blue-950/40 text-blue-400 border border-blue-800/60 rounded-[8px] text-[10px] font-mono">
+                              <Badge className="bg-blue-950/40 text-blue-400 border border-blue-800/60 rounded-xs text-[10px] font-mono">
                                 <CheckCircle2 className="h-3 w-3 mr-1" />
                                 {t('sales.status.CONVERTED_TO_ORDER')}
                               </Badge>
                             ) : b.status === 'CANCELLED' ? (
-                              <Badge className="bg-rose-950/40 text-rose-400 border border-rose-800/60 rounded-[8px] text-[10px] font-mono">
+                              <Badge className="bg-rose-950/40 text-rose-400 border border-rose-800/60 rounded-xs text-[10px] font-mono">
                                 <XCircle className="h-3 w-3 mr-1" />
                                 {t('sales.status.CANCELLED')}
                               </Badge>
                             ) : (
-                              <Badge variant="outline" className="rounded-[8px] text-[10px] font-mono">
+                              <Badge variant="outline" className="rounded-xs text-[10px] font-mono">
                                 {b.status}
                               </Badge>
                             )}
@@ -874,13 +881,9 @@ export const SalesManagementPage: React.FC = () => {
                                   <Button
                                     size="sm"
                                     variant="outline"
-                                    onClick={() => {
-                                      if (window.confirm(t('sales.confirmCancelBooking'))) {
-                                        cancelBookingMutation.mutate(b.id);
-                                      }
-                                    }}
+                                    onClick={() => setCancelTargetBookingId(b.id)}
                                     disabled={cancelBookingMutation.isPending}
-                                    className="h-8 rounded-[10px] text-[11px] font-semibold text-rose-600 dark:text-rose-400 border-rose-500/30 hover:bg-rose-500/10"
+                                    className="h-8 rounded-sm text-[11px] font-semibold text-rose-600 dark:text-rose-400 border-rose-500/30 hover:bg-rose-500/10"
                                   >
                                     <XCircle className="h-3 w-3 mr-1" />
                                     {t('sales.btnCancelBooking')}
@@ -889,7 +892,7 @@ export const SalesManagementPage: React.FC = () => {
                                   <Button
                                     size="sm"
                                     onClick={() => handleConvertBookingToOrder(b)}
-                                    className="h-8 rounded-[10px] text-[11px] font-semibold bg-zinc-800 hover:bg-zinc-700 text-zinc-100 shadow"
+                                    className="h-8 rounded-sm text-[11px] font-semibold bg-zinc-800 hover:bg-zinc-700 text-zinc-100 shadow"
                                   >
                                     <ArrowRight className="h-3 w-3 mr-1" />
                                     {t('sales.btnConvertOrder')}
@@ -912,9 +915,9 @@ export const SalesManagementPage: React.FC = () => {
         {/* TAB 3: SALES ORDERS (SPK) TABLE                          */}
         {/* ======================================================== */}
         <TabsContent value="orders" className="space-y-4 mt-0">
-          <Card className="rounded-[24px] bg-card border-border shadow-sm">
+          <Card className="rounded-2xl bg-card border-border shadow-sm">
             <CardContent className="p-4 space-y-4">
-              <div className="rounded-[16px] border border-border/80 overflow-hidden">
+              <div className="rounded-xl border border-border/80 overflow-hidden">
                 <Table>
                   <TableHeader className="bg-muted/40">
                     <TableRow>
@@ -1006,37 +1009,37 @@ export const SalesManagementPage: React.FC = () => {
 
                           <TableCell>
                             {o.status === 'DRAFT' && (
-                              <Badge className="bg-amber-950/40 text-amber-400 border border-amber-800/60 rounded-[8px] text-[10px] font-mono">
+                              <Badge className="bg-amber-950/40 text-amber-400 border border-amber-800/60 rounded-xs text-[10px] font-mono">
                                 <Clock className="h-3 w-3 mr-1" />
                                 DRAFT
                               </Badge>
                             )}
                             {o.status === 'CONFIRMED' && (
-                              <Badge className="bg-blue-950/40 text-blue-400 border border-blue-800/60 rounded-[8px] text-[10px] font-mono">
+                              <Badge className="bg-blue-950/40 text-blue-400 border border-blue-800/60 rounded-xs text-[10px] font-mono">
                                 <CheckCircle2 className="h-3 w-3 mr-1" />
                                 CONFIRMED
                               </Badge>
                             )}
                             {o.status === 'PROCESSING_FINANCE' && (
-                              <Badge className="bg-purple-950/40 text-purple-400 border border-purple-800/60 rounded-[8px] text-[10px] font-mono">
+                              <Badge className="bg-purple-950/40 text-purple-400 border border-purple-800/60 rounded-xs text-[10px] font-mono">
                                 <CreditCard className="h-3 w-3 mr-1" />
                                 PROSES LEASING
                               </Badge>
                             )}
                             {o.status === 'PAID' && (
-                              <Badge className="bg-emerald-950/40 text-emerald-400 border border-emerald-800/60 rounded-[8px] text-[10px] font-mono">
+                              <Badge className="bg-emerald-950/40 text-emerald-400 border border-emerald-800/60 rounded-xs text-[10px] font-mono">
                                 <CheckCircle2 className="h-3 w-3 mr-1" />
                                 LUNAS (PAID)
                               </Badge>
                             )}
                             {o.status === 'DELIVERED' && (
-                              <Badge className="bg-emerald-700 text-white rounded-[8px] text-[10px] font-mono">
+                              <Badge className="bg-emerald-700 text-white rounded-xs text-[10px] font-mono">
                                 <Truck className="h-3 w-3 mr-1" />
                                 DELIVERED (SOLD)
                               </Badge>
                             )}
                             {o.status === 'CANCELLED' && (
-                              <Badge className="bg-rose-950/40 text-rose-400 border border-rose-800/60 rounded-[8px] text-[10px] font-mono">
+                              <Badge className="bg-rose-950/40 text-rose-400 border border-rose-800/60 rounded-xs text-[10px] font-mono">
                                 <XCircle className="h-3 w-3 mr-1" />
                                 CANCELLED
                               </Badge>
@@ -1052,7 +1055,7 @@ export const SalesManagementPage: React.FC = () => {
                                   setSelectedOrderForView(o);
                                   setIsViewOrderModalOpen(true);
                                 }}
-                                className="h-8 rounded-[10px] text-[11px] font-semibold"
+                                className="h-8 rounded-sm text-[11px] font-semibold"
                               >
                                 <Eye className="h-3 w-3 mr-1" />
                                 {t('sales.btnViewDetail')}
@@ -1065,7 +1068,7 @@ export const SalesManagementPage: React.FC = () => {
                                   setSelectedOrderForPrint(o);
                                   setIsPrintOrderModalOpen(true);
                                 }}
-                                className="h-8 rounded-[10px] text-[11px] font-semibold text-zinc-800 dark:text-zinc-200"
+                                className="h-8 rounded-sm text-[11px] font-semibold text-zinc-800 dark:text-zinc-200"
                               >
                                 <Printer className="h-3 w-3 mr-1" />
                                 {t('sales.btnPrintOrder')}
@@ -1090,12 +1093,6 @@ export const SalesManagementPage: React.FC = () => {
         preselectedLeadId={selectedQuotation?.leadId}
       />
 
-      <ApproveQuotationModal
-        open={isApproveModalOpen}
-        onOpenChange={setIsApproveModalOpen}
-        quotation={selectedQuotation}
-      />
-
       <CreateBookingModal
         open={isBookingModalOpen}
         onOpenChange={setIsBookingModalOpen}
@@ -1108,28 +1105,53 @@ export const SalesManagementPage: React.FC = () => {
         booking={selectedBooking}
       />
 
-      <ViewQuotationModal
-        open={isViewQuotationModalOpen}
-        onOpenChange={setIsViewQuotationModalOpen}
-        quotation={selectedQuotationForView}
+      <QuotationDetailModal
+        open={isViewQuotationModalOpen || isApproveModalOpen}
+        onOpenChange={(open) => {
+          setIsViewQuotationModalOpen(open);
+          setIsApproveModalOpen(open);
+        }}
+        quotation={selectedQuotationForView || selectedQuotation}
         onProceedBooking={(q) => handleProceedBookingFromQuotation(q)}
       />
 
-      <ViewSalesOrderModal
-        open={isViewOrderModalOpen}
-        onOpenChange={setIsViewOrderModalOpen}
-        order={selectedOrderForView}
-        onOpenPrintModal={(o) => {
-          setSelectedOrderForPrint(o);
-          setIsPrintOrderModalOpen(true);
+      <SalesOrderDetailModal
+        open={isViewOrderModalOpen || isPrintOrderModalOpen}
+        onOpenChange={(open) => {
+          setIsViewOrderModalOpen(open);
+          setIsPrintOrderModalOpen(open);
         }}
+        order={isPrintOrderModalOpen ? selectedOrderForPrint : selectedOrderForView}
+        initialPrintMode={isPrintOrderModalOpen}
       />
 
-      <PrintSalesOrderModal
-        open={isPrintOrderModalOpen}
-        onOpenChange={setIsPrintOrderModalOpen}
-        order={selectedOrderForPrint}
-      />
+      <Dialog open={!!cancelTargetBookingId} onOpenChange={(open) => !open && setCancelTargetBookingId(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Konfirmasi Pembatalan</DialogTitle>
+            <DialogDescription>
+              {t('sales.confirmCancelBooking')}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button variant="outline" onClick={() => setCancelTargetBookingId(null)}>
+              Batal
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={cancelBookingMutation.isPending}
+              onClick={() => {
+                if (cancelTargetBookingId) {
+                  cancelBookingMutation.mutate(cancelTargetBookingId);
+                  setCancelTargetBookingId(null);
+                }
+              }}
+            >
+              {cancelBookingMutation.isPending ? 'Membatalkan...' : 'Batalkan Booking'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

@@ -12,7 +12,9 @@ import {
 } from '../../../types/workshop';
 import { Button } from '../../../components/ui/button';
 import { Input } from '../../../components/ui/input';
+import { NumericInput } from '../../../components/ui/numeric-input';
 import { Badge } from '../../../components/ui/badge';
+import { CertificationNotesField } from '../../../components/workshop/CertificationNotesField';
 import { DatePicker } from '../../../components/ui/date-picker';
 import { Card, CardContent, CardHeader, CardTitle } from '../../../components/ui/card';
 import { Label } from '../../../components/ui/label';
@@ -217,7 +219,7 @@ export const MechanicDetailPage: React.FC = () => {
   }
 
   return (
-    <div className="workshop-modular-ui space-y-5 font-sans max-w-6xl mx-auto">
+    <div className="space-y-5 font-sans max-w-6xl mx-auto">
       {/* Breadcrumb Back Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-border/70 pb-3">
         <div className="flex items-center gap-2">
@@ -244,37 +246,37 @@ export const MechanicDetailPage: React.FC = () => {
 
       {/* KPI Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-        <Card className="rounded-[14px] border-border/80 shadow-xs">
+        <Card className="rounded-lg border-border/80 shadow-xs">
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
-              <span className="ws-caption font-medium text-muted-foreground">Skor Poin KPI</span>
+              <span className="text-xs font-medium text-muted-foreground">Skor Poin KPI</span>
               <Award className="h-4 w-4 text-amber-500" />
             </div>
-            <div className="ws-metric font-bold font-mono text-foreground mt-1.5">
+            <div className="text-2xl font-bold font-mono text-foreground mt-1.5">
               {mechanic.kpi_points || 0} Poin
             </div>
           </CardContent>
         </Card>
 
-        <Card className="rounded-[14px] border-border/80 shadow-xs">
+        <Card className="rounded-lg border-border/80 shadow-xs">
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
-              <span className="ws-caption font-medium text-muted-foreground">Total SPK Selesai</span>
+              <span className="text-xs font-medium text-muted-foreground">Total SPK Selesai</span>
               <CheckCircle2 className="h-4 w-4 text-emerald-600" />
             </div>
-            <div className="ws-metric font-bold font-mono text-foreground mt-1.5">
+            <div className="text-2xl font-bold font-mono text-foreground mt-1.5">
               {mechanic.completed_jobs_count || 0} Unit
             </div>
           </CardContent>
         </Card>
 
-        <Card className="rounded-[14px] border-border/80 shadow-xs">
+        <Card className="rounded-lg border-border/80 shadow-xs">
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
-              <span className="ws-caption font-medium text-muted-foreground">SPK Aktif Saat Ini</span>
+              <span className="text-xs font-medium text-muted-foreground">SPK Aktif Saat Ini</span>
               <Wrench className="h-4 w-4 text-blue-600" />
             </div>
-            <div className="ws-metric font-bold font-mono text-foreground mt-1.5">
+            <div className="text-2xl font-bold font-mono text-foreground mt-1.5">
               {activeJobsCount} SPK
             </div>
           </CardContent>
@@ -283,7 +285,7 @@ export const MechanicDetailPage: React.FC = () => {
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* Left: Profile & Shift Configuration */}
-        <Card className="lg:col-span-5 rounded-[14px] border-border/80 shadow-xs">
+        <Card className="lg:col-span-5 rounded-lg border-border/80 shadow-xs">
           <CardHeader className="p-4 pb-2 border-b border-border/60">
             <CardTitle className="text-sm font-bold">Profil & Konfigurasi Shift</CardTitle>
           </CardHeader>
@@ -294,7 +296,7 @@ export const MechanicDetailPage: React.FC = () => {
                 <Input
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="h-8 text-xs rounded-[8px]"
+                  className="h-8 text-xs rounded-xs"
                   required
                 />
               </div>
@@ -305,15 +307,15 @@ export const MechanicDetailPage: React.FC = () => {
                   <Input
                     value={code}
                     onChange={(e) => setCode(e.target.value)}
-                    className="h-8 text-xs font-mono rounded-[8px]"
+                    className="h-8 text-xs font-mono rounded-xs"
                   />
                 </div>
                 <div>
                   <Label className="text-xs font-semibold block mb-1">No. HP / WhatsApp</Label>
-                  <Input
+                  <NumericInput
                     value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    className="h-8 text-xs font-mono rounded-[8px]"
+                    onValueChange={setPhone}
+                    placeholder="081234567890"
                   />
                 </div>
               </div>
@@ -351,10 +353,9 @@ export const MechanicDetailPage: React.FC = () => {
 
               <div>
                 <Label className="text-xs font-semibold block mb-1">Catatan Sertifikasi / Keterangan</Label>
-                <Input
+                <CertificationNotesField
                   value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  className="h-8 text-xs rounded-[8px]"
+                  onChange={setNotes}
                 />
               </div>
 
@@ -362,7 +363,7 @@ export const MechanicDetailPage: React.FC = () => {
                 type="submit"
                 size="sm"
                 disabled={updateMutation.isPending}
-                className="w-full h-9 text-xs font-semibold rounded-[8px] mt-2"
+                className="w-full h-9 text-xs font-semibold rounded-xs mt-2"
               >
                 <Save className="w-3.5 h-3.5 mr-1.5" />
                 {updateMutation.isPending ? 'Menyimpan...' : 'Simpan Konfigurasi'}
@@ -372,14 +373,14 @@ export const MechanicDetailPage: React.FC = () => {
         </Card>
 
         {/* Right: KPI Evaluations & Work Order History */}
-        <Card className="lg:col-span-7 rounded-[14px] border-border/80 shadow-xs overflow-hidden">
+        <Card className="lg:col-span-7 rounded-lg border-border/80 shadow-xs overflow-hidden">
           <Tabs defaultValue="KPI" className="w-full">
             <div className="p-3 border-b border-border/60 bg-muted/20">
-              <TabsList className="grid grid-cols-2 h-8 bg-muted/60 rounded-[8px] p-0.5">
-                <TabsTrigger value="KPI" className="text-xs rounded-[6px]">
+              <TabsList className="grid grid-cols-2 h-8 bg-muted/60 rounded-xs p-0.5">
+                <TabsTrigger value="KPI" className="text-xs rounded-xs">
                   Riwayat KPI & Evaluasi ({evaluations.length})
                 </TabsTrigger>
-                <TabsTrigger value="SPK" className="text-xs rounded-[6px]">
+                <TabsTrigger value="SPK" className="text-xs rounded-xs">
                   Riwayat SPK Servis ({combinedWorkOrders.length})
                 </TabsTrigger>
               </TabsList>
@@ -395,7 +396,7 @@ export const MechanicDetailPage: React.FC = () => {
                   {evaluations.map((item) => (
                     <div
                       key={item.id}
-                      className="p-3 rounded-[10px] border border-border/80 bg-muted/10 space-y-1 text-xs"
+                      className="p-3 rounded-sm border border-border/80 bg-muted/10 space-y-1 text-xs"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-semibold text-foreground flex items-center gap-1.5">
@@ -485,7 +486,7 @@ export const MechanicDetailPage: React.FC = () => {
 
       {/* Modal Tambah Evaluasi / Sanksi */}
       <Dialog open={isEvalOpen} onOpenChange={setIsEvalOpen}>
-        <DialogContent className="max-w-md rounded-[14px] p-5 font-sans">
+        <DialogContent className="max-w-md rounded-lg p-5 font-sans">
           <DialogHeader className="pb-2 border-b border-border/70 text-left">
             <DialogTitle className="text-base font-bold flex items-center gap-2 text-amber-700">
               <ShieldAlert className="w-4 h-4" />
@@ -524,11 +525,10 @@ export const MechanicDetailPage: React.FC = () => {
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <Label className="text-xs font-semibold block mb-1">Poin KPI (+/-)</Label>
-                <Input
-                  type="number"
+                <NumericInput
+                  allowSigned
                   value={evalPointsDelta}
-                  onChange={(e) => setEvalPointsDelta(Number(e.target.value))}
-                  className="h-8 text-xs font-mono rounded-[8px]"
+                  onValueChange={(val) => setEvalPointsDelta(val === '' || val === '-' ? 0 : Number(val))}
                 />
               </div>
               <div>
@@ -536,7 +536,7 @@ export const MechanicDetailPage: React.FC = () => {
                 <DatePicker
                   value={evalIncidentDate}
                   onChange={(date) => setEvalIncidentDate(format(date, 'yyyy-MM-dd'))}
-                  className="h-8 text-xs rounded-[8px]"
+                  className="h-8 text-xs rounded-xs"
                 />
               </div>
             </div>
@@ -547,7 +547,7 @@ export const MechanicDetailPage: React.FC = () => {
                 value={evalTitle}
                 onChange={(e) => setEvalTitle(e.target.value)}
                 placeholder="cth: Terlambat masuk shift / baut roda belum kencang"
-                className="h-8 text-xs rounded-[8px]"
+                className="h-8 text-xs rounded-xs"
               />
             </div>
 
@@ -558,7 +558,7 @@ export const MechanicDetailPage: React.FC = () => {
                 value={evalDescription}
                 onChange={(e) => setEvalDescription(e.target.value)}
                 placeholder="Detail kejadian..."
-                className="text-xs rounded-[8px] resize-none"
+                className="text-xs rounded-xs resize-none"
               />
             </div>
           </div>

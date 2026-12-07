@@ -105,6 +105,8 @@ export interface SparePartItem {
   unit_price?: number;
   unitOfMeasure: string;
   unit_of_measure?: string;
+  stockStatus?: 'IN_STOCK' | 'LOW_STOCK' | 'OUT_OF_STOCK';
+  stock_status?: string;
   createdAt?: string;
   created_at?: string;
   updatedAt?: string;

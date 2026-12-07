@@ -16,7 +16,7 @@ import {
   SelectValue,
 } from '../ui/select';
 import { AddFollowUpDialog } from './AddFollowUpDialog';
-import { CreateQuotationModal } from './CreateQuotationModal';
+import { CreateQuotationModal } from '../sales/CreateQuotationModal';
 import {
   X,
   Phone,
@@ -169,7 +169,7 @@ export const LeadActivityDrawer: React.FC<LeadActivityDrawerProps> = ({
     <>
       {/* Backdrop overlay */}
       <div
-        className="fixed inset-0 z-50 bg-[#09090B]/60 backdrop-blur-sm transition-opacity animate-in fade-in"
+        className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm transition-opacity animate-in fade-in"
         onClick={onClose}
       />
 
@@ -188,12 +188,12 @@ export const LeadActivityDrawer: React.FC<LeadActivityDrawerProps> = ({
                 PROSPECT #{leadId}
               </span>
               {lead?.status && (
-                <Badge variant="outline" className="text-[10px] font-mono font-bold">
+                <Badge variant="outline" className="font-mono font-bold">
                   {t(`crm.stage.${lead.status}`)}
                 </Badge>
               )}
               {lead?.source && (
-                <Badge variant="secondary" className="text-[10px]">
+                <Badge variant="secondary">
                   {t(`crm.source.${lead.source}`)}
                 </Badge>
               )}
@@ -218,7 +218,7 @@ export const LeadActivityDrawer: React.FC<LeadActivityDrawerProps> = ({
             variant="ghost"
             size="sm"
             onClick={onClose}
-            className="h-8 w-8 p-0 rounded-full text-muted-foreground hover:text-foreground hover:bg-muted"
+            className="w-8 rounded-full text-muted-foreground hover:text-foreground hover:bg-muted"
             aria-label={t('common.close')}
           >
             <X className="h-4 w-4" />
@@ -231,7 +231,7 @@ export const LeadActivityDrawer: React.FC<LeadActivityDrawerProps> = ({
             <Button
               size="sm"
               onClick={() => setIsQuotationOpen(true)}
-              className="h-8 px-3 rounded-[14px] text-xs font-semibold gap-1.5 shadow-sm"
+              className="h-8 px-3 rounded-lg text-xs font-semibold gap-1.5 shadow-sm"
             >
               <FileText className="h-3.5 w-3.5" />
               <span>{t('crm.drawer.createQuotation')}</span>
@@ -241,7 +241,7 @@ export const LeadActivityDrawer: React.FC<LeadActivityDrawerProps> = ({
               variant="outline"
               size="sm"
               onClick={handleScheduleTestDrive}
-              className="h-8 px-3 rounded-[14px] text-xs font-semibold gap-1.5 border-border/70 hover:bg-muted"
+              className="font-semibold gap-1.5 border-border/70 hover:bg-muted"
             >
               <Calendar className="h-3.5 w-3.5 text-blue-500" />
               <span>{t('crm.drawer.scheduleTestDrive')}</span>
@@ -251,7 +251,7 @@ export const LeadActivityDrawer: React.FC<LeadActivityDrawerProps> = ({
               variant="outline"
               size="sm"
               onClick={handleBookUnit}
-              className="h-8 px-3 rounded-[14px] text-xs font-semibold gap-1.5 border-border/70 hover:bg-muted"
+              className="font-semibold gap-1.5 border-border/70 hover:bg-muted"
             >
               <Car className="h-3.5 w-3.5 text-emerald-500" />
               <span>{t('crm.drawer.bookUnit')}</span>
@@ -261,7 +261,7 @@ export const LeadActivityDrawer: React.FC<LeadActivityDrawerProps> = ({
               variant="outline"
               size="sm"
               onClick={() => setIsFollowUpOpen(true)}
-              className="h-8 px-3 rounded-[14px] text-xs font-semibold gap-1.5"
+              className="h-8 px-3 rounded-lg text-xs font-semibold gap-1.5"
             >
               <Plus className="h-3.5 w-3.5" />
               <span>{t('crm.drawer.addFollowUp')}</span>
@@ -273,7 +273,7 @@ export const LeadActivityDrawer: React.FC<LeadActivityDrawerProps> = ({
               href={`https://wa.me/${lead.customer.phone.replace(/[^0-9]/g, '')}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 text-xs text-emerald-500 hover:text-emerald-400 font-semibold px-2 py-1 rounded-[8px] hover:bg-emerald-500/10 transition-colors"
+              className="inline-flex items-center gap-1.5 text-xs text-emerald-500 hover:text-emerald-400 font-semibold px-2 py-1 rounded-xs hover:bg-emerald-500/10 transition-colors"
             >
               <Send className="h-3.5 w-3.5" />
               <span>WhatsApp</span>
@@ -291,7 +291,7 @@ export const LeadActivityDrawer: React.FC<LeadActivityDrawerProps> = ({
           ) : lead ? (
             <>
               {/* Pipeline Stage Quick Changer & Assignment Box */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 rounded-[16px] bg-muted/30 border border-border/50">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 rounded-xl bg-muted/30 border border-border/50">
                 {/* Stage selector */}
                 <div className="space-y-1.5">
                   <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
@@ -301,10 +301,10 @@ export const LeadActivityDrawer: React.FC<LeadActivityDrawerProps> = ({
                     value={lead.status}
                     onValueChange={(val) => onMoveStage(lead.id, val as LeadStatus)}
                   >
-                    <SelectTrigger className="rounded-[10px] h-9 text-xs font-semibold">
+                    <SelectTrigger className="font-semibold">
                       <SelectValue />
                     </SelectTrigger>
-                    <SelectContent className="rounded-[12px]">
+                    <SelectContent className="rounded-md">
                       {ALL_STAGES.map((st) => (
                         <SelectItem key={st} value={st}>
                           {t(`crm.stage.${st}`)}
@@ -322,10 +322,10 @@ export const LeadActivityDrawer: React.FC<LeadActivityDrawerProps> = ({
                   {canAssign ? (
                     <div className="flex items-center gap-1.5">
                       <Select value={selectedSalesId} onValueChange={setSelectedSalesId}>
-                        <SelectTrigger className="rounded-[10px] h-9 text-xs flex-1">
+                        <SelectTrigger className="flex-1">
                           <SelectValue placeholder="Pilih Sales Rep..." />
                         </SelectTrigger>
-                        <SelectContent className="rounded-[12px]">
+                        <SelectContent className="rounded-md">
                           {salesReps.map((rep) => (
                             <SelectItem key={rep.id} value={String(rep.id)}>
                               {rep.fullName} ({rep.role})
@@ -338,13 +338,13 @@ export const LeadActivityDrawer: React.FC<LeadActivityDrawerProps> = ({
                         variant="secondary"
                         disabled={assignMutation.isPending || !selectedSalesId}
                         onClick={handleSaveAssignment}
-                        className="rounded-[10px] h-9 px-2.5 text-xs shrink-0"
+                        className="shrink-0"
                       >
                         {assignMutation.isPending ? '...' : t('common.save')}
                       </Button>
                     </div>
                   ) : (
-                    <div className="h-9 px-3 rounded-[10px] bg-background border flex items-center text-xs">
+                    <div className="h-9 px-3 rounded-sm bg-background border flex items-center text-xs">
                       {lead.assignedSales?.fullName || t('crm.card.unassigned')}
                     </div>
                   )}
@@ -355,7 +355,7 @@ export const LeadActivityDrawer: React.FC<LeadActivityDrawerProps> = ({
               <div className="flex items-center gap-1 border-b border-border/60 pb-1">
                 <button
                   onClick={() => setActiveTab('timeline')}
-                  className={`px-3 py-1.5 text-xs font-semibold rounded-[8px] transition-colors ${
+                  className={`px-3 py-1.5 text-xs font-semibold rounded-xs transition-colors ${
                     activeTab === 'timeline'
                       ? 'bg-muted text-foreground'
                       : 'text-muted-foreground hover:text-foreground'
@@ -365,7 +365,7 @@ export const LeadActivityDrawer: React.FC<LeadActivityDrawerProps> = ({
                 </button>
                 <button
                   onClick={() => setActiveTab('quotations')}
-                  className={`px-3 py-1.5 text-xs font-semibold rounded-[8px] transition-colors ${
+                  className={`px-3 py-1.5 text-xs font-semibold rounded-xs transition-colors ${
                     activeTab === 'quotations'
                       ? 'bg-muted text-foreground'
                       : 'text-muted-foreground hover:text-foreground'
@@ -375,7 +375,7 @@ export const LeadActivityDrawer: React.FC<LeadActivityDrawerProps> = ({
                 </button>
                 <button
                   onClick={() => setActiveTab('details')}
-                  className={`px-3 py-1.5 text-xs font-semibold rounded-[8px] transition-colors ${
+                  className={`px-3 py-1.5 text-xs font-semibold rounded-xs transition-colors ${
                     activeTab === 'details'
                       ? 'bg-muted text-foreground'
                       : 'text-muted-foreground hover:text-foreground'
@@ -396,7 +396,7 @@ export const LeadActivityDrawer: React.FC<LeadActivityDrawerProps> = ({
                       variant="outline"
                       size="sm"
                       onClick={() => setIsFollowUpOpen(true)}
-                      className="h-7 px-2.5 rounded-[8px] text-xs gap-1"
+                      className="h-7 px-2.5 rounded-xs text-xs gap-1"
                     >
                       <Plus className="h-3 w-3" />
                       <span>{t('crm.drawer.addFollowUp')}</span>
@@ -404,7 +404,7 @@ export const LeadActivityDrawer: React.FC<LeadActivityDrawerProps> = ({
                   </div>
 
                   {!lead.followUps || lead.followUps.length === 0 ? (
-                    <div className="p-6 text-center rounded-[14px] border border-dashed border-border/60 text-muted-foreground text-xs">
+                    <div className="p-6 text-center rounded-lg border border-dashed border-border/60 text-muted-foreground text-xs">
                       <Clock className="h-6 w-6 mx-auto mb-2 opacity-40" />
                       <p>{t('crm.drawer.noFollowUps')}</p>
                     </div>
@@ -415,7 +415,7 @@ export const LeadActivityDrawer: React.FC<LeadActivityDrawerProps> = ({
                           {/* Timeline dot */}
                           <div className="absolute -left-6 top-1.5 h-3 w-3 rounded-full bg-primary ring-4 ring-card border border-primary-foreground/30" />
 
-                          <div className="p-3.5 rounded-[14px] bg-card border border-border/60 space-y-2 shadow-sm">
+                          <div className="p-3.5 rounded-lg bg-card border border-border/60 space-y-2 shadow-sm">
                             <div className="flex items-center justify-between text-[11px] gap-2">
                               <span className="font-mono text-muted-foreground flex items-center gap-1">
                                 <Calendar className="h-3 w-3" />
@@ -424,7 +424,7 @@ export const LeadActivityDrawer: React.FC<LeadActivityDrawerProps> = ({
                               {item.outcomeStatus && (
                                 <Badge
                                   variant="secondary"
-                                  className="text-[10px] font-medium px-1.5 py-0"
+                                  className="font-medium"
                                 >
                                   {item.outcomeStatus}
                                 </Badge>
@@ -459,7 +459,7 @@ export const LeadActivityDrawer: React.FC<LeadActivityDrawerProps> = ({
                     <Button
                       size="sm"
                       onClick={() => setIsQuotationOpen(true)}
-                      className="h-7 px-2.5 rounded-[8px] text-xs gap-1"
+                      className="h-7 px-2.5 rounded-xs text-xs gap-1"
                     >
                       <Plus className="h-3 w-3" />
                       <span>{t('crm.drawer.createQuotation')}</span>
@@ -467,7 +467,7 @@ export const LeadActivityDrawer: React.FC<LeadActivityDrawerProps> = ({
                   </div>
 
                   {!lead.quotations || lead.quotations.length === 0 ? (
-                    <div className="p-6 text-center rounded-[14px] border border-dashed border-border/60 text-muted-foreground text-xs">
+                    <div className="p-6 text-center rounded-lg border border-dashed border-border/60 text-muted-foreground text-xs">
                       <FileText className="h-6 w-6 mx-auto mb-2 opacity-40" />
                       <p>{t('crm.drawer.noQuotations')}</p>
                     </div>
@@ -476,7 +476,7 @@ export const LeadActivityDrawer: React.FC<LeadActivityDrawerProps> = ({
                       {lead.quotations.map((q) => (
                         <div
                           key={q.id}
-                          className="p-4 rounded-[14px] bg-card border border-border/60 space-y-2 shadow-sm"
+                          className="p-4 rounded-lg bg-card border border-border/60 space-y-2 shadow-sm"
                         >
                           <div className="flex items-start justify-between gap-2">
                             <div>
@@ -529,7 +529,7 @@ export const LeadActivityDrawer: React.FC<LeadActivityDrawerProps> = ({
                           </div>
 
                           {q.notes && (
-                            <p className="text-[11px] text-muted-foreground italic bg-muted/20 p-2 rounded-[8px]">
+                            <p className="text-[11px] text-muted-foreground italic bg-muted/20 p-2 rounded-xs">
                               {q.notes}
                             </p>
                           )}
@@ -543,7 +543,7 @@ export const LeadActivityDrawer: React.FC<LeadActivityDrawerProps> = ({
               {/* TAB 3: Complete Details */}
               {activeTab === 'details' && (
                 <div className="space-y-4">
-                  <div className="p-4 rounded-[16px] bg-card border border-border/60 space-y-3">
+                  <div className="p-4 rounded-xl bg-card border border-border/60 space-y-3">
                     <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                       {t('crm.drawer.customerInfo')}
                     </h4>
@@ -597,7 +597,7 @@ export const LeadActivityDrawer: React.FC<LeadActivityDrawerProps> = ({
                         <span className="text-[10px] text-muted-foreground block mb-1">
                           {t('crm.drawer.initialNotes')}
                         </span>
-                        <p className="text-xs bg-muted/30 p-2.5 rounded-[10px] text-foreground/90 whitespace-pre-wrap leading-relaxed">
+                        <p className="text-xs bg-muted/30 p-2.5 rounded-sm text-foreground/90 whitespace-pre-wrap leading-relaxed">
                           {lead.notes}
                         </p>
                       </div>
@@ -606,7 +606,7 @@ export const LeadActivityDrawer: React.FC<LeadActivityDrawerProps> = ({
 
                   {/* Inquiries Excerpt */}
                   {lead.inquiries && lead.inquiries.length > 0 && (
-                    <div className="p-4 rounded-[16px] bg-card border border-border/60 space-y-3">
+                    <div className="p-4 rounded-xl bg-card border border-border/60 space-y-3">
                       <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                         {t('crm.drawer.inquiries')}
                       </h4>
@@ -614,7 +614,7 @@ export const LeadActivityDrawer: React.FC<LeadActivityDrawerProps> = ({
                         {lead.inquiries.map((inq) => (
                           <div
                             key={inq.id}
-                            className="p-3 rounded-[10px] bg-muted/20 border border-border/40 text-xs space-y-1"
+                            className="p-3 rounded-sm bg-muted/20 border border-border/40 text-xs space-y-1"
                           >
                             <span className="text-[10px] font-mono text-muted-foreground block">
                               {formatDate(inq.createdAt)}
@@ -638,7 +638,7 @@ export const LeadActivityDrawer: React.FC<LeadActivityDrawerProps> = ({
             variant="outline"
             size="sm"
             onClick={onClose}
-            className="rounded-[8px] h-8 text-xs"
+
           >
             {t('common.close')}
           </Button>

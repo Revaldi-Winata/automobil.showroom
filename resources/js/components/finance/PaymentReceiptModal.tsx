@@ -1,22 +1,48 @@
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { FileText, Loader2, Printer } from 'lucide-react';
 import { paymentsApi } from '../../services/api';
 import { terbilang } from '../../lib/terbilang';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from '../ui/dialog';
 import { Button } from '../ui/button';
-import { Badge } from '../ui/badge';
-import { Printer, ShieldCheck, CheckCircle2, Building, Car, FileText } from 'lucide-react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../ui/dialog';
 
 interface PaymentReceiptModalProps {
   isOpen: boolean;
   onClose: () => void;
   paymentId: number | null;
 }
+
+const formatRupiah = (val?: number | string | null) =>
+  `Rp ${(Number(val) || 0).toLocaleString('id-ID')}`;
+
+const formatDate = (dateStr?: string | null) => {
+  if (!dateStr) return '-';
+  try {
+    return new Date(dateStr).toLocaleString('id-ID', {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    });
+  } catch {
+    return dateStr;
+  }
+};
+
+const getPaymentTypeName = (type?: string) => {
+  switch (type) {
+    case 'BOOKING_FEE':
+      return 'Tanda Jadi Pemesanan Unit (Booking Fee)';
+    case 'DOWN_PAYMENT':
+      return 'Uang Muka Pembelian Unit (Down Payment)';
+    case 'SETTLEMENT':
+      return 'Pelunasan Sisa Tagihan Kendaraan';
+    case 'SERVICE_FEE':
+      return 'Pembayaran Jasa & Suku Cadang Bengkel';
+    case 'SPARE_PART_SALE':
+      return 'Pembelian Suku Cadang OTC (Kasir Workshop)';
+    default:
+      return type || 'Pembayaran Transaksi Dealer';
+  }
+};
 
 export const PaymentReceiptModal: React.FC<PaymentReceiptModalProps> = ({
   isOpen,
@@ -43,259 +69,210 @@ export const PaymentReceiptModal: React.FC<PaymentReceiptModalProps> = ({
     window.print();
   };
 
-  const formatRupiah = (val?: number | string | null) =>
-    `Rp ${(Number(val) || 0).toLocaleString('id-ID')}`;
-
-  const formatDate = (dateStr?: string | null) => {
-    if (!dateStr) return '-';
-    return new Date(dateStr).toLocaleDateString('id-ID', {
-      day: 'numeric',
-      month: 'long',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-  };
-
-  const getPaymentTypeName = (type?: string) => {
-    switch (type) {
-      case 'BOOKING_FEE':
-        return 'Tanda Jadi Pemesanan (Booking Fee)';
-      case 'DOWN_PAYMENT':
-        return 'Uang Muka Pembelian Unit (Down Payment)';
-      case 'SETTLEMENT':
-        return 'Pelunasan Sisa Tagihan Kendaraan';
-      case 'SERVICE_FEE':
-        return 'Pembayaran Jasa & Suku Cadang Bengkel';
-      case 'SPARE_PART_SALE':
-        return 'Pembelian Langsung Suku Cadang (Kasir Sparepart)';
-      default:
-        return type || 'Pembayaran Transaksi Showroom';
-    }
-  };
-
   return (
-    <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-[700px] p-0 overflow-hidden rounded-[14px] border border-border/80 bg-card shadow-xl print:shadow-none print:border-none print:max-w-none print:w-full print:rounded-none">
-        <DialogHeader className="p-5 pb-4 bg-muted/20 border-b border-border/80 flex flex-row items-center justify-between print:hidden">
-          <div className="flex items-center gap-3">
-            <div className="h-10 w-10 rounded-lg bg-primary/10 border border-border/80 flex items-center justify-center text-primary shrink-0">
-              <FileText className="h-5 w-5" />
-            </div>
-            <div>
-              <DialogTitle className="text-base font-heading font-bold tracking-tight text-foreground">
-                Kwitansi Pembayaran Sah
-              </DialogTitle>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                Official Dealership Payment Receipt & Mutasi Giro Rekonsiliasi
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            <Button
-              size="sm"
-              onClick={handlePrint}
-              className="rounded-lg h-9 text-xs font-semibold gap-2 bg-primary hover:bg-primary/90 text-primary-foreground shadow-xs"
-            >
-              <Printer className="h-3.5 w-3.5" />
-              <span>Cetak / PDF</span>
-            </Button>
-          </div>
+    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="sm:max-w-[740px] overflow-hidden border bg-card print:shadow-none print:border-none print:max-w-none print:w-full print:rounded-none">
+        <DialogHeader className="p-4 border-b border-border flex flex-row items-center justify-between print:hidden">
+          <DialogTitle className="flex items-center gap-2 text-base font-semibold text-foreground">
+            <FileText className="h-4 w-4 text-flush-orange-600" strokeWidth={1.75} />
+            <span>Kuitansi Pembayaran Resmi</span>
+          </DialogTitle>
+          <Button type="button" size="sm" onClick={handlePrint}>
+            <Printer className="h-4 w-4 mr-1.5" strokeWidth={1.75} />
+            Cetak / PDF
+          </Button>
         </DialogHeader>
 
         {isLoading ? (
-          <div className="p-12 text-center text-muted-foreground font-mono text-xs">
-            Memuat data kwitansi sah...
+          <div className="p-10 flex items-center justify-center gap-2 text-xs text-muted-foreground">
+            <Loader2 className="h-4 w-4 animate-spin text-flush-orange-600" strokeWidth={1.75} />
+            <span>Memuat data kuitansi resmi...</span>
           </div>
         ) : !data ? (
-          <div className="p-8 text-center text-rose-600 text-xs font-medium">
-            Gagal memuat rincian kwitansi pembayaran.
+          <div className="p-8 text-center text-xs text-rose-600">
+            Gagal memuat rincian kuitansi pembayaran.
           </div>
         ) : (
-          <div className="p-6 sm:p-8 space-y-6 print:p-0 max-h-[80vh] overflow-y-auto" id="official-receipt-print">
-            {/* Kop Showroom Dealer */}
-            <div className="flex justify-between items-start border-b-2 border-border/80 pb-4">
+          <div
+            id="official-receipt-print"
+            className="p-4 max-h-[80vh] overflow-y-auto bg-white text-stone-900 rounded-none shadow-none space-y-3 text-xs print:max-h-none print:overflow-visible print:p-0"
+          >
+            {/* Kop & Identitas */}
+            <div className="flex flex-col sm:flex-row justify-between items-start gap-3 border-b-2 border-stone-900 pb-3 rounded-none shadow-none">
               <div>
-                <div className="flex items-center gap-2">
-                  <span className="h-3 w-3 rounded-full bg-emerald-600" />
-                  <h2 className="text-base font-heading font-bold tracking-tight text-foreground uppercase">
-                    PT AutoMobil
-                  </h2>
+                <div className="text-base font-semibold tracking-tight text-stone-900 uppercase">
+                  PT AutoMobil
                 </div>
-                <p className="text-xs text-muted-foreground mt-0.5">
-                  Integrated Dealer Management System (IMS) &bull; Showroom & Service Center
-                </p>
-                <p className="text-[11px] text-muted-foreground">
-                  Jl. Boulevard Otomotif Raya No. 88, Jakarta Selatan &bull; Hotline: (021) 8899-2345
-                </p>
+                <div className="text-xs font-medium text-stone-700 uppercase">
+                  {order
+                    ? 'Kasir Showroom & Penjualan Unit'
+                    : workOrder
+                    ? 'Kasir Workshop — Servis Bengkel'
+                    : 'Kasir Workshop — Suku Cadang OTC'}
+                </div>
+                <div className="text-xs text-stone-600 font-mono">
+                  Jl. Boulevard Otomotif Raya No. 88, Jakarta Selatan &bull; (021) 8899-2345
+                </div>
               </div>
-              <div className="text-right">
-                <span className="px-2.5 py-1 rounded-md bg-muted text-foreground font-mono text-xs font-semibold inline-block border border-border/80 select-text">
-                  KWITANSI RESMI
-                </span>
-                <p className="text-xs font-mono font-bold mt-1 text-foreground select-text">
-                  {data.receiptNumber}
-                </p>
-                <p className="text-[11px] font-mono text-muted-foreground">
-                  {formatDate(data.paidAt)}
-                </p>
+
+              <div className="sm:text-right space-y-1">
+                <div className="inline-block border border-stone-900 px-2.5 py-0.5 text-xs font-semibold uppercase rounded-none">
+                  KUITANSI PEMBAYARAN RESMI
+                </div>
+                <div className="font-mono space-y-0.5">
+                  <div>
+                    <span className="text-stone-500">NO. KUITANSI: </span>
+                    <span className="font-semibold text-stone-900">{data.receiptNumber}</span>
+                  </div>
+                  <div>
+                    <span className="text-stone-500">TANGGAL: </span>
+                    <span className="text-stone-800">{formatDate(data.paidAt)}</span>
+                  </div>
+                  {data.status === 'VERIFIED' && (
+                    <div className="print:hidden pt-0.5">
+                      <span className="inline-block border border-emerald-700 bg-emerald-50 text-emerald-800 px-2 py-0.5 text-xs font-semibold uppercase rounded-none">
+                        LUNAS
+                      </span>
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
 
-            {/* Rekening Tujuan Resmi Showroom Notice */}
-            <div className="p-3.5 rounded-xl bg-emerald-50/60 border border-emerald-200/80 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 text-xs text-emerald-950">
-              <div className="flex items-center gap-2.5">
-                <Building className="h-4 w-4 text-emerald-700 shrink-0" />
-                <div>
-                  <span className="text-[10px] font-mono text-emerald-700 uppercase font-bold block">
-                    Rekening Giro Resmi Showroom (Verified Bank Account):
-                  </span>
-                  <span className="font-mono font-bold text-foreground select-text">
-                    {bank?.bankName} {bank?.accountType} - No. {bank?.accountNumber}
-                  </span>
-                  <span className="text-xs text-muted-foreground ml-1.5 font-medium">
-                    a/n {bank?.accountHolder}
-                  </span>
+            {/* Pembayar & Metode */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 border border-stone-400 rounded-none">
+              <div className="p-2.5 space-y-0.5 sm:border-r border-b sm:border-b-0 border-stone-400">
+                <div className="font-semibold uppercase text-stone-600 border-b border-stone-200 pb-0.5 mb-1">
+                  Telah Diterima Dari
+                </div>
+                <div className="font-semibold text-stone-900">{customer?.fullName || '-'}</div>
+                <div className="text-stone-700 font-mono">{customer?.phone || '-'}</div>
+              </div>
+              <div className="p-2.5 space-y-0.5">
+                <div className="font-semibold uppercase text-stone-600 border-b border-stone-200 pb-0.5 mb-1">
+                  Keperluan &amp; Metode
+                </div>
+                <div className="font-semibold text-stone-900">{getPaymentTypeName(data.paymentType)}</div>
+                <div className="font-mono text-stone-700">
+                  {data.paymentMethod}
+                  {data.referenceProof ? ` (Ref: ${data.referenceProof})` : ''}
+                </div>
+                <div className="font-mono text-stone-600">
+                  {bank?.bankName || 'BANK BCA'} {bank?.accountNumber || '888-091-2345'} a/n{' '}
+                  {bank?.accountHolder || 'PT AutoMobil'}
                 </div>
               </div>
-              <Badge className="bg-emerald-50 text-emerald-700 border-emerald-200 font-mono text-[10px] font-semibold select-text rounded-md px-2 py-0.5">
-                {data.status === 'VERIFIED' ? 'DANA KLIRING' : data.status}
-              </Badge>
             </div>
 
-            {/* Rincian Kwitansi Tabel Utama */}
-            <div className="space-y-3 text-xs">
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 py-2 border-b border-border/60">
-                <span className="text-muted-foreground font-medium">Telah Diterima Dari:</span>
-                <span className="sm:col-span-2 font-semibold text-foreground select-text">
-                  {customer?.fullName || '-'} {customer?.phone ? `(${customer.phone})` : ''}
-                </span>
+            {/* Rincian Kategori */}
+            {order && (
+              <table className="w-full text-left border-collapse border border-stone-800 text-xs rounded-none">
+                <thead>
+                  <tr className="bg-stone-100 border-b border-stone-800 font-semibold uppercase">
+                    <th className="py-1.5 px-2 border-r border-stone-300">No. SPK</th>
+                    <th className="py-1.5 px-2 border-r border-stone-300">Unit Kendaraan</th>
+                    <th className="py-1.5 px-2 border-r border-stone-300 text-right">Total SPK</th>
+                    <th className="py-1.5 px-2 text-right">Sisa Piutang</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td className="py-1.5 px-2 border-r border-stone-300 font-mono font-semibold">
+                      {order.orderNumber}
+                    </td>
+                    <td className="py-1.5 px-2 border-r border-stone-300">{order.vehicleName}</td>
+                    <td className="py-1.5 px-2 border-r border-stone-300 text-right font-mono tabular-nums">
+                      {formatRupiah(order.totalOrderPrice)}
+                    </td>
+                    <td className="py-1.5 px-2 text-right font-mono font-semibold tabular-nums">
+                      {formatRupiah(order.outstandingBalance)}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            )}
+
+            {workOrder && (
+              <table className="w-full text-left border-collapse border border-stone-800 text-xs rounded-none">
+                <thead>
+                  <tr className="bg-stone-100 border-b border-stone-800 font-semibold uppercase">
+                    <th className="py-1.5 px-2 border-r border-stone-300">No. SPK</th>
+                    <th className="py-1.5 px-2 border-r border-stone-300">Kendaraan</th>
+                    <th className="py-1.5 px-2 text-right">Total Tagihan</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td className="py-1.5 px-2 border-r border-stone-300 font-mono font-semibold">
+                      {workOrder.orderNumber}
+                    </td>
+                    <td className="py-1.5 px-2 border-r border-stone-300">{workOrder.vehicleName}</td>
+                    <td className="py-1.5 px-2 text-right font-mono font-semibold tabular-nums">
+                      {formatRupiah(workOrder.totalCost)}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            )}
+
+            {sparePartSale && (
+              <table className="w-full text-left border-collapse border border-stone-800 text-xs rounded-none">
+                <thead>
+                  <tr className="bg-stone-100 border-b border-stone-800 font-semibold uppercase">
+                    <th className="py-1.5 px-2 border-r border-stone-300">Item ({sparePartSale.receiptNumber})</th>
+                    <th className="py-1.5 px-2 border-r border-stone-300 text-center">Qty</th>
+                    <th className="py-1.5 px-2 text-right">Subtotal</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-stone-300">
+                  {(sparePartSale.items || []).map((it: any, idx: number) => (
+                    <tr key={idx}>
+                      <td className="py-1 px-2 border-r border-stone-300">{it.name}</td>
+                      <td className="py-1 px-2 border-r border-stone-300 text-center font-mono tabular-nums">
+                        {it.quantity} {it.unitOfMeasure}
+                      </td>
+                      <td className="py-1 px-2 text-right font-mono font-semibold tabular-nums">
+                        {formatRupiah(it.subtotal)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+
+            {/* Terbilang & Total */}
+            <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-start">
+              <div className="sm:col-span-7 border border-stone-400 p-2.5 rounded-none space-y-1">
+                <div className="font-semibold uppercase text-stone-600">Terbilang</div>
+                <p className="font-serif italic text-stone-800">&ldquo;{terbilang(data.amount)}&rdquo;</p>
+                <p className="font-medium text-stone-700 pt-1 border-t border-stone-200">
+                  Pembayaran sah jika disertai stempel dan tanda tangan kasir.
+                </p>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 py-2 border-b border-border/60">
-                <span className="text-muted-foreground font-medium">Nominal Pembayaran:</span>
-                <div className="sm:col-span-2 space-y-1">
-                  <span className="text-base font-bold font-mono text-emerald-600 select-text">
+              <div className="sm:col-span-5 border border-stone-800 rounded-none">
+                <div className="bg-stone-100 px-2.5 py-1.5 flex justify-between items-center">
+                  <span className="font-semibold uppercase text-stone-900">TOTAL DIBAYAR</span>
+                  <span className="font-mono font-semibold text-sm tabular-nums text-stone-900">
                     {formatRupiah(data.amount)}
                   </span>
-                  <p className="text-[11px] italic text-muted-foreground font-serif bg-muted/40 p-2.5 rounded-lg border border-border/60 select-text">
-                    &ldquo;{terbilang(data.amount)}&rdquo;
-                  </p>
                 </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 py-2 border-b border-border/60">
-                <span className="text-muted-foreground font-medium">Untuk Keperluan:</span>
-                <div className="sm:col-span-2 space-y-1.5">
-                  <span className="font-semibold text-foreground block">
-                    {getPaymentTypeName(data.paymentType)}
-                  </span>
-                  <div className="p-3 rounded-lg bg-muted/30 border border-border/60 font-mono text-[11px] space-y-1">
-                    {order ? (
-                      <>
-                        <div className="flex justify-between">
-                          <span className="text-muted-foreground">Surat Pesanan Kendaraan:</span>
-                          <span className="font-semibold text-foreground select-text">{order.orderNumber}</span>
-                        </div>
-                        <div className="flex justify-between">
-                          <span className="text-muted-foreground">Unit Kendaraan:</span>
-                          <span className="font-medium text-foreground select-text">{order.vehicleName}</span>
-                        </div>
-                        {order.vin && (
-                          <div className="flex justify-between">
-                            <span className="text-muted-foreground">Nomor Rangka (VIN):</span>
-                            <span className="text-foreground select-text">{order.vin}</span>
-                          </div>
-                        )}
-                        <div className="flex justify-between pt-1 border-t border-border/60">
-                          <span className="text-muted-foreground">Total Nilai SPK:</span>
-                          <span className="font-semibold text-foreground select-text">{formatRupiah(order.totalOrderPrice)}</span>
-                        </div>
-                        <div className="flex justify-between">
-                          <span className="text-muted-foreground">Sisa Piutang Berjalan:</span>
-                          <span className="font-bold text-amber-600 select-text">
-                            {formatRupiah(order.outstandingBalance)}
-                          </span>
-                        </div>
-                      </>
-                    ) : workOrder ? (
-                      <>
-                        <div className="flex justify-between">
-                          <span className="text-muted-foreground">Nomor Perintah Kerja:</span>
-                          <span className="font-semibold text-foreground select-text">{workOrder.orderNumber}</span>
-                        </div>
-                        <div className="flex justify-between">
-                          <span className="text-muted-foreground">Keluhan Konsumen:</span>
-                          <span className="text-foreground">{workOrder.customerComplaint || '-'}</span>
-                        </div>
-                        <div className="flex justify-between pt-1 border-t border-border/60">
-                          <span className="text-muted-foreground">Total Tagihan Jasa & Part:</span>
-                          <span className="font-semibold text-foreground select-text">{formatRupiah(workOrder.totalCost)}</span>
-                        </div>
-                      </>
-                    ) : sparePartSale ? (
-                      <>
-                        <div className="flex justify-between">
-                          <span className="text-muted-foreground">Nomor Nota Sparepart:</span>
-                          <span className="font-semibold text-foreground select-text">{sparePartSale.receiptNumber}</span>
-                        </div>
-                        {(sparePartSale.items || []).map((it: any, idx: number) => (
-                          <div key={idx} className="flex justify-between text-[10px] text-muted-foreground">
-                            <span>{it.name} ({it.quantity} {it.unitOfMeasure})</span>
-                            <span className="font-mono">{formatRupiah(it.subtotal)}</span>
-                          </div>
-                        ))}
-                        <div className="flex justify-between pt-1 border-t border-border/60">
-                          <span className="text-muted-foreground">Total Pembelian Part:</span>
-                          <span className="font-semibold text-foreground select-text">{formatRupiah(sparePartSale.totalAmount)}</span>
-                        </div>
-                      </>
-                    ) : (
-                      <span className="text-muted-foreground">-</span>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 py-2 border-b border-border/60">
-                <span className="text-muted-foreground font-medium">Metode & Referensi:</span>
-                <span className="sm:col-span-2 font-mono text-xs">
-                  <strong className="text-foreground">{data.paymentMethod}</strong>
-                  {data.referenceProof ? ` (Ref: ${data.referenceProof})` : ''}
-                </span>
               </div>
             </div>
 
-            {/* Tanda Tangan & Stempel Kasir */}
-            <div className="pt-4 flex justify-between items-end border-t border-border/80">
-              <div className="space-y-1">
-                <p className="text-[10px] text-muted-foreground font-mono">
-                  * Dokumen ini sah dan diakui sebagai bukti transaksi resmi AutoMobil IMS.
-                </p>
-                <p className="text-[10px] text-muted-foreground font-mono">
-                  Dicetak secara otomatis oleh sistem akuntansi dealer terintegrasi.
-                </p>
-              </div>
-
-              <div className="text-center w-52 space-y-1">
-                <p className="text-[10px] text-muted-foreground font-mono">
-                  Jakarta, {new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}
-                </p>
-                <p className="text-xs font-semibold text-foreground uppercase font-heading">
-                  Kasir Keuangan Dealer
-                </p>
-                <div className="h-16 flex items-center justify-center my-1 relative">
-                  <div className="border-2 border-emerald-600/40 bg-emerald-50 text-emerald-700 rounded-full px-4 py-1.5 text-[11px] font-mono font-bold rotate-[-6deg] tracking-wider uppercase flex items-center gap-1.5 shadow-xs select-text">
-                    <ShieldCheck className="h-3.5 w-3.5" />
-                    <span>LUNAS &bull; VERIFIED</span>
-                  </div>
+            {/* Tanda Tangan */}
+            <div className="pt-3 border-t border-stone-400 grid grid-cols-2 gap-4 text-center">
+              <div className="border border-stone-300 p-2 rounded-none space-y-10">
+                <div className="font-semibold text-stone-800">Penyetor / Pelanggan</div>
+                <div className="border-t border-stone-500 pt-1 text-stone-700">
+                  {customer?.fullName || 'Pelanggan'}
                 </div>
-                <p className="text-xs font-mono font-semibold text-foreground underline select-text">
-                  {verifiedBy?.fullName || 'Staf Kasir Finansial'}
-                </p>
-                <p className="text-[10px] text-muted-foreground font-mono">
-                  ID: {verifiedBy?.id ? `USR-${verifiedBy.id}` : 'FIN-CASHIER'} &bull; Showroom Staff
-                </p>
+              </div>
+              <div className="border border-stone-400 p-2 rounded-none space-y-10">
+                <div className="font-semibold text-stone-800">Stempel &amp; Tanda Tangan Kasir</div>
+                <div className="border-t border-stone-500 pt-1 text-stone-700">
+                  {verifiedBy?.fullName || 'Kasir Keuangan Dealer'}
+                </div>
               </div>
             </div>
           </div>

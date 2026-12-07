@@ -35,7 +35,7 @@ export const MechanicSopPrintTemplateModal: React.FC<MechanicSopPrintTemplateMod
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-3xl max-h-[82vh] overflow-y-auto rounded-[14px] p-5 font-sans">
+      <DialogContent className="max-w-3xl max-h-[82vh] overflow-y-auto font-sans">
         {/* Modal Controls Header (Hidden on Print) */}
         <div className="print:hidden flex items-center justify-between pb-3 border-b border-border/70">
           <div>
@@ -54,7 +54,7 @@ export const MechanicSopPrintTemplateModal: React.FC<MechanicSopPrintTemplateMod
             <Button
               size="sm"
               onClick={handlePrint}
-              className="rounded-[8px] text-xs h-8 bg-primary text-primary-foreground font-semibold shadow-xs"
+              className="bg-primary text-primary-foreground font-semibold shadow-xs"
             >
               <Printer className="w-3.5 h-3.5 mr-1.5" />
               Cetak Format A4 (Print)
@@ -63,7 +63,7 @@ export const MechanicSopPrintTemplateModal: React.FC<MechanicSopPrintTemplateMod
         </div>
 
         {/* ================= PRINTABLE SOP SHEET (A4) ================= */}
-        <div className="print-sheet bg-white text-black p-6 rounded-[10px] border border-neutral-300 shadow-xs print:border-none print:shadow-none print:p-0 print:m-0 font-sans text-xs">
+        <div className="print-sheet bg-white text-black p-6 border border-neutral-300 shadow-xs print:border-none print:shadow-none print:p-0 print:m-0 font-sans text-xs">
           <style>{`
             @media print {
               body * {

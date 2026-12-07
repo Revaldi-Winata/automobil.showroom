@@ -1,527 +1,362 @@
-import React, { useState } from 'react';
-import { useParams, Link, useNavigate } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
-import { publicShowroomApi } from '../../services/api';
-import { Button } from '../../components/ui/button';
-import { Badge } from '../../components/ui/badge';
-import { Separator } from '../../components/ui/separator';
+import React, { useMemo, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
 import {
-  Car,
   ArrowLeft,
-  Calendar,
-  ShieldCheck,
+  ArrowRight,
   CheckCircle2,
-  FileText,
-  Zap,
-  MessageSquare,
-  MessageCircle,
-  RefreshCw,
-  PhoneCall,
+  ShieldCheck,
+  FileCheck2,
+  Calculator,
+  Calendar,
   Gauge,
   Fuel,
-  Share2,
-  ChevronRight,
-  Calculator,
-  Scale,
-  Check,
-  Award,
+  Cog,
+  Users,
+  Palette,
 } from 'lucide-react';
-import { InquiryDialog } from '../../components/public/InquiryDialog';
-import { TestDriveDialog } from '../../components/public/TestDriveDialog';
-import { TradeInRequestDialog } from '../../components/public/TradeInRequestDialog';
-import { VehicleSpecificationsCard } from '../../components/public/VehicleSpecificationsCard';
-import { CreditFinancingCalculator } from '../../components/public/CreditFinancingCalculator';
-import { useCompare } from '../../context/CompareContext';
+import { Button } from '../../components/ui/button';
+import { NumericInput } from '../../components/ui/numeric-input';
+import { catalogVehicles } from './CatalogPage';
+import { usePublicVehicles } from '../../hooks/usePublicVehicles';
+import { useAuth } from '../../context/AuthContext';
+
+const inspectionCategories = [
+  { code: 'CHASSIS_VIN_STAMP', label: 'Rangka & Nomor Mesin (VIN)', status: 'Lulus' },
+  { code: 'BODY_EXTERIOR', label: 'Bodi & Eksterior', status: 'Lulus' },
+  { code: 'INTERIOR_CABIN', label: 'Interior & Kabin', status: 'Lulus' },
+  { code: 'ENGINE_BAY', label: 'Ruang Mesin & Transmisi', status: 'Lulus' },
+  { code: 'SUSPENSION_BRAKE', label: 'Suspensi & Pengereman', status: 'Lulus' },
+  { code: 'ELECTRICAL_KEYS', label: 'Kelistrikan & Kunci', status: 'Lulus' },
+];
+
+const tenors = [12, 24, 36, 48, 60] as const;
 
 export const VehicleDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
-  const navigate = useNavigate();
+  const { data: vehicles = catalogVehicles } = usePublicVehicles();
+  const vehicle = useMemo(
+    () => vehicles.find((v) => v.id === id) ?? vehicles[0],
+    [id, vehicles]
+  );
 
-  const [activePhotoIndex, setActivePhotoIndex] = useState(0);
-  const [is360Mode, setIs360Mode] = useState(false);
-  const [rotationAngle, setRotationAngle] = useState(0);
+  const defaultDp = Math.round(vehicle.price * 0.2);
+  const [dpInput, setDpInput] = useState(String(defaultDp));
+  const [tenor, setTenor] = useState<number>(36);
 
-  // Dialog modals
-  const [isInquiryOpen, setIsInquiryOpen] = useState(false);
-  const [isTestDriveOpen, setIsTestDriveOpen] = useState(false);
-  const [isTradeInOpen, setIsTradeInOpen] = useState(false);
+  const monthlyInstallment = useMemo(() => {
+    const dp = Math.min(Math.max(Number(dpInput) || 0, 0), vehicle.price);
+    const principal = Math.max(vehicle.price - dp, 0);
+    const annualRate = 0.065; // 6.5% flat/tahun estimasi
+    const totalInterest = principal * annualRate * (tenor / 12);
+    return Math.round((principal + totalInterest) / tenor);
+  }, [dpInput, tenor, vehicle.price]);
 
-  const { addToCompare, removeFromCompare, isInCompare } = useCompare();
-
-  // Fetch detailed vehicle data via sanitized public API
-  const { data: vehicleData, isLoading, error } = useQuery({
-    queryKey: ['public-vehicle-detail', id],
-    queryFn: () => publicShowroomApi.getVehicleDetail(id!),
-    enabled: !!id,
-  });
-
-  const car: any = vehicleData?.data;
-
-  if (isLoading) {
-    return (
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-8 animate-pulse">
-        <div className="h-6 w-32 bg-slate-200 dark:bg-slate-800 rounded-[8px]" />
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-          <div className="lg:col-span-8 h-[450px] bg-slate-200 dark:bg-slate-800 rounded-[24px]" />
-          <div className="lg:col-span-4 space-y-4">
-            <div className="h-10 bg-slate-200 dark:bg-slate-800 rounded-[12px]" />
-            <div className="h-6 w-48 bg-slate-200 dark:bg-slate-800 rounded-[8px]" />
-            <div className="h-40 bg-slate-200 dark:bg-slate-800 rounded-[16px]" />
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  if (error || !car) {
-    return (
-      <div className="max-w-2xl mx-auto px-4 py-24 text-center space-y-4">
-        <Car className="h-14 w-14 mx-auto text-slate-400" />
-        <h2 className="text-2xl font-bold text-slate-900 dark:text-white">Unit Kendaraan Tidak Ditemukan</h2>
-        <p className="text-sm text-slate-500">
-          Unit yang Anda cari mungkin telah terjual atau sedang dalam proses pemeliharaan data.
-        </p>
-        <Button asChild className="rounded-[12px] bg-orange-600 hover:bg-orange-700 text-white text-xs mt-4">
-          <Link to="/showroom">&larr; Kembali ke Katalog Showroom</Link>
-        </Button>
-      </div>
-    );
-  }
-
-  const photos = car.photos || [{ url: car.primaryPhoto, caption: 'Tampak Utama' }];
-  const currentPhoto = photos[activePhotoIndex] || photos[0];
-  const price = Number(car.price);
-  const inCompare = isInCompare(car.id);
-
-  const handleWhatsAppConsult = () => {
-    const text = encodeURIComponent(
-      `Halo AutoMobil, saya tertarik dengan unit *${car.title}* (${car.formattedPrice || 'Rp ' + price.toLocaleString('id-ID')}). Mohon informasi ketersediaan unit dan simulasi kredit resmi.`
-    );
-    window.open(`https://wa.me/6281200000000?text=${text}`, '_blank');
-  };
+  const formatRupiah = (val: number) =>
+    new Intl.NumberFormat('id-ID', {
+      style: 'currency',
+      currency: 'IDR',
+      maximumFractionDigits: 0,
+    }).format(val);
 
   return (
-    <div className="pb-24">
-      {/* Breadcrumb Navigation */}
-      <div className="border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex items-center justify-between text-xs">
-          <div className="flex items-center gap-2 text-slate-500 dark:text-slate-400">
-            <Link to="/" className="hover:text-orange-600">Beranda</Link>
-            <span>/</span>
-            <Link to="/showroom" className="hover:text-orange-600">Katalog Showroom</Link>
-            <span>/</span>
-            <span className="font-semibold text-slate-900 dark:text-white truncate max-w-xs">{car.title}</span>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => {
-                navigator.clipboard.writeText(window.location.href);
-                alert('Tautan kendaraan disalin ke papan klip!');
-              }}
-              className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition-colors"
-              title="Bagikan Tautan"
-            >
-              <Share2 className="h-4 w-4" />
-            </button>
-          </div>
-        </div>
+    <div className="relative bg-[#FAFAF9] pt-28 pb-20 px-4 sm:px-6 overflow-hidden">
+      {/* Geometric Background Decorations (posisi unik untuk halaman detail) */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
+        <div
+          className="absolute inset-0 opacity-70"
+          style={{
+            backgroundImage: 'radial-gradient(#d6d3d1 1.25px, transparent 1.25px)',
+            backgroundSize: '20px 20px',
+          }}
+        />
+        {/* Bunderan bolong & full */}
+        <div className="absolute top-20 -left-24 h-72 w-72 rounded-full border-[18px] border-stone-900/10" />
+        <div className="absolute top-[44%] -right-20 h-60 w-60 rounded-full border-[16px] border-flush-orange-500/20" />
+        <div className="absolute bottom-16 left-[20%] h-48 w-48 rounded-full bg-flush-orange-400/15" />
+        <div className="absolute top-32 right-[16%] h-16 w-16 rounded-full bg-flush-orange-500/20" />
+        {/* Kotak putus-putus */}
+        <div className="absolute top-[26%] left-[10%] h-24 w-24 rounded-3xl border-2 border-dashed border-flush-orange-500/35 -rotate-12" />
+        <div className="absolute bottom-[24%] right-[12%] h-28 w-28 rounded-3xl border-2 border-dashed border-stone-400/50 rotate-12" />
+        {/* Garis panjang & putus-putus */}
+        <div className="absolute top-0 left-1/3 h-full w-px bg-stone-300/60" />
+        <div className="absolute top-0 right-1/4 h-full border-l border-dashed border-stone-300/70" />
+        <div className="absolute top-64 inset-x-0 border-t border-dashed border-stone-300/75" />
       </div>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 space-y-12">
-        {/* Top 12-Column Hero Details Layout */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          {/* Left Column: Gallery & 360 Viewer (8 Cols) */}
-          <div className="lg:col-span-8 space-y-4">
-            <div className="relative aspect-[16/10] rounded-[24px] overflow-hidden bg-slate-950 border border-slate-200 dark:border-slate-800 shadow-sm">
-              {!is360Mode ? (
-                <img
-                  src={currentPhoto.url}
-                  alt={currentPhoto.caption || car.title}
-                  className="w-full h-full object-cover transition-opacity duration-300"
-                />
-              ) : (
-                /* Interactive 360 Spin Simulation - Solid Slate Canvas without gradients */
-                <div className="relative w-full h-full flex flex-col items-center justify-center bg-slate-950 p-6 select-none cursor-grab active:cursor-grabbing">
-                  <div
-                    className="w-full h-full flex items-center justify-center transition-transform duration-200"
-                    style={{ transform: `rotate(${rotationAngle}deg)` }}
-                  >
-                    <img
-                      src={currentPhoto.url}
-                      alt="360 View"
-                      className="max-h-[85%] max-w-[85%] object-contain"
-                    />
-                  </div>
-                  <div className="absolute bottom-4 left-1/2 -translate-x-1/2 bg-slate-900/90 px-4 py-2 rounded-full border border-slate-700 text-xs text-slate-200 flex items-center gap-3">
-                    <button
-                      onClick={() => setRotationAngle((prev) => prev - 45)}
-                      className="hover:text-white font-bold px-2 py-0.5 rounded bg-slate-800 text-slate-200"
-                    >
-                      &larr; Putar Kiri
-                    </button>
-                    <span className="font-mono text-[11px] text-orange-400">{Math.abs(rotationAngle % 360)}° Sudut Putar</span>
-                    <button
-                      onClick={() => setRotationAngle((prev) => prev + 45)}
-                      className="hover:text-white font-bold px-2 py-0.5 rounded bg-slate-800 text-slate-200"
-                    >
-                      Putar Kanan &rarr;
-                    </button>
-                  </div>
-                </div>
-              )}
+      <div className="relative z-10 mx-auto max-w-6xl space-y-8">
+        {/* Breadcrumb */}
+        <div className="flex items-center gap-2 text-xs text-stone-500">
+          <Link to="/catalog" className="inline-flex items-center gap-1.5 hover:text-stone-900 transition-colors">
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Kembali ke Katalog
+          </Link>
+          <span>/</span>
+          <span className="text-stone-900 font-medium">{vehicle.name}</span>
+        </div>
 
-              {/* Badges on Gallery */}
-              <div className="absolute top-4 left-4 flex gap-2">
-                <span className="bg-emerald-600 text-white text-xs font-bold px-3 py-1 rounded-full shadow-sm">
-                  Unit Siap Uji Kendara
-                </span>
-                <span className="bg-orange-600 text-white text-xs font-bold px-3 py-1 rounded-full shadow-sm">
-                  {car.manufactureYear}
-                </span>
-              </div>
-
-              {/* 360 View Mode Toggle Button without decorative spinning */}
-              <button
-                onClick={() => setIs360Mode(!is360Mode)}
-                className={`absolute top-4 right-4 px-3 py-1.5 rounded-full text-xs font-bold shadow-sm transition-all flex items-center gap-1.5 ${
-                  is360Mode
-                    ? 'bg-orange-600 text-white border border-orange-500'
-                    : 'bg-black/70 text-white hover:bg-black/90'
-                }`}
-              >
-                <RefreshCw className="h-3.5 w-3.5" />
-                <span>{is360Mode ? 'Kembali ke Foto' : 'Penampil 360°'}</span>
-              </button>
-            </div>
-
-            {/* Thumbnail Strip */}
-            <div className="flex items-center gap-3 overflow-x-auto pb-2 scrollbar-none">
-              {photos.map((p: any, idx: number) => (
-                <button
-                  key={idx}
-                  onClick={() => {
-                    setIs360Mode(false);
-                    setActivePhotoIndex(idx);
-                  }}
-                  className={`relative w-24 h-16 rounded-[12px] overflow-hidden shrink-0 border-2 transition-all ${
-                    !is360Mode && activePhotoIndex === idx
-                      ? 'border-orange-600 shadow-sm scale-105'
-                      : 'border-slate-200 dark:border-slate-800 opacity-70 hover:opacity-100'
-                  }`}
-                >
-                  <img src={p.url} alt={p.caption} className="w-full h-full object-cover" />
-                </button>
-              ))}
-            </div>
-
-            {/* Certified 160-Point Inspection Box - Solid Neutral Styling */}
-            <div className="bg-white dark:bg-slate-900 p-6 rounded-[20px] border border-slate-200 dark:border-slate-800 shadow-xs space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <div className="h-12 w-12 rounded-[14px] bg-orange-50 dark:bg-orange-950/60 text-orange-600 flex items-center justify-center font-bold">
-                    <ShieldCheck className="h-7 w-7" />
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <h4 className="text-base font-extrabold text-slate-900 dark:text-white font-heading">
-                        Laporan Inspeksi Unit ({car.inspection?.pointsChecked || 160} Titik)
-                      </h4>
-                      <Badge className="bg-emerald-600 text-white font-mono text-xs select-text">
-                        {car.inspection?.grade || 'GRADE_A'}
-                      </Badge>
-                    </div>
-                    <p className="text-xs text-slate-500">
-                      {car.inspection?.label || 'Diuji secara mekanis dan elektrikal oleh tim inspeksi.'} • Tanggal: {car.inspection?.inspectionDate || '-'}
-                    </p>
-                  </div>
-                </div>
-                <div className="text-xs font-semibold text-orange-700 dark:text-orange-400 bg-orange-50 dark:bg-orange-950/60 px-3 py-1.5 rounded-[10px] w-fit">
-                  {car.ownershipSource || 'Unit Terverifikasi'}
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
-                <div className={`flex items-center gap-2 text-xs font-semibold p-2.5 rounded-[12px] border ${car.inspection?.accidentFree !== false ? 'text-emerald-700 bg-emerald-50 border-emerald-200' : 'text-rose-700 bg-rose-50 border-rose-200'}`}>
-                  <CheckCircle2 className="h-4 w-4 shrink-0" />
-                  <span>{car.inspection?.accidentFree !== false ? 'Bebas Tabrakan Rangka' : 'Ada Catatan Tabrakan'}</span>
-                </div>
-                <div className={`flex items-center gap-2 text-xs font-semibold p-2.5 rounded-[12px] border ${car.inspection?.floodFree !== false ? 'text-emerald-700 bg-emerald-50 border-emerald-200' : 'text-rose-700 bg-rose-50 border-rose-200'}`}>
-                  <CheckCircle2 className="h-4 w-4 shrink-0" />
-                  <span>{car.inspection?.floodFree !== false ? 'Bebas Terendam Banjir' : 'Ada Catatan Banjir'}</span>
-                </div>
-                <div className="flex items-center gap-2 text-xs font-semibold text-emerald-700 bg-emerald-50 p-2.5 rounded-[12px] border border-emerald-200">
-                  <CheckCircle2 className="h-4 w-4 shrink-0" />
-                  <span>Odometer: {Number(car.odometer || 0).toLocaleString('id-ID')} KM</span>
-                </div>
-              </div>
-
-              {/* Ringkasan 6 Kategori Inspeksi Riil */}
-              {Array.isArray(car.inspection?.categories) && car.inspection.categories.length > 0 && (
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-1">
-                  {car.inspection.categories.map((cat: any) => (
-                    <div key={cat.category} className="p-2.5 rounded-[10px] bg-slate-50 border border-slate-200/80 text-xs">
-                      <div className="font-semibold text-slate-800">{cat.label}</div>
-                      <div className={`text-[11px] font-mono mt-0.5 ${cat.status === 'BAIK' ? 'text-emerald-700' : cat.status === 'CATATAN RINGAN' ? 'text-amber-700' : 'text-rose-700'}`}>
-                        {cat.status} {cat.totalChecked > 0 ? `(${cat.totalChecked} item)` : ''}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {/* Daftar Temuan / Kerusakan Riil (Transparansi Unit) */}
-              {Array.isArray(car.inspection?.defects) && car.inspection.defects.length > 0 && (
-                <div className="p-3.5 rounded-[12px] bg-amber-50 border border-amber-200 space-y-2">
-                  <div className="text-xs font-bold text-amber-900">
-                    Catatan Kondisi / Temuan Inspeksi ({car.inspection.defects.length} Item):
-                  </div>
-                  <ul className="space-y-1 text-xs text-amber-800">
-                    {car.inspection.defects.map((def: any, idx: number) => (
-                      <li key={def.id || idx} className="flex items-start justify-between gap-2">
-                        <span>• <strong>{def.category}:</strong> {def.title}{def.defectNotes ? ` — ${def.defectNotes}` : ''}</span>
-                        <Badge className="bg-amber-100 text-amber-800 border-amber-300 text-[10px] font-mono shrink-0">
-                          {def.result === 'FAIL_CRITICAL' ? 'Perlu Perbaikan' : 'Minor'}
-                        </Badge>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-
-              {/* Legalitas Dokumen & Kelengkapan Unit */}
-              {car.documents && (
-                <div className="p-3.5 rounded-[12px] bg-slate-50 border border-slate-200/80 space-y-2">
-                  <div className="text-xs font-bold text-slate-900">Legalitas Dokumen & Kelengkapan Unit</div>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-                    <div>
-                      <span className="text-slate-500 block text-[11px]">Nomor Polisi</span>
-                      <strong className="font-mono text-slate-900 select-text">{car.plateNumber || 'Unit Baru (Off-The-Road)'}</strong>
-                    </div>
-                    <div>
-                      <span className="text-slate-500 block text-[11px]">Status BPKB</span>
-                      <strong className="text-slate-900">
-                        {car.documents.bpkbStatus === 'IN_HAND' ? 'Ready (On-Hand)' : car.documents.bpkbStatus === 'LEASING_COLLATERAL' ? 'Agunan Leasing' : 'Dalam Proses'}
-                      </strong>
-                    </div>
-                    <div>
-                      <span className="text-slate-500 block text-[11px]">STNK & Pajak</span>
-                      <strong className="text-slate-900">
-                        {car.documents.stnkStatus === 'ACTIVE' ? 'Aktif' : 'Mati/Blokir'}
-                        {car.documents.taxAnnualExpiryFormatted ? ` (${car.documents.taxAnnualExpiryFormatted})` : ''}
-                      </strong>
-                    </div>
-                    <div>
-                      <span className="text-slate-500 block text-[11px]">Kelengkapan</span>
-                      <strong className="text-slate-900">
-                        {[
-                          car.documents.hasFakturOriginal ? 'Faktur' : null,
-                          car.documents.hasSpareKey ? 'Kunci 2' : null,
-                          car.documents.hasServiceBook ? 'Buku Servis' : null,
-                        ].filter(Boolean).join(', ') || 'Standar'}
-                      </strong>
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
+        {/* 2026 Editorial Header */}
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-stone-200 pb-6">
+          <div className="space-y-2">
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-flush-orange-600">
+              {vehicle.category} · {vehicle.brand} · {vehicle.year}
+            </p>
+            <h1 className="text-3xl sm:text-5xl font-semibold tracking-[-0.03em] text-stone-900">
+              {vehicle.name}
+            </h1>
           </div>
+          <div className="lg:text-right">
+            <p className="text-xs text-stone-500">Harga Cash</p>
+            <p className="text-2xl sm:text-3xl font-semibold text-flush-orange-600 tabular-nums">
+              {vehicle.priceFormatted}
+            </p>
+          </div>
+        </div>
 
-          {/* Right Column: Pricing, Specs Brief, & Actions (4 Cols) */}
-          <div className="lg:col-span-4 space-y-6">
-            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 rounded-[24px] shadow-sm space-y-5 lg:sticky lg:top-28">
-              <div>
-                <span className="text-[11px] font-bold uppercase tracking-wider text-orange-600 dark:text-orange-400 font-mono">
-                  {car.brand?.name} &bull; {car.category}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          {/* LEFT: Photo, Features, Inspection & Legal */}
+          <div className="lg:col-span-7 space-y-6">
+            <div className="relative aspect-[16/9] rounded-[32px] bg-stone-100 overflow-hidden border border-stone-200">
+              <img
+                src={vehicle.image}
+                alt={vehicle.name}
+                className="h-full w-full object-cover object-center"
+              />
+              <span className="absolute top-4 left-4 inline-flex items-center rounded-full bg-[#141210]/85 px-3.5 py-1.5 text-xs font-medium text-white">
+                {vehicle.badge}
+              </span>
+              <div className="absolute bottom-4 left-4 inline-flex items-center gap-2 rounded-full bg-white/95 px-4 py-1.5 text-xs font-medium text-stone-900 tabular-nums">
+                <span>{vehicle.mileage}</span>
+                <span>·</span>
+                <span>{vehicle.transmission}</span>
+                <span>·</span>
+                <span>{vehicle.fuel}</span>
+              </div>
+            </div>
+
+            {/* Fitur Unggulan */}
+            <div className="rounded-3xl bg-white border border-stone-200 p-6 space-y-4">
+              <h2 className="text-base font-semibold text-stone-900">Fitur Unggulan Unit</h2>
+              <div className="flex flex-wrap gap-2">
+                {vehicle.features.map((feat) => (
+                  <span
+                    key={feat}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-stone-50 border border-stone-200 px-3.5 py-1.5 text-xs font-medium text-stone-700"
+                  >
+                    <CheckCircle2 className="h-3.5 w-3.5 text-flush-orange-600" />
+                    {feat}
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            {/* Laporan Inspeksi Admin (6 Kategori) */}
+            <div className="rounded-3xl bg-white border border-stone-200 p-6 space-y-4">
+              <div className="flex items-center justify-between gap-4">
+                <div className="flex items-center gap-2">
+                  <ShieldCheck className="h-5 w-5 text-flush-orange-600" />
+                  <h2 className="text-base font-semibold text-stone-900">
+                    Hasil Inspeksi 150+ Titik
+                  </h2>
+                </div>
+                <span className="rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1 text-[11px] font-semibold text-emerald-700">
+                  Certified Pass
                 </span>
-                <h1 className="text-2xl font-black text-slate-900 dark:text-white mt-1 font-heading leading-tight">
-                  {car.title}
-                </h1>
-                <p className="text-xs text-slate-500 mt-1">
-                  Warna: <span className="font-semibold text-slate-700 dark:text-slate-300">{car.color}</span> &bull; Plat: <span className="font-semibold text-slate-700 dark:text-slate-300">{car.platePolicy}</span>
-                </p>
               </div>
 
-              {/* Price Box */}
-              <div className="bg-orange-50 dark:bg-orange-950/40 p-4 rounded-[16px] border border-orange-200 dark:border-orange-900/60">
-                <p className="text-[10px] uppercase font-bold text-orange-700 dark:text-orange-400 font-mono">Harga Tunai OTR</p>
-                <p className="text-3xl font-black font-mono text-slate-900 dark:text-white mt-0.5">
-                  Rp {price.toLocaleString('id-ID')}
-                </p>
-                <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
-                  Estimasi cicilan mulai: <span className="font-bold text-orange-600 dark:text-orange-400 font-mono">Rp {Math.round(price * 0.7 * 1.4 / 60).toLocaleString('id-ID')}/bln</span>
-                </p>
-              </div>
-
-              {/* Key Specs Pills */}
-              <div className="grid grid-cols-2 gap-2 text-xs">
-                <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-[12px] border border-slate-100 dark:border-slate-800 flex items-center gap-2">
-                  <Gauge className="h-4 w-4 text-orange-600 shrink-0" />
-                  <div>
-                    <span className="text-[10px] text-slate-400 block">Jarak Tempuh</span>
-                    <span className="font-bold font-mono text-slate-800 dark:text-slate-200">
-                      {car.odometer ? `${car.odometer.toLocaleString('id-ID')} km` : 'Unit Baru'}
+              <div className="divide-y divide-stone-100 border-t border-stone-100">
+                {inspectionCategories.map((item) => (
+                  <div key={item.code} className="py-3 flex items-center justify-between text-xs">
+                    <span className="text-stone-700 font-medium">{item.label}</span>
+                    <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold">
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      {item.status}
                     </span>
                   </div>
-                </div>
+                ))}
+              </div>
+            </div>
 
-                <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-[12px] border border-slate-100 dark:border-slate-800 flex items-center gap-2">
-                  <Fuel className="h-4 w-4 text-orange-600 shrink-0" />
-                  <div>
-                    <span className="text-[10px] text-slate-400 block">Bahan Bakar</span>
-                    <span className="font-bold text-slate-800 dark:text-slate-200">{car.fuelType}</span>
-                  </div>
+            {/* Legalitas Dokumen */}
+            <div className="rounded-3xl bg-white border border-stone-200 p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-flush-orange-50 text-flush-orange-600">
+                  <FileCheck2 className="h-5 w-5" />
+                </span>
+                <div>
+                  <p className="text-sm font-semibold text-stone-900">Status Dokumen &amp; Legalitas</p>
+                  <p className="text-xs text-stone-500">Terverifikasi oleh tim administrasi showroom</p>
                 </div>
+              </div>
+              <div className="flex flex-wrap gap-2 text-xs">
+                <span className="rounded-full bg-stone-100 px-3 py-1.5 font-medium text-stone-800">
+                  {vehicle.bpkbStatus}
+                </span>
+                <span className="rounded-full bg-stone-100 px-3 py-1.5 font-medium text-stone-800">
+                  {vehicle.stnkStatus}
+                </span>
+              </div>
+            </div>
+          </div>
 
-                <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-[12px] border border-slate-100 dark:border-slate-800 flex items-center gap-2">
-                  <Car className="h-4 w-4 text-orange-600 shrink-0" />
-                  <div>
-                    <span className="text-[10px] text-slate-400 block">Transmisi</span>
-                    <span className="font-bold text-slate-800 dark:text-slate-200">{car.transmission}</span>
-                  </div>
+          {/* RIGHT: Summary, Specs, Credit Simulator, CTA */}
+          <div className="lg:col-span-5 space-y-6 lg:sticky lg:top-24">
+            <div className="rounded-3xl bg-white border border-stone-200 p-6 space-y-6">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wider text-flush-orange-600">
+                  {vehicle.category} · {vehicle.brand}
+                </p>
+                <h1 className="text-2xl font-semibold tracking-tight text-stone-900 mt-1">
+                  {vehicle.name}
+                </h1>
+                <p className="text-2xl font-semibold text-flush-orange-600 tabular-nums mt-2">
+                  {vehicle.priceFormatted}
+                </p>
+              </div>
+
+              {/* Specs Grid */}
+              <div className="grid grid-cols-2 gap-3 pt-4 border-t border-stone-100 text-xs">
+                <div className="flex items-center gap-2 text-stone-600">
+                  <Calendar className="h-4 w-4 text-stone-400" />
+                  <span>Tahun: <strong className="text-stone-900 tabular-nums">{vehicle.year}</strong></span>
                 </div>
-
-                <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-[12px] border border-slate-100 dark:border-slate-800 flex items-center gap-2">
-                  <Calendar className="h-4 w-4 text-orange-600 shrink-0" />
-                  <div>
-                    <span className="text-[10px] text-slate-400 block">Tahun</span>
-                    <span className="font-bold font-mono text-slate-800 dark:text-slate-200">{car.manufactureYear}</span>
-                  </div>
+                <div className="flex items-center gap-2 text-stone-600">
+                  <Gauge className="h-4 w-4 text-stone-400" />
+                  <span>Odometer: <strong className="text-stone-900 tabular-nums">{vehicle.mileage}</strong></span>
+                </div>
+                <div className="flex items-center gap-2 text-stone-600">
+                  <Cog className="h-4 w-4 text-stone-400" />
+                  <span>Transmisi: <strong className="text-stone-900">{vehicle.transmission}</strong></span>
+                </div>
+                <div className="flex items-center gap-2 text-stone-600">
+                  <Fuel className="h-4 w-4 text-stone-400" />
+                  <span>Bahan Bakar: <strong className="text-stone-900">{vehicle.fuel}</strong></span>
+                </div>
+                <div className="flex items-center gap-2 text-stone-600">
+                  <Users className="h-4 w-4 text-stone-400" />
+                  <span>Kapasitas: <strong className="text-stone-900 tabular-nums">{vehicle.seatCapacity} Kursi</strong></span>
+                </div>
+                <div className="flex items-center gap-2 text-stone-600">
+                  <Palette className="h-4 w-4 text-stone-400" />
+                  <span>Warna: <strong className="text-stone-900">{vehicle.color}</strong></span>
                 </div>
               </div>
 
-              {/* Action Buttons */}
-              <div className="space-y-2.5 pt-2">
-                <Button
-                  onClick={() => setIsTestDriveOpen(true)}
-                  className="w-full h-12 rounded-[14px] bg-orange-600 hover:bg-orange-700 active:bg-orange-800 text-white font-bold text-sm shadow-sm flex items-center justify-center gap-2 transition-transform active:scale-95"
-                >
-                  <Car className="h-4 w-4" />
-                  <span>Jadwalkan Test Drive</span>
-                </Button>
-
-                <Button
-                  onClick={handleWhatsAppConsult}
-                  className="w-full h-12 rounded-[14px] bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-sm flex items-center justify-center gap-2 transition-transform active:scale-95"
-                >
-                  <MessageCircle className="h-4 w-4" />
-                  <span>Konsultasi WhatsApp Sales</span>
-                </Button>
-
-                <div className="grid grid-cols-2 gap-2 pt-1">
-                  <Button
-                    variant="outline"
-                    onClick={() => {
-                      if (inCompare) {
-                        removeFromCompare(car.id);
-                      } else {
-                        addToCompare(car);
-                      }
-                    }}
-                    className={`h-10 rounded-[12px] text-xs font-semibold border ${
-                      inCompare
-                        ? 'bg-orange-50 dark:bg-orange-950/60 border-orange-500 text-orange-600 dark:text-orange-400'
-                        : 'border-slate-200 dark:border-slate-700 hover:border-orange-500 text-slate-700 dark:text-slate-300'
-                    }`}
-                  >
-                    {inCompare ? <Check className="h-3.5 w-3.5 mr-1 text-orange-600" /> : <Scale className="h-3.5 w-3.5 mr-1 text-orange-600" />}
-                    <span>{inCompare ? 'Bandingkan (+)' : 'Bandingkan'}</span>
-                  </Button>
-
-                  <Button
-                    variant="outline"
-                    onClick={() => setIsTradeInOpen(true)}
-                    className="h-10 rounded-[12px] text-xs font-semibold border-slate-200 dark:border-slate-700 hover:border-orange-500 text-slate-700 dark:text-slate-300"
-                  >
-                    <RefreshCw className="h-3.5 w-3.5 mr-1.5 text-orange-600" />
-                    <span>Tukar Tambah</span>
-                  </Button>
+              {/* Simulasi Kredit */}
+              <div className="rounded-2xl bg-stone-50 border border-stone-200/80 p-4 space-y-4">
+                <div className="flex items-center gap-2 text-xs font-semibold text-stone-900">
+                  <Calculator className="h-4 w-4 text-flush-orange-600" />
+                  Simulasi Kredit Cepat
                 </div>
+
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs text-stone-600">Uang Muka / DP (Rp)</label>
+                    <div className="flex items-center gap-1">
+                      {[15, 20, 30, 40].map((pct) => (
+                        <button
+                          key={pct}
+                          type="button"
+                          onClick={() => setDpInput(String(Math.round((vehicle.price * pct) / 100)))}
+                          className="px-2 py-0.5 rounded-full bg-white border border-stone-200 text-[10px] font-medium text-stone-700 hover:border-flush-orange-400 hover:text-flush-orange-600 transition-colors tabular-nums"
+                        >
+                          {pct}%
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <NumericInput
+                    value={dpInput}
+                    onValueChange={setDpInput}
+                    placeholder="Masukkan nominal DP"
+                    className="bg-white"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-xs text-stone-600">Tenor (Bulan)</label>
+                  <div className="grid grid-cols-5 gap-1.5">
+                    {tenors.map((t) => (
+                      <button
+                        key={t}
+                        type="button"
+                        onClick={() => setTenor(t)}
+                        className={`py-2 rounded-lg text-xs font-medium tabular-nums transition-colors ${
+                          tenor === t
+                            ? 'bg-[#141210] text-white'
+                            : 'bg-white border border-stone-200 text-stone-700 hover:border-stone-300'
+                        }`}
+                      >
+                        {t}x
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="pt-2 border-t border-stone-200 flex items-center justify-between">
+                  <span className="text-xs text-stone-500">Estimasi Cicilan</span>
+                  <span className="text-base font-semibold text-flush-orange-600 tabular-nums">
+                    {formatRupiah(monthlyInstallment)} / bln
+                  </span>
+                </div>
+              </div>
+
+              {/* CTAs */}
+              <div className="space-y-2.5">
+                <Button
+                  asChild
+                  size="lg"
+                  className="group w-full rounded-full bg-flush-orange-600 hover:bg-flush-orange-700 text-white h-11"
+                >
+                  <Link
+                    to={
+                      useAuth().isAuthenticated
+                        ? '/dashboard/my-test-drives'
+                        : '/login?redirect=/dashboard/my-test-drives'
+                    }
+                    className="flex items-center justify-center gap-2"
+                  >
+                    Ajukan Test Drive
+                    <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" />
+                  </Link>
+                </Button>
+                <Button
+                  asChild
+                  variant="outline"
+                  size="lg"
+                  className="w-full rounded-full border-stone-200 text-stone-800 h-11"
+                >
+                  <a
+                    href={`https://wa.me/6281234567890?text=${encodeURIComponent(
+                      `Halo AutoMobil, saya tertarik dengan ${vehicle.name} (${vehicle.priceFormatted}).`
+                    )}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex items-center justify-center gap-2"
+                  >
+                    Tanya Sales via WhatsApp
+                  </a>
+                </Button>
+                <Button
+                  asChild
+                  variant="outline"
+                  size="lg"
+                  className="w-full rounded-full border-stone-200 text-stone-800 h-11"
+                >
+                  <Link to={`/compare?unit=${vehicle.id}`}>Bandingkan dengan Unit Lain</Link>
+                </Button>
+                <Button
+                  asChild
+                  variant="outline"
+                  size="lg"
+                  className="w-full rounded-full border-stone-200 text-stone-800 h-11"
+                >
+                  <Link to="/login">Masuk untuk Ajukan Pembelian</Link>
+                </Button>
               </div>
             </div>
           </div>
         </div>
-
-        {/* Tabular 5-Category Technical Specifications Card */}
-        <section>
-          <VehicleSpecificationsCard
-            specifications={car.specifications}
-            conditionType={car.conditionType}
-            inspection={car.inspection}
-            warranty={car.warranty}
-          />
-        </section>
-
-        {/* Real OTR Credit Financing Simulation Calculator */}
-        <section>
-          <CreditFinancingCalculator
-            initialPrice={price}
-            vehicleTitle={car.title}
-            vehicleId={car.id}
-          />
-        </section>
       </div>
-
-      {/* Floating Mobile Sticky Action Bar (< 768px) */}
-      <div className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-slate-950/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 p-3 px-4 flex items-center justify-between gap-3 shadow-2xl">
-        <div>
-          <span className="text-[9px] text-slate-400 uppercase font-bold block">Harga OTR</span>
-          <span className="text-base font-black font-mono text-slate-900 dark:text-white">
-            Rp {(price / 1000000).toFixed(0)} Jt
-          </span>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button
-            size="sm"
-            onClick={() => {
-              if (inCompare) {
-                removeFromCompare(car.id);
-              } else {
-                addToCompare(car);
-              }
-            }}
-            variant="outline"
-            className={`h-10 px-3 rounded-[10px] text-xs font-bold border ${
-              inCompare
-                ? 'bg-orange-50 border-orange-500 text-orange-600'
-                : 'border-slate-300 text-slate-700'
-            }`}
-          >
-            <Scale className="h-4 w-4" />
-          </Button>
-          <Button
-            size="sm"
-            onClick={handleWhatsAppConsult}
-            className="h-10 px-3 rounded-[10px] bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold"
-          >
-            <MessageCircle className="h-4 w-4" />
-          </Button>
-          <Button
-            size="sm"
-            onClick={() => setIsTestDriveOpen(true)}
-            className="h-10 px-4 rounded-[10px] bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold shadow-xs"
-          >
-            Test Drive
-          </Button>
-        </div>
-      </div>
-
-      {/* Modal Dialogs */}
-      <InquiryDialog
-        open={isInquiryOpen}
-        onOpenChange={setIsInquiryOpen}
-        vehicle={car}
-      />
-      <TestDriveDialog
-        open={isTestDriveOpen}
-        onOpenChange={setIsTestDriveOpen}
-        vehicle={car}
-      />
-      <TradeInRequestDialog
-        open={isTradeInOpen}
-        onOpenChange={setIsTradeInOpen}
-        targetVehicle={car}
-      />
     </div>
   );
 };

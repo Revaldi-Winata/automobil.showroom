@@ -108,9 +108,9 @@ export const InquiriesTab: React.FC = () => {
   return (
     <div className="space-y-4">
       {/* Top Header & Triage Explainer */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-card/70 p-4 rounded-[20px] border border-border/70 shadow-sm">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-card/70 p-4 rounded-xl border border-border/70 shadow-sm">
         <div className="flex items-center gap-3">
-          <div className="h-10 w-10 rounded-[12px] bg-blue-500/10 text-blue-600 flex items-center justify-center shrink-0">
+          <div className="h-10 w-10 rounded-md bg-blue-500/10 text-blue-600 flex items-center justify-center shrink-0">
             <MessageSquare className="h-5 w-5" />
           </div>
           <div>
@@ -126,14 +126,14 @@ export const InquiriesTab: React.FC = () => {
         {/* Tab Filters */}
         <div className="flex items-center gap-2">
           <Tabs value={activeFilter} onValueChange={(v: any) => setActiveFilter(v)}>
-            <TabsList className="h-9 rounded-[12px] bg-muted/60 p-1">
-              <TabsTrigger value="UNANSWERED" className="text-xs rounded-[8px]">
+            <TabsList className="h-9 rounded-md bg-muted/60 p-1">
+              <TabsTrigger value="UNANSWERED" className="text-xs rounded-xs">
                 Belum Dijawab
               </TabsTrigger>
-              <TabsTrigger value="ANSWERED" className="text-xs rounded-[8px]">
+              <TabsTrigger value="ANSWERED" className="text-xs rounded-xs">
                 Sudah Dijawab
               </TabsTrigger>
-              <TabsTrigger value="ALL" className="text-xs rounded-[8px]">
+              <TabsTrigger value="ALL" className="text-xs rounded-xs">
                 Semua
               </TabsTrigger>
             </TabsList>
@@ -143,7 +143,7 @@ export const InquiriesTab: React.FC = () => {
             variant="ghost"
             size="sm"
             onClick={() => refetch()}
-            className="h-9 w-9 p-0 rounded-[12px]"
+            className="h-9 w-9 p-0 rounded-md"
           >
             <RefreshCw className="h-4 w-4" />
           </Button>
@@ -156,7 +156,7 @@ export const InquiriesTab: React.FC = () => {
           Memuat pesan masuk...
         </div>
       ) : inquiries.length === 0 ? (
-        <Card className="rounded-[20px] border-dashed border-border/80 p-12 text-center text-muted-foreground space-y-2">
+        <Card className="rounded-xl border-dashed border-border/80 p-12 text-center text-muted-foreground space-y-2">
           <CheckCircle2 className="h-10 w-10 text-emerald-500/60 mx-auto" />
           <p className="text-sm font-semibold text-foreground">Tidak Ada Pesan Tertunda</p>
           <p className="text-xs max-w-sm mx-auto">
@@ -176,7 +176,7 @@ export const InquiriesTab: React.FC = () => {
             return (
               <Card
                 key={inq.id}
-                className="rounded-[18px] border-border/70 p-4 shadow-sm hover:shadow-md transition-all space-y-3 bg-card"
+                className="rounded-xl border-border/70 p-4 shadow-sm hover:shadow-md transition-all space-y-3 bg-card"
               >
                 {/* Header: Customer Name, Time, Source Badge */}
                 <div className="flex items-start justify-between gap-2">
@@ -202,14 +202,14 @@ export const InquiriesTab: React.FC = () => {
                 </div>
 
                 {/* Consumer's Original Inquired Message */}
-                <div className="rounded-[12px] bg-muted/40 p-3 border border-border/50 text-xs text-foreground/90 leading-relaxed font-sans">
+                <div className="rounded-md bg-muted/40 p-3 border border-border/50 text-xs text-foreground/90 leading-relaxed font-sans">
                   <p className="font-semibold text-muted-foreground text-[10px] uppercase mb-1">Pesan Pertanyaan:</p>
                   &ldquo;{inq.inquiryNotes}&rdquo;
                 </div>
 
                 {/* Unit of Interest Preview (if attached) */}
                 {vehicle && (
-                  <div className="rounded-[10px] bg-card border border-border/60 p-2 flex items-center gap-2.5 text-xs">
+                  <div className="rounded-sm bg-card border border-border/60 p-2 flex items-center gap-2.5 text-xs">
                     <Car className="h-4 w-4 text-primary shrink-0" />
                     <span className="font-semibold text-foreground truncate">
                       {vehicle.variant?.model?.brand?.name} {vehicle.variant?.model?.name} {vehicle.variant?.name} ({vehicle.manufactureYear})
@@ -241,7 +241,7 @@ export const InquiriesTab: React.FC = () => {
                       size="sm"
                       variant="outline"
                       onClick={() => handleOpenWhatsApp(inq)}
-                      className="h-7 px-2.5 rounded-[8px] text-xs text-emerald-600 border-emerald-500/30 hover:bg-emerald-500/10 flex items-center gap-1"
+                      className="h-7 px-2.5 rounded-xs text-xs text-emerald-600 border-emerald-500/30 hover:bg-emerald-500/10 flex items-center gap-1"
                     >
                       <ExternalLink className="h-3 w-3" />
                       <span>Balas WA</span>
@@ -255,7 +255,7 @@ export const InquiriesTab: React.FC = () => {
                         variant="ghost"
                         onClick={() => answerMutation.mutate(inq.id)}
                         disabled={answerMutation.isPending}
-                        className="h-7 px-2 rounded-[8px] text-xs text-muted-foreground hover:text-foreground"
+                        className="h-7 px-2 rounded-xs text-xs text-muted-foreground hover:text-foreground"
                       >
                         Tandai Dijawab
                       </Button>
@@ -268,7 +268,7 @@ export const InquiriesTab: React.FC = () => {
                         size="sm"
                         onClick={() => roundRobinMutation.mutate(inq.leadId)}
                         disabled={roundRobinMutation.isPending}
-                        className="h-7 px-2.5 rounded-[8px] text-xs bg-primary text-primary-foreground hover:bg-primary/90 flex items-center gap-1 font-semibold"
+                        className="h-7 px-2.5 rounded-xs text-xs bg-primary text-primary-foreground hover:bg-primary/90 flex items-center gap-1 font-semibold"
                       >
                         <Share2 className="h-3 w-3" />
                         <span>Disposisi Sales</span>

@@ -1,4 +1,15 @@
 import React, { useState, useMemo } from 'react';
+import {
+  Pagination,
+  PaginationContent,
+  PaginationFirst,
+  PaginationItem,
+  PaginationJump,
+  PaginationLast,
+  PaginationLink,
+  PaginationNext,
+  PaginationPrevious,
+} from '../../../components/ui/pagination';
 import { format } from 'date-fns';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
@@ -40,6 +51,8 @@ import {
   ShieldCheck,
   MoreHorizontal,
   Eye,
+  FileText,
+  Loader2,
 } from 'lucide-react';
 
 export const WorkshopLogsPage: React.FC = () => {
@@ -65,6 +78,15 @@ export const WorkshopLogsPage: React.FC = () => {
       }
     });
   }, [rawLogs, filterDate]);
+
+  const [page, setPage] = useState(1);
+  const PER_PAGE = 10;
+  const totalPages = Math.max(1, Math.ceil(logs.length / PER_PAGE));
+  const safePage = Math.min(page, totalPages);
+  const paginatedLogs = useMemo(
+    () => logs.slice((safePage - 1) * PER_PAGE, safePage * PER_PAGE),
+    [logs, safePage]
+  );
 
   const formatCurrency = (val: number | string) => {
     return new Intl.NumberFormat('id-ID', {
@@ -101,78 +123,68 @@ export const WorkshopLogsPage: React.FC = () => {
     const isWaivedWarranty = payStatus === 'WAIVED_WARRANTY';
 
     if (isPaid) {
-      return (
-        <Badge variant="outline" className="border-emerald-600 text-emerald-700 bg-emerald-50 text-[11px] font-semibold">
-          Lunas
-        </Badge>
-      );
+      return <Badge variant="success">Lunas</Badge>;
     }
     if (isInternal) {
-      return (
-        <Badge variant="outline" className="border-blue-600 text-blue-700 bg-blue-50 text-[11px] font-semibold">
-          Internal HPP
-        </Badge>
-      );
+      return <Badge variant="info">Internal HPP</Badge>;
     }
     if (isWaivedWarranty) {
-      return (
-        <Badge variant="outline" className="border-emerald-600 text-emerald-700 bg-emerald-50 text-[11px] font-semibold">
-          Garansi 100%
-        </Badge>
-      );
+      return <Badge variant="success">Garansi 100%</Badge>;
     }
-    return (
-      <Badge variant="outline" className="border-amber-500 text-amber-700 bg-amber-50 text-[11px] font-semibold">
-        Menunggu Kasir
-      </Badge>
-    );
+    return <Badge variant="warning">Menunggu Kasir</Badge>;
   };
 
   return (
-    <div className="workshop-modular-ui space-y-5 font-sans">
+    <div className="space-y-5 font-sans">
       {/* Header Bar */}
       <div>
-        <h1 className="ws-title font-bold tracking-tight text-foreground">
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">
           Log Riwayat Servis
         </h1>
-        <p className="ws-subtitle text-muted-foreground mt-0.5">
+        <p className="text-xs text-muted-foreground mt-1">
           Arsip kendaraan yang telah selesai diservis. Klik baris untuk melihat detail pekerjaan dan rincian suku cadang.
         </p>
       </div>
 
       {/* Summary Metric Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <Card className="rounded-[14px] border-border/80 shadow-xs">
-          <CardContent className="p-3.5">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+        <Card className="shadow-xs">
+          <CardContent className="p-4">
             <div className="flex items-center justify-between">
-              <span className="ws-caption font-medium text-muted-foreground">Total Servis Selesai</span>
-              <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+              <span className="text-xs font-medium text-muted-foreground">Total Servis Selesai</span>
+              <div className="h-8 w-8 rounded-lg bg-emerald-500/10 text-emerald-600 flex items-center justify-center">
+                <CheckCircle2 className="h-4 w-4" strokeWidth={1.75} />
+              </div>
             </div>
-            <div className="ws-metric font-bold tracking-tight mt-1 text-foreground font-mono">
+            <div className="text-2xl font-semibold tracking-tight mt-2 text-foreground font-mono tabular-nums">
               {logs.length} Unit
             </div>
           </CardContent>
         </Card>
 
-        <Card className="rounded-[14px] border-border/80 shadow-xs">
-          <CardContent className="p-3.5">
+        <Card className="shadow-xs">
+          <CardContent className="p-4">
             <div className="flex items-center justify-between">
-              <span className="ws-caption font-medium text-muted-foreground">Servis Garansi Showroom</span>
-              <ShieldCheck className="h-4 w-4 text-emerald-600" />
+              <span className="text-xs font-medium text-muted-foreground">Servis Garansi Showroom</span>
+              <div className="h-8 w-8 rounded-lg bg-stone-100 text-stone-700 flex items-center justify-center">
+                <ShieldCheck className="h-4 w-4" strokeWidth={1.75} />
+              </div>
             </div>
-            <div className="ws-metric font-bold tracking-tight mt-1 text-foreground font-mono">
+            <div className="text-2xl font-semibold tracking-tight mt-2 text-foreground font-mono tabular-nums">
               {logs.filter((l) => l.is_aftersales_warranty).length} Unit
             </div>
           </CardContent>
         </Card>
 
-        <Card className="rounded-[14px] border-border/80 shadow-xs">
-          <CardContent className="p-3.5">
+        <Card className="shadow-xs">
+          <CardContent className="p-4">
             <div className="flex items-center justify-between">
-              <span className="ws-caption font-medium text-muted-foreground">Total Nilai Pengerjaan</span>
-              <Receipt className="h-4 w-4 text-primary" />
+              <span className="text-xs font-medium text-muted-foreground">Total Nilai Pengerjaan</span>
+              <div className="h-8 w-8 rounded-lg bg-flush-orange-50 text-flush-orange-600 flex items-center justify-center">
+                <Receipt className="h-4 w-4" strokeWidth={1.75} />
+              </div>
             </div>
-            <div className="ws-metric font-bold tracking-tight mt-1 text-foreground font-mono">
+            <div className="text-2xl font-semibold tracking-tight mt-2 text-foreground font-mono tabular-nums">
               {formatCurrency(logs.reduce((sum, l) => sum + Number(l.total_cost || 0), 0))}
             </div>
           </CardContent>
@@ -180,15 +192,15 @@ export const WorkshopLogsPage: React.FC = () => {
       </div>
 
       {/* Search & Date Filter Bar */}
-      <Card className="rounded-[14px] border-border/80 shadow-xs">
-        <CardContent className="p-2.5 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+      <Card className="shadow-xs">
+        <CardContent className="p-4 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
           <div className="relative flex-1">
             <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Cari No. Faktur, No. SPK, No. Polisi, atau Nama Pelanggan..."
-              className="pl-9 h-9 rounded-[8px] ws-body"
+              className="pl-9"
             />
           </div>
           <div className="flex items-center gap-1.5 sm:w-56">
@@ -214,23 +226,34 @@ export const WorkshopLogsPage: React.FC = () => {
       </Card>
 
       {/* Compact Table */}
-      <Card className="border-border/80 rounded-[14px] overflow-hidden shadow-xs">
+      <Card className="overflow-hidden shadow-xs">
         {isLoading ? (
-          <div className="p-12 text-center ws-body text-muted-foreground">
-            Memuat data log servis kendaraan...
+          <div className="p-6 space-y-4">
+            <div className="flex items-center justify-center gap-2 text-xs text-muted-foreground">
+              <Loader2 className="h-4 w-4 animate-spin text-flush-orange-600" strokeWidth={1.75} />
+              <span>Memuat data log servis kendaraan...</span>
+            </div>
+            <div className="space-y-2.5">
+              <div className="h-10 w-full rounded-lg bg-stone-100 animate-pulse" />
+              <div className="h-10 w-full rounded-lg bg-stone-100 animate-pulse" />
+            </div>
           </div>
         ) : logs.length === 0 ? (
-          <div className="p-12 text-center space-y-2">
-            <History className="w-10 h-10 text-muted-foreground/40 mx-auto" />
-            <div className="ws-section-title font-semibold text-foreground">Belum Ada Riwayat Log Servis</div>
-            <p className="ws-body text-muted-foreground max-w-sm mx-auto">
-              Kendaraan yang telah selesai diservis akan tercatat di halaman ini.
-            </p>
+          <div className="py-12 flex flex-col items-center justify-center text-center px-4 space-y-3">
+            <div className="mx-auto h-12 w-12 rounded-full bg-flush-orange-50 border border-flush-orange-200 flex items-center justify-center text-flush-orange-600">
+              <History className="w-5 h-5" strokeWidth={1.75} />
+            </div>
+            <div className="space-y-1">
+              <div className="text-sm font-semibold text-foreground">Belum Ada Riwayat Log Servis</div>
+              <p className="text-xs text-muted-foreground max-w-sm mx-auto">
+                Kendaraan yang telah selesai diservis akan tercatat di halaman ini.
+              </p>
+            </div>
           </div>
         ) : (
           <Table>
             <TableHeader>
-              <TableRow>
+              <TableRow className="h-12">
                 <TableHead className="w-28">Tanggal</TableHead>
                 <TableHead className="w-36">No. Faktur</TableHead>
                 <TableHead>Kendaraan & Pelanggan</TableHead>
@@ -241,7 +264,7 @@ export const WorkshopLogsPage: React.FC = () => {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {logs.map((wo) => {
+              {paginatedLogs.map((wo) => {
                 const customerName = wo.customer?.fullName || wo.customer?.full_name || wo.customer_name || 'Pelanggan Umum';
                 const vehicleName = wo.display_vehicle_name || wo.external_vehicle_name || 'Mobil Pelanggan';
                 const licensePlate = wo.display_license_plate || wo.external_license_plate || '-';
@@ -251,24 +274,24 @@ export const WorkshopLogsPage: React.FC = () => {
                   <TableRow
                     key={wo.id}
                     onClick={() => setSelectedLog(wo)}
-                    className="cursor-pointer hover:bg-muted/40 transition-colors"
+                    className="h-12 cursor-pointer hover:bg-muted/40 transition-colors"
                   >
-                    <TableCell className="text-muted-foreground whitespace-nowrap">
+                    <TableCell className="text-muted-foreground tabular-nums whitespace-nowrap">
                       {formatDate(wo.completed_at || wo.updated_at)}
                     </TableCell>
 
-                    <TableCell className="font-mono font-semibold text-primary whitespace-nowrap">
+                    <TableCell className="font-mono tabular-nums font-semibold text-primary whitespace-nowrap">
                       {wo.invoice_number || wo.order_number}
                     </TableCell>
 
                     <TableCell>
                       <div className="font-semibold text-foreground flex items-center gap-2">
                         <span className="truncate">{vehicleName}</span>
-                        <span className="font-mono font-semibold px-1.5 py-0.5 rounded bg-neutral-200 text-neutral-800 text-[10px] shrink-0">
+                        <span className="font-mono font-semibold px-1.5 py-0.5 rounded bg-muted text-foreground text-[10px] shrink-0">
                           {licensePlate}
                         </span>
                       </div>
-                      <div className="ws-caption text-muted-foreground truncate">
+                      <div className="text-xs text-muted-foreground truncate">
                         {customerName}
                       </div>
                     </TableCell>
@@ -277,7 +300,7 @@ export const WorkshopLogsPage: React.FC = () => {
                       <span className="text-foreground line-clamp-1">{mechanicName}</span>
                     </TableCell>
 
-                    <TableCell className="text-right font-mono font-bold text-foreground whitespace-nowrap">
+                    <TableCell className="text-right font-mono tabular-nums font-bold text-foreground whitespace-nowrap">
                       {formatCurrency(wo.total_cost || 0)}
                     </TableCell>
 
@@ -288,22 +311,22 @@ export const WorkshopLogsPage: React.FC = () => {
                     <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="sm" className="h-8 w-8 p-0 rounded-[8px]">
-                            <MoreHorizontal className="w-4 h-4" />
+                          <Button variant="ghost" size="icon" aria-label="Menu aksi">
+                            <MoreHorizontal className="h-4 w-4" strokeWidth={1.75} />
                           </Button>
                         </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="w-44 text-xs">
+                        <DropdownMenuContent align="end" className="w-48">
                           <DropdownMenuItem
                             onClick={() => setSelectedLog(wo)}
-                            className="cursor-pointer text-xs"
+                            className="flex items-center justify-between gap-4"
                           >
-                            <Eye className="w-3.5 h-3.5 mr-2 text-primary" />
-                            Lihat Detail Servis
+                            <span>Lihat Detail Servis</span>
+                            <Eye className="h-3.5 w-3.5 text-muted-foreground" strokeWidth={1.75} />
                           </DropdownMenuItem>
-                          <DropdownMenuItem asChild className="cursor-pointer text-xs">
-                            <Link to={`/dashboard/workshop/invoices/${wo.id}`} target="_blank">
-                              <Printer className="w-3.5 h-3.5 mr-2 text-muted-foreground" />
-                              Buka Faktur / Invoice
+                          <DropdownMenuItem asChild>
+                            <Link to={`/dashboard/workshop/invoices/${wo.id}`} target="_blank" className="flex items-center justify-between gap-4">
+                              <span>Buka Faktur / Invoice</span>
+                              <Printer className="h-3.5 w-3.5 text-muted-foreground" strokeWidth={1.75} />
                             </Link>
                           </DropdownMenuItem>
                         </DropdownMenuContent>
@@ -315,13 +338,59 @@ export const WorkshopLogsPage: React.FC = () => {
             </TableBody>
           </Table>
         )}
+
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 px-4 py-3 border-t border-border bg-card text-xs text-muted-foreground">
+          <span className="tabular-nums">
+            Menampilkan {paginatedLogs.length} dari <span className="font-semibold text-foreground">{logs.length}</span> data (Halaman {safePage}/{totalPages})
+          </span>
+          <div className="flex flex-wrap items-center gap-3">
+            <PaginationJump
+              currentPage={safePage}
+              totalPages={totalPages}
+              onJump={setPage}
+            />
+            <Pagination className="w-auto mx-0">
+              <PaginationContent>
+                <PaginationItem>
+                  <PaginationFirst onClick={() => setPage(1)} disabled={safePage <= 1} />
+                </PaginationItem>
+                <PaginationItem>
+                  <PaginationPrevious
+                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                    disabled={safePage <= 1}
+                  />
+                </PaginationItem>
+                {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
+                  <PaginationItem key={p}>
+                    <PaginationLink
+                      isActive={p === safePage}
+                      onClick={() => setPage(p)}
+                    >
+                      {p}
+                    </PaginationLink>
+                  </PaginationItem>
+                ))}
+                <PaginationItem>
+                  <PaginationNext
+                    onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                    disabled={safePage >= totalPages}
+                  />
+                </PaginationItem>
+                <PaginationItem>
+                  <PaginationLast onClick={() => setPage(totalPages)} disabled={safePage >= totalPages} />
+                </PaginationItem>
+              </PaginationContent>
+            </Pagination>
+          </div>
+        </div>
       </Card>
 
       {/* Detail Modal */}
       <Dialog open={!!selectedLog} onOpenChange={(open) => !open && setSelectedLog(null)}>
-        <DialogContent className="max-w-lg rounded-[14px] p-5 font-sans">
+        <DialogContent className="max-w-lg font-sans">
           <DialogHeader className="pb-2 border-b border-border/70">
-            <DialogTitle className="text-base font-bold">
+            <DialogTitle className="text-base font-bold flex items-center gap-2">
+              <FileText className="w-4 h-4 text-primary" />
               Detail Riwayat Servis ({selectedLog?.invoice_number || selectedLog?.order_number})
             </DialogTitle>
             <DialogDescription className="text-xs font-mono">
@@ -331,9 +400,9 @@ export const WorkshopLogsPage: React.FC = () => {
 
           {selectedLog && (
             <div className="space-y-3 py-1 text-xs">
-              <div className="grid grid-cols-2 gap-3 p-3 rounded-[10px] bg-muted/30 border border-border/60">
+              <div className="grid grid-cols-2 gap-3 p-3 rounded-lg bg-muted/30 border border-border/60">
                 <div>
-                  <div className="text-[11px] text-muted-foreground">Kendaraan & Pelanggan</div>
+                  <div className="text-xs text-muted-foreground">Kendaraan & Pelanggan</div>
                   <div className="font-bold text-foreground mt-0.5">
                     {selectedLog.display_vehicle_name || selectedLog.external_vehicle_name} ({selectedLog.display_license_plate || selectedLog.external_license_plate})
                   </div>
@@ -342,7 +411,7 @@ export const WorkshopLogsPage: React.FC = () => {
                   </div>
                 </div>
                 <div>
-                  <div className="text-[11px] text-muted-foreground">Teknisi & Odometer</div>
+                  <div className="text-xs text-muted-foreground">Teknisi & Odometer</div>
                   <div className="font-semibold text-foreground mt-0.5">
                     {getMechanicsDisplay(selectedLog)}
                   </div>
@@ -354,14 +423,14 @@ export const WorkshopLogsPage: React.FC = () => {
 
               <div className="space-y-1">
                 <div className="font-semibold text-foreground">Tindakan & Diagnosa</div>
-                <p className="text-muted-foreground bg-muted/20 p-2.5 rounded-[8px] border border-border/50">
+                <p className="text-muted-foreground bg-muted/20 p-2.5 rounded-lg border border-border/50">
                   {selectedLog.actions_taken || selectedLog.diagnostic_result || 'Servis berkala selesai.'}
                 </p>
               </div>
 
               <div className="space-y-1">
                 <div className="font-semibold text-foreground">Rincian Suku Cadang ({(selectedLog.parts_used || selectedLog.partsUsed || []).length} Item)</div>
-                <div className="border border-border/60 rounded-[8px] divide-y divide-border/50 max-h-36 overflow-y-auto">
+                <div className="border border-border/60 rounded-lg divide-y divide-border/50 max-h-36 overflow-y-auto">
                   {(selectedLog.parts_used || selectedLog.partsUsed || []).length === 0 ? (
                     <div className="p-2.5 text-muted-foreground italic text-center">
                       Hanya jasa servis (tanpa penggantian suku cadang).

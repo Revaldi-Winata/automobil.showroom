@@ -116,7 +116,7 @@ export const VerifyPaymentModal: React.FC<VerifyPaymentModalProps> = ({
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-lg max-h-[85vh] overflow-y-auto p-0 rounded-[14px] border border-border/80 bg-card shadow-xl">
+      <DialogContent className="sm:max-w-lg max-h-[85vh] overflow-y-auto border bg-card shadow-xl">
         <DialogHeader className="p-5 pb-4 bg-muted/20 border-b border-border/80">
           <div className="flex items-center gap-3">
             <div className="h-10 w-10 rounded-lg bg-emerald-500/10 flex items-center justify-center text-emerald-600 shrink-0">
@@ -176,12 +176,12 @@ export const VerifyPaymentModal: React.FC<VerifyPaymentModalProps> = ({
                   <div className="flex justify-between items-center">
                     <span className="text-muted-foreground">Kanal Kedatangan:</span>
                     {so.channel_source === 'OFFLINE_WALKIN' ? (
-                      <Badge className="bg-muted text-muted-foreground border-border text-[10px] font-medium gap-1 select-text rounded-md px-1.5 py-0.5">
+                      <Badge className="bg-muted text-muted-foreground border-border font-medium gap-1 select-text">
                         <Store className="h-3 w-3" />
                         Walk-In (100% Offline)
                       </Badge>
                     ) : (
-                      <Badge className="bg-blue-50 text-blue-700 border-blue-200 text-[10px] font-medium gap-1 select-text rounded-md px-1.5 py-0.5">
+                      <Badge className="bg-blue-50 text-blue-700 border-blue-200 font-medium gap-1 select-text">
                         <Globe className="h-3 w-3" />
                         Online Lead (Split 20/80)
                       </Badge>
@@ -262,7 +262,7 @@ export const VerifyPaymentModal: React.FC<VerifyPaymentModalProps> = ({
             <div className="space-y-1">
               <Label className="text-xs font-semibold text-foreground">Metode Pembayaran *</Label>
               <Select value={paymentMethod} onValueChange={setPaymentMethod}>
-                <SelectTrigger className="h-9 rounded-lg text-xs border-border/80 bg-background">
+                <SelectTrigger className="bg-background">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent className="rounded-lg">
@@ -317,7 +317,7 @@ export const VerifyPaymentModal: React.FC<VerifyPaymentModalProps> = ({
               <a
                 href={referenceProof}
                 target="_blank"
-                rel="noreferrer"
+                rel="noopener noreferrer"
                 className="text-primary hover:underline flex items-center gap-1 font-semibold shrink-0 ml-2"
               >
                 <span>Lihat Resi</span>
@@ -341,7 +341,7 @@ export const VerifyPaymentModal: React.FC<VerifyPaymentModalProps> = ({
               type="button"
               variant="outline"
               onClick={onClose}
-              className="rounded-lg text-xs h-9 sm:mr-auto border-border/80 hover:bg-muted/40"
+              className="sm:mr-auto hover:bg-muted/40"
             >
               {t('common.cancel')}
             </Button>

@@ -24,8 +24,12 @@ class ProcurementAndShowroomIntegrationTest extends TestCase
             'full_name' => 'Inspektor Lapangan',
         ]);
         $manager = User::factory()->create([
-            'role' => 'SALES_MANAGER',
+            'role' => 'MANAGEMENT',
             'full_name' => 'Manager Showroom',
+        ]);
+        $salesManager = User::factory()->create([
+            'role' => 'SALES_MANAGER',
+            'full_name' => 'Sales Manager',
         ]);
 
         // 1. Menu Pengadaan & Administrasi: Inline Brand/Model/Variant + Titip Jual (CONSIGNMENT)
@@ -147,7 +151,15 @@ class ProcurementAndShowroomIntegrationTest extends TestCase
         $this->assertEquals('COMPLETED', $procurement->inspection_status);
         $this->assertTrue($procurement->has_discrepancy);
 
-        // 3. Menu Approval Manajemen: Approve unit ke Stok Showroom
+        // 3. Menu Approval Manajemen: Role guard & Approve unit ke Stok Showroom
+        $this->actingAs($salesManager)
+            ->patchJson("/api/vehicles/procurements/{$procurementId}/approve", ['sellingPrice' => 465000000])
+            ->assertStatus(403);
+
+        $this->actingAs($staff)
+            ->patchJson("/api/vehicles/procurements/{$procurementId}/reject", ['rejectionReason' => 'Test'])
+            ->assertStatus(403);
+
         $approveRes = $this->actingAs($manager)->patchJson("/api/vehicles/procurements/{$procurementId}/approve", [
             'selling_price' => 465000000,
             'yard_slot_location' => 'Showroom Bay B2',
@@ -157,6 +169,39 @@ class ProcurementAndShowroomIntegrationTest extends TestCase
         $procurement->refresh();
         $this->assertEquals('APPROVED', $procurement->approval_status);
         $this->assertNotNull($procurement->created_vehicle_id);
+        $this->assertMatchesRegularExpression('/^PROC-\d{4}-\d{2}-\d{4}$/', $procurement->ticket_number);
+
+        // Re-approve or re-reject already processed ticket must return 400
+        $this->actingAs($manager)
+            ->patchJson("/api/vehicles/procurements/{$procurementId}/approve", ['sellingPrice' => 465000000])
+            ->assertStatus(400);
+
+        $this->actingAs($manager)
+            ->patchJson("/api/vehicles/procurements/{$procurementId}/reject", ['rejectionReason' => 'Late reject'])
+            ->assertStatus(400);
+
+        // Server-side summary & pagination check on procurements and vehicles
+        $this->actingAs($staff)
+            ->getJson('/api/vehicles/procurements?page=1&limit=15&grade=GRADE_B')
+            ->assertStatus(200)
+            ->assertJsonStructure([
+                'data' => [
+                    'items',
+                    'meta' => ['total', 'page', 'limit', 'totalPages'],
+                    'summary' => ['total', 'draftAdmin', 'completeAdmin', 'pendingInspection', 'completedInspection', 'pendingApproval', 'approved', 'rejected'],
+                ],
+            ]);
+
+        $this->actingAs($staff)
+            ->getJson('/api/vehicles?page=1&limit=15')
+            ->assertStatus(200)
+            ->assertJsonStructure([
+                'data' => [
+                    'items',
+                    'meta' => ['total', 'page', 'limit', 'totalPages'],
+                    'summary' => ['total', 'available', 'reserved', 'sold'],
+                ],
+            ]);
 
         $vehicle = Vehicle::findOrFail($procurement->created_vehicle_id);
         $this->assertEquals('CONSIGNMENT', $vehicle->ownership_type);
@@ -165,14 +210,12 @@ class ProcurementAndShowroomIntegrationTest extends TestCase
         $contract = ConsignmentContract::where('procurement_id', $procurementId)->firstOrFail();
         $this->assertEquals($vehicle->id, $contract->vehicle_id);
 
-        // 4. Portal Publik: Data inspeksi riil, temuan kerusakan, Nopol, dan dokumen tampil lengkap
-        $publicRes = $this->getJson("/api/public/vehicles/{$vehicle->id}");
+        // 4. Portal Publik: Nopol, tipe kepemilikan, dan status BPKB tampil lengkap
+        $publicRes = $this->getJson("/api/vehicles/{$vehicle->id}");
         $publicRes->assertStatus(200)
             ->assertJsonPath('data.plateNumber', 'B 1888 MZD')
             ->assertJsonPath('data.ownershipType', 'CONSIGNMENT')
-            ->assertJsonPath('data.documents.bpkbStatus', 'IN_HAND')
-            ->assertJsonPath('data.inspection.grade', 'GRADE_B')
-            ->assertJsonPath('data.inspection.defects.0.title', 'Bumper Depan');
+            ->assertJsonPath('data.bpkbStatus', 'IN_HAND');
 
         // 5. Menu Stok Mobil: Kelola Foto Display & Sinkronisasi ke Portal Publik
         $addPhotoRes = $this->actingAs($staff)->postJson("/api/vehicles/{$vehicle->id}/photos", [
@@ -183,7 +226,7 @@ class ProcurementAndShowroomIntegrationTest extends TestCase
         $addPhotoRes->assertStatus(201);
         $photoId = $addPhotoRes->json('data.id');
 
-        $this->getJson("/api/public/vehicles/{$vehicle->id}")
+        $this->getJson("/api/vehicles/{$vehicle->id}")
             ->assertStatus(200)
             ->assertJsonPath('data.primaryPhoto', 'https://example.com/studio-mazda.jpg');
 

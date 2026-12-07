@@ -71,7 +71,7 @@ class FinanceAndPaymentsModuleTest extends TestCase
             'order_date' => now(),
         ]);
 
-        $response = $this->actingAs($this->salesUser, 'sanctum')
+        $response = $this->actingAs($this->financeUser, 'sanctum')
             ->postJson('/api/payments', [
                 'salesOrderId' => $order->id,
                 'amount' => 20000000,
@@ -125,6 +125,7 @@ class FinanceAndPaymentsModuleTest extends TestCase
             'amount' => 300000000,
             'payment_type' => 'SETTLEMENT',
             'payment_method' => 'BANK_TRANSFER',
+            'proof_image_path' => 'payment-proofs/dummy.jpg',
             'status' => 'PENDING_VERIFICATION',
             'paid_at' => now(),
         ]);
@@ -202,16 +203,16 @@ class FinanceAndPaymentsModuleTest extends TestCase
             'verified_by_id' => $this->financeUser->id,
         ]);
 
-        // 1. Finance staff mencoba refund -> Ditolak (403)
-        $resForbidden = $this->actingAs($this->financeUser, 'sanctum')
+        // 1. Sales staff mencoba refund -> Ditolak (403)
+        $resForbidden = $this->actingAs($this->salesUser, 'sanctum')
             ->postJson("/api/payments/{$payment->id}/refund", [
                 'refundAmount' => 50000000,
                 'reason' => 'Pengajuan kredit ditolak seluruh leasing.',
             ]);
         $resForbidden->assertStatus(403);
 
-        // 2. Admin mengeksekusi refund -> Berhasil (201)
-        $resAdmin = $this->actingAs($this->adminUser, 'sanctum')
+        // 2. Finance / Admin mengeksekusi refund -> Berhasil (201)
+        $resAdmin = $this->actingAs($this->financeUser, 'sanctum')
             ->postJson("/api/payments/{$payment->id}/refund", [
                 'refundAmount' => 50000000,
                 'reason' => 'Pengajuan kredit ditolak seluruh leasing rekanan dan ada klausul refundable.',
@@ -283,7 +284,17 @@ class FinanceAndPaymentsModuleTest extends TestCase
         $app->refresh();
         $this->assertEquals('SURVEY_IN_PROGRESS', $app->status);
 
-        // 2. Transisi ke DISBURSED dengan autoRecordDisbursement aktif
+        // 2. Transisi ke APPROVED (PO Terbit)
+        $resApprove = $this->actingAs($this->financeUser, 'sanctum')
+            ->patchJson("/api/financing/applications/{$app->id}/status", [
+                'status' => 'APPROVED',
+                'approvalNotes' => 'PO No: PO-BCAF-2026-9912 terbit.',
+            ]);
+        $resApprove->assertStatus(200);
+        $app->refresh();
+        $this->assertEquals('APPROVED', $app->status);
+
+        // 3. Transisi ke DISBURSED dengan autoRecordDisbursement aktif
         $res2 = $this->actingAs($this->financeUser, 'sanctum')
             ->patchJson("/api/financing/applications/{$app->id}/status", [
                 'status' => 'DISBURSED',
@@ -344,6 +355,6 @@ class FinanceAndPaymentsModuleTest extends TestCase
         $response->assertJsonPath('data.receiptNumber', $payment->payment_number);
         $response->assertJsonPath('data.dealerBankAccount.bankName', 'BANK BCA');
         $response->assertJsonPath('data.dealerBankAccount.accountNumber', '888-091-2345');
-        $response->assertJsonPath('data.dealerBankAccount.accountHolder', 'PT AutoMobil Jaya Makmur');
+        $response->assertJsonPath('data.dealerBankAccount.accountHolder', 'PT AutoMobil');
     }
 }

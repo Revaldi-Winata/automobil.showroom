@@ -36,7 +36,7 @@ export const WindowSpecSheetModal: React.FC<WindowSpecSheetModalProps> = ({
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-2xl rounded-[24px] p-6 border-border/80 shadow-2xl">
+      <DialogContent className="max-w-2xl">
         <DialogHeader>
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
@@ -50,7 +50,7 @@ export const WindowSpecSheetModal: React.FC<WindowSpecSheetModalProps> = ({
               variant="outline"
               size="sm"
               onClick={handlePrint}
-              className="rounded-[10px] text-xs flex items-center gap-1.5"
+              className="flex items-center gap-1.5"
             >
               <Printer className="h-3.5 w-3.5" />
               <span>Cetak / PDF</span>
@@ -59,7 +59,7 @@ export const WindowSpecSheetModal: React.FC<WindowSpecSheetModalProps> = ({
         </DialogHeader>
 
         {/* Printable Showroom Window Spec Sheet (A4 Proportion) */}
-        <div className="rounded-[18px] border-2 border-border bg-[#FDFDFE] p-6 shadow-sm space-y-5 text-zinc-900 print:border-none print:shadow-none">
+        <div className="rounded-xl border-2 border-border bg-card p-6 shadow-sm space-y-5 text-card-foreground print:border-none print:shadow-none">
           {/* Top Brand Header */}
           <div className="flex items-start justify-between border-b-2 border-zinc-900 pb-4">
             <div>
@@ -78,26 +78,26 @@ export const WindowSpecSheetModal: React.FC<WindowSpecSheetModalProps> = ({
 
           {/* Technical Specs Grid */}
           <div className="grid grid-cols-2 gap-3 text-xs">
-            <div className="rounded-[10px] bg-zinc-100/70 p-2.5">
+            <div className="rounded-sm bg-zinc-100/70 p-2.5">
               <span className="text-zinc-500 text-[10px] uppercase font-mono block">Warna Eksterior</span>
               <span className="font-bold text-zinc-900 capitalize">{vehicle?.color || 'Hitam Metalik'}</span>
             </div>
-            <div className="rounded-[10px] bg-zinc-100/70 p-2.5">
+            <div className="rounded-sm bg-zinc-100/70 p-2.5">
               <span className="text-zinc-500 text-[10px] uppercase font-mono block">Kebijakan Plat Nomor</span>
               <span className="font-bold text-zinc-900">{vehicle?.platePolicy ? `Plat ${vehicle.platePolicy}` : 'Plat Ganjil'}</span>
             </div>
-            <div className="rounded-[10px] bg-zinc-100/70 p-2.5">
+            <div className="rounded-sm bg-zinc-100/70 p-2.5">
               <span className="text-zinc-500 text-[10px] uppercase font-mono block">Status Pajak PKB</span>
               <span className="font-bold text-zinc-900">Pajak Hidup & Berkas Lengkap</span>
             </div>
-            <div className="rounded-[10px] bg-zinc-100/70 p-2.5">
+            <div className="rounded-sm bg-zinc-100/70 p-2.5">
               <span className="text-zinc-500 text-[10px] uppercase font-mono block">Legalitas BPKB</span>
               <span className="font-bold text-zinc-900">On-Hand Ready (Siap Balik Nama)</span>
             </div>
           </div>
 
           {/* 150-Point Certification Stamp */}
-          <div className="rounded-[14px] border-2 border-emerald-600/30 bg-emerald-50/50 p-3.5 flex items-center justify-between">
+          <div className="rounded-lg border-2 border-emerald-600/30 bg-emerald-50/50 p-3.5 flex items-center justify-between">
             <div className="flex items-center gap-3">
               <div className="h-10 w-10 rounded-full bg-emerald-600 text-white flex items-center justify-center shrink-0">
                 <ShieldCheck className="h-6 w-6" />
@@ -112,7 +112,7 @@ export const WindowSpecSheetModal: React.FC<WindowSpecSheetModalProps> = ({
                 </p>
               </div>
             </div>
-            <Badge className="bg-emerald-600 hover:bg-emerald-700 text-white font-mono text-xs px-2.5 py-1">
+            <Badge variant="success" className="font-mono">
               GRADE A
             </Badge>
           </div>
@@ -120,7 +120,7 @@ export const WindowSpecSheetModal: React.FC<WindowSpecSheetModalProps> = ({
           {/* Footer QR Code & Dealer Signature */}
           <div className="flex items-center justify-between border-t border-zinc-200 pt-3 text-xs text-zinc-600">
             <div className="flex items-center gap-2">
-              <div className="h-12 w-12 border border-zinc-300 rounded-[8px] flex items-center justify-center bg-white">
+              <div className="h-12 w-12 border border-zinc-300 rounded-xs flex items-center justify-center bg-white">
                 <QrCode className="h-9 w-9 text-zinc-800" />
               </div>
               <div className="text-[10px] leading-tight">
@@ -137,7 +137,7 @@ export const WindowSpecSheetModal: React.FC<WindowSpecSheetModalProps> = ({
         </div>
 
         <DialogFooter>
-          <Button type="button" size="sm" onClick={onClose} className="rounded-[12px] text-xs">
+          <Button type="button" size="sm" onClick={onClose}>
             Tutup
           </Button>
         </DialogFooter>

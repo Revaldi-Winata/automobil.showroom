@@ -2,6 +2,13 @@ import * as React from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from './select';
 
 function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -79,24 +86,70 @@ export const Calendar: React.FC<CalendarProps> = ({
     return false;
   };
 
+  const yearOptions = React.useMemo(() => {
+    const baseYear = new Date().getFullYear();
+    const years: number[] = [];
+    for (let y = baseYear - 50; y <= baseYear + 10; y++) {
+      years.push(y);
+    }
+    return years;
+  }, []);
+
   return (
-    <div className={cn('p-3 bg-card rounded-[12px] select-none', className)}>
+    <div className={cn('p-3 bg-card rounded-md select-none', className)}>
       {/* Header */}
-      <div className="flex items-center justify-between pb-3">
+      <div className="flex items-center justify-between gap-1.5 pb-3">
         <button
           type="button"
           onClick={handlePrevMonth}
-          className="h-7 w-7 rounded-[6px] flex items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+          aria-label="Bulan sebelumnya"
+          className="h-7 w-7 rounded-lg flex items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground transition-colors shrink-0"
         >
           <ChevronLeft className="h-4 w-4" />
         </button>
-        <span className="text-xs font-semibold text-foreground">
-          {MONTH_NAMES[currentMonth]} {currentYear}
-        </span>
+        <div className="flex items-center gap-1">
+          <Select
+            value={String(currentMonth)}
+            onValueChange={(val) => setCurrentMonth(Number(val))}
+          >
+            <SelectTrigger
+              aria-label="Pilih bulan"
+              className="h-7 w-[104px] px-2 text-xs font-semibold"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {MONTH_NAMES.map((name, idx) => (
+                <SelectItem key={name} value={String(idx)}>
+                  {name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select
+            value={String(currentYear)}
+            onValueChange={(val) => setCurrentYear(Number(val))}
+          >
+            <SelectTrigger
+              aria-label="Pilih tahun"
+              className="h-7 w-[76px] px-2 text-xs font-semibold tabular-nums"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {yearOptions.map((year) => (
+                <SelectItem key={year} value={String(year)}>
+                  {year}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
         <button
           type="button"
           onClick={handleNextMonth}
-          className="h-7 w-7 rounded-[6px] flex items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+          aria-label="Bulan berikutnya"
+          className="h-7 w-7 rounded-lg flex items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground transition-colors shrink-0"
         >
           <ChevronRight className="h-4 w-4" />
         </button>
@@ -133,7 +186,7 @@ export const Calendar: React.FC<CalendarProps> = ({
                 }
               }}
               className={cn(
-                'h-7 w-7 text-xs rounded-[6px] flex items-center justify-center transition-colors font-mono',
+                'h-7 w-7 text-xs rounded-xs flex items-center justify-center transition-colors font-mono',
                 selectedState && 'bg-primary text-primary-foreground font-bold shadow-xs',
                 !selectedState && todayState && 'border border-primary/50 font-bold text-primary',
                 !selectedState && !todayState && !disabledState && 'hover:bg-muted text-foreground',

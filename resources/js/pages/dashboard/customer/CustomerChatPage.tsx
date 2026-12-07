@@ -1,7 +1,9 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { useAuth } from '../../../context/AuthContext';
-import { publicApi, vehicleApi } from '../../../services/api';
+import { AxiosError } from 'axios';
+import { Navigate } from 'react-router-dom';
+import { useToast } from '../../../context/ToastContext';
+import { customerPortalApi, vehicleApi } from '../../../services/api';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../../../components/ui/card';
 import { Button } from '../../../components/ui/button';
 import { Input } from '../../../components/ui/input';
@@ -13,101 +15,46 @@ import {
   SelectTrigger,
   SelectValue,
 } from '../../../components/ui/select';
+import { UnauthorizedView } from '../../../layouts/components/UnauthorizedView';
+import { formatCustomerDate, getCustomerVehicleTitle } from '../../../components/customer/customerStatusMapper';
 import {
-  MessageSquare,
-  Send,
-  Phone,
+  AlertTriangle,
   Car,
-  Clock,
-  CheckCheck,
-  Sparkles,
-  Search,
-  ExternalLink,
-  Info,
+  Loader2,
+  MessageSquare,
+  RefreshCw,
+  Send,
+  WifiOff,
 } from 'lucide-react';
-import { Link } from 'react-router-dom';
 
-interface ChatMessage {
-  id: string;
-  sender: 'CUSTOMER' | 'ADVISOR' | 'SYSTEM';
-  senderName: string;
-  text: string;
-  timestamp: string;
-  vehicleRef?: {
-    id: number;
-    title: string;
-    price: number;
-    photoUrl?: string;
-  };
+interface ChatMessageItem {
+  id: number;
+  senderType: 'GUEST' | 'STAFF';
+  message: string;
+  createdAt: string;
 }
 
 export const CustomerChatPage: React.FC = () => {
-  const { user } = useAuth();
+  const { toast } = useToast();
 
-  // Helper formatting harga aman (mencegah error undefined.toLocaleString)
-  const formatPrice = (val?: number | string | null): string => {
-    const num = Number(val);
-    return isNaN(num) ? '0' : num.toLocaleString('id-ID');
-  };
-
-  // Helper ekstraksi nama mobil aman
-  const getVehicleTitle = (v: any): string => {
-    if (!v) return 'Unit Armada Showroom';
-    if (typeof v.title === 'string' && v.title.trim()) return v.title;
-    const brandName = typeof v.brand === 'object' ? v.brand?.name : v.brand || v.variant?.model?.brand?.name || '';
-    const modelName = typeof v.model === 'object' ? v.model?.name : v.model || v.variant?.model?.name || '';
-    const variantName = typeof v.variant === 'object' ? v.variant?.name : v.variant || v.variant?.name || '';
-    const combined = `${brandName} ${modelName} ${variantName}`.trim();
-    return combined || 'Armada Mobil Showroom';
-  };
-
-  // State percakapan dengan sanitasi data tersimpan
-  const [messages, setMessages] = useState<ChatMessage[]>(() => {
-    try {
-      const saved = localStorage.getItem(`customer_chat_${user?.id || 'guest'}`);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          return parsed.map((m: any, index: number): ChatMessage => ({
-            id: String(m.id || `msg-${index}-${Date.now()}`),
-            sender: m.sender === 'CUSTOMER' ? 'CUSTOMER' : m.sender === 'SYSTEM' ? 'SYSTEM' : 'ADVISOR',
-            senderName: String(m.senderName || (m.sender === 'CUSTOMER' ? (user?.fullName || 'Anda') : 'AutoMobil Advisor')),
-            text: String(m.text || ''),
-            timestamp: String(m.timestamp || 'Baru saja'),
-            vehicleRef: m.vehicleRef
-              ? {
-                  id: Number(m.vehicleRef.id) || 0,
-                  title: String(m.vehicleRef.title || 'Unit Showroom'),
-                  price: Number(m.vehicleRef.price) || 0,
-                  photoUrl: m.vehicleRef.photoUrl ? String(m.vehicleRef.photoUrl) : undefined,
-                }
-              : undefined,
-          }));
-        }
-      }
-    } catch (e) {
-      console.warn('Gagal membaca percakapan tersimpan:', e);
-    }
-    return [
-      {
-        id: 'msg-welcome',
-        sender: 'ADVISOR',
-        senderName: 'AutoMobil Concierge Advisor',
-        text: `Halo ${user?.fullName || 'Bpk/Ibu'}! Selamat datang di layanan live chat resmi AutoMobil IMS. Ada yang bisa kami bantu terkait konsultasi armada showroom, penjadwalan test drive, atau kalkulasi simulasi kredit?`,
-        timestamp: 'Hari ini',
-      },
-    ];
-  });
-
+  const [roomId, setRoomId] = useState<number | null>(null);
+  const [roomStatus, setRoomStatus] = useState<'OPEN' | 'CLOSED' | null>(null);
+  const [messages, setMessages] = useState<ChatMessageItem[]>([]);
   const [inputMessage, setInputMessage] = useState('');
+  const [selectedVehicleId, setSelectedVehicleId] = useState<string>('none');
+  const [isLoadingRoom, setIsLoadingRoom] = useState(true);
+  const [authErrorStatus, setAuthErrorStatus] = useState<401 | 403 | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [isPollingDegraded, setIsPollingDegraded] = useState(false);
   const [isSending, setIsSending] = useState(false);
-  const [selectedVehicleId, setSelectedVehicleId] = useState<number | undefined>(undefined);
-  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const [isRateLimited, setIsRateLimited] = useState(false);
 
-  // Ambil daftar mobil showroom untuk pilihan referensi cepat
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const lastMessageIdRef = useRef<number>(0);
+
   const { data: vehiclesRes } = useQuery({
-    queryKey: ['chat-reference-vehicles'],
-    queryFn: () => vehicleApi.getVehicles({ status: 'AVAILABLE', limit: 20 }),
+    queryKey: ['customer-chat-vehicles'],
+    queryFn: () => vehicleApi.getVehicles({ status: 'AVAILABLE', limit: 30 }),
   });
 
   const availableVehicles = useMemo(() => {
@@ -117,279 +64,303 @@ export const CustomerChatPage: React.FC = () => {
     return [];
   }, [vehiclesRes]);
 
-  // Simpan riwayat chat ke LocalStorage
-  useEffect(() => {
+  const loadInitialRoom = async () => {
+    setIsLoadingRoom(true);
+    setLoadError(null);
+    setAuthErrorStatus(null);
     try {
-      localStorage.setItem(`customer_chat_${user?.id || 'guest'}`, JSON.stringify(messages));
-    } catch (e) {
-      console.warn('Gagal menyimpan chat:', e);
+      const res = await customerPortalApi.getChatRoom();
+      const payload = res?.data;
+      const loadedMessages: ChatMessageItem[] = Array.isArray(payload?.messages) ? payload.messages : [];
+      setRoomId(payload?.roomId ?? null);
+      setRoomStatus(payload?.status ?? null);
+      setMessages(loadedMessages);
+      if (payload?.vehicleId) {
+        setSelectedVehicleId(String(payload.vehicleId));
+      }
+      lastMessageIdRef.current = loadedMessages.length > 0 ? loadedMessages[loadedMessages.length - 1].id : 0;
+    } catch (err) {
+      const status = (err as AxiosError)?.response?.status;
+      if (status === 401 || status === 403) {
+        setAuthErrorStatus(status);
+      } else {
+        setLoadError('Gagal memuat ruang chat sales.');
+      }
+    } finally {
+      setIsLoadingRoom(false);
     }
+  };
+
+  useEffect(() => {
+    loadInitialRoom();
+  }, []);
+
+  useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages, user?.id]);
+  }, [messages.length]);
+
+  useEffect(() => {
+    if (!roomId || roomStatus === 'CLOSED' || authErrorStatus) {
+      return;
+    }
+
+    const pollMessages = async () => {
+      if (document.visibilityState !== 'visible') return;
+      try {
+        const res = await customerPortalApi.getChatMessages(roomId, lastMessageIdRef.current || undefined);
+        const payload = res?.data;
+        setIsPollingDegraded(false);
+
+        if (payload?.status === 'CLOSED') {
+          setRoomStatus('CLOSED');
+        }
+
+        const incoming: ChatMessageItem[] = Array.isArray(payload?.messages) ? payload.messages : [];
+        if (incoming.length > 0) {
+          setMessages((prev) => {
+            const existingIds = new Set(prev.map((m) => m.id));
+            const unique = incoming.filter((m) => !existingIds.has(m.id));
+            return unique.length > 0 ? [...prev, ...unique] : prev;
+          });
+          lastMessageIdRef.current = incoming[incoming.length - 1].id;
+        }
+      } catch (err) {
+        const status = (err as AxiosError)?.response?.status;
+        if (status === 401 || status === 403) {
+          setAuthErrorStatus(status);
+          return;
+        }
+        setIsPollingDegraded(true);
+      }
+    };
+
+    const intervalId = window.setInterval(pollMessages, 5000);
+    return () => window.clearInterval(intervalId);
+  }, [roomId, roomStatus, authErrorStatus]);
+
+  if (authErrorStatus === 401) {
+    return <Navigate to="/login" replace />;
+  }
+  if (authErrorStatus === 403) {
+    return <UnauthorizedView />;
+  }
+
+  const handleStartNewSession = () => {
+    setRoomId(null);
+    setRoomStatus('OPEN');
+    setMessages([]);
+    lastMessageIdRef.current = 0;
+    setIsPollingDegraded(false);
+  };
 
   const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
     const text = inputMessage.trim();
-    if (!text && !selectedVehicleId) return;
+    if (!text || isSending || isRateLimited || roomStatus === 'CLOSED') return;
 
-    const chosenVehicle = availableVehicles.find((v: any) => v && v.id === selectedVehicleId);
-    const now = new Date();
-    const timeFormatted = now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
-    const vehicleTitle = chosenVehicle ? getVehicleTitle(chosenVehicle) : '';
-
-    const customerMsg: ChatMessage = {
-      id: `cust-${Date.now()}`,
-      sender: 'CUSTOMER',
-      senderName: user?.fullName || 'Anda',
-      text: text,
-      timestamp: timeFormatted,
-      vehicleRef: chosenVehicle
-        ? {
-            id: Number(chosenVehicle.id) || 0,
-            title: vehicleTitle,
-            price: Number(chosenVehicle.price || chosenVehicle.selling_price || 0),
-            photoUrl: chosenVehicle.photos?.[0]?.photo_url || chosenVehicle.primaryPhoto || chosenVehicle.primaryPhotoUrl,
-          }
-        : undefined,
-    };
-
-    setMessages((prev) => [...prev, customerMsg]);
-    setInputMessage('');
-    setSelectedVehicleId(undefined);
-    setIsSending(true);
-
-    // Kirim juga ke backend CRM Inquiries agar sales staff menerima tiket inquiry resmi
-    try {
-      await publicApi.submitInquiry({
-        fullName: user?.fullName || 'Pelanggan Web',
-        phone: user?.phone || user?.customerProfile?.phone || '08120000000',
-        email: user?.email || user?.customerProfile?.email || undefined,
-        vehicleId: chosenVehicle?.id ? Number(chosenVehicle.id) : undefined,
-        message: text + (vehicleTitle ? ` (Terkait unit: ${vehicleTitle})` : ''),
-        preferredContact: 'WHATSAPP',
-      });
-    } catch (err) {
-      console.warn('Gagal sinkron inquiry ke CRM:', err);
+    if (text.length > 1000) {
+      toast.error('Pesan maksimal 1000 karakter.', 'Validasi Pesan');
+      return;
     }
 
-    // Balasan otomatis dari Advisor Dealer
-    setTimeout(() => {
-      const advisorReply: ChatMessage = {
-        id: `adv-${Date.now()}`,
-        sender: 'ADVISOR',
-        senderName: 'AutoMobil Sales Advisor',
-        text: `Terima kasih atas pertanyaan Anda. Pesan ini telah tercatat dalam sistem CRM Showroom kami. Sales consultant kami juga dapat menghubungi Anda langsung via WhatsApp di ${user?.phone || user?.customerProfile?.phone || 'nomor kontak Anda'}. Jika membutuhkan respon instan tanpa menunggu, silakan klik tombol WhatsApp di atas.`,
-        timestamp: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }),
-      };
-      setMessages((prev) => [...prev, advisorReply]);
+    setIsSending(true);
+    try {
+      const res = await customerPortalApi.sendChatMessage({
+        message: text,
+        vehicleId: selectedVehicleId !== 'none' ? Number(selectedVehicleId) : null,
+        roomId: roomId ?? null,
+      });
+
+      const payload = res?.data;
+      if (payload?.roomId) {
+        setRoomId(payload.roomId);
+        setRoomStatus('OPEN');
+      }
+      if (payload?.message) {
+        setMessages((prev) => {
+          const exists = prev.some((m) => m.id === payload.message.id);
+          return exists ? prev : [...prev, payload.message];
+        });
+        lastMessageIdRef.current = payload.message.id;
+      }
+      setInputMessage('');
+    } catch (err) {
+      const axiosErr = err as AxiosError<{ message?: string }>;
+      const status = axiosErr?.response?.status;
+      if (status === 401 || status === 403) {
+        setAuthErrorStatus(status);
+      } else if (status === 409) {
+        setRoomStatus('CLOSED');
+        toast.info('Sesi chat telah ditutup oleh tim sales. Klik Mulai Sesi Baru untuk melanjutkan.', 'Sesi Selesai');
+      } else if (status === 429) {
+        setIsRateLimited(true);
+        toast.info('Terlalu banyak permintaan, coba lagi sebentar.', 'Batas Pengiriman');
+        window.setTimeout(() => setIsRateLimited(false), 5000);
+      } else {
+        toast.error(axiosErr?.response?.data?.message || 'Gagal mengirim pesan. Coba lagi.', 'Gagal Mengirim');
+      }
+    } finally {
       setIsSending(false);
-    }, 1200);
+    }
   };
 
-  const handleQuickQuestion = (presetText: string) => {
-    setInputMessage(presetText);
-  };
+  const statusBadge =
+    roomStatus === 'CLOSED'
+      ? { label: 'Selesai', variant: 'secondary' as const }
+      : roomId
+      ? { label: 'Aktif', variant: 'success' as const }
+      : { label: 'Menunggu Balasan', variant: 'warning' as const };
 
   return (
-    <div className="space-y-4">
-      {/* Header Bar */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pb-2 border-b border-border/60">
-        <div>
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-zinc-100 text-zinc-800 text-[11px] font-semibold mb-1">
-            <Sparkles className="h-3.5 w-3.5 text-zinc-600" />
-            <span>Layanan Tanya & Konsultasi Web</span>
-          </div>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground font-heading">
-            Chat Showroom & Advisor
-          </h1>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            Ajukan pertanyaan seputar ketersediaan armada, janji temu test drive, atau negosiasi langsung dengan tim advisor.
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div className="space-y-1">
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Chat Sales</h1>
+          <p className="text-sm text-muted-foreground">
+            Konsultasi langsung dengan tim sales showroom untuk ketersediaan unit, harga, dan pengajuan kredit.
           </p>
         </div>
 
-        <a
-          href="https://wa.me/6281234567890?text=Halo%20AutoMobil,%20saya%20ingin%20konsultasi%20langsung%20dengan%20sales%20showroom"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-xs font-semibold text-emerald-800 transition-colors shadow-2xs"
-        >
-          <Phone className="h-3.5 w-3.5 text-emerald-600" />
-          <span>Beralih ke WhatsApp Showroom</span>
-        </a>
+        <div className="flex items-center gap-2">
+          {isPollingDegraded && (
+            <Badge variant="warning" className="gap-1">
+              <WifiOff className="h-3 w-3" strokeWidth={1.75} />
+              Koneksi terganggu
+            </Badge>
+          )}
+          <Badge variant={statusBadge.variant}>{statusBadge.label}</Badge>
+        </div>
       </div>
 
-      {/* Main Chat Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
-        {/* Kolom Info Showroom & Rekomendasi Unit (1 Kolom) */}
-        <div className="lg:col-span-1 space-y-3 order-2 lg:order-1">
-          <Card className="rounded-[14px] border border-border/80 bg-card shadow-xs">
-            <CardContent className="p-4 space-y-3">
-              <div className="flex items-center gap-2 text-xs font-bold text-foreground">
-                <div className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-                <span>Showroom AutoMobil IMS</span>
-              </div>
-              <p className="text-[11px] text-muted-foreground leading-relaxed">
-                Tim Advisor kami aktif melayani konsultasi setiap hari pukul 08:30 - 20:00 WIB. Pertanyaan yang dikirimkan melalui web ini otomatis terdaftar di CRM Sales.
-              </p>
-
-              <div className="pt-2 border-t border-border/60 space-y-2">
-                <span className="text-[10px] font-bold tracking-wider uppercase text-muted-foreground block">
-                  Pertanyaan Populer
-                </span>
-                <div className="space-y-1.5">
-                  {[
-                    'Apakah unit yang di katalog siap untuk test drive hari ini?',
-                    'Bisa minta rincian simulasi kredit DP 20% tenor 3 tahun?',
-                    'Apakah bisa tukar tambah (trade-in) mobil lama saya?',
-                  ].map((txt, idx) => (
-                    <button
-                      key={idx}
-                      type="button"
-                      onClick={() => handleQuickQuestion(txt)}
-                      className="w-full text-left p-2 rounded-lg bg-zinc-50 hover:bg-zinc-100 text-[11px] text-zinc-700 font-medium transition-colors border border-zinc-200/60 leading-snug cursor-pointer"
-                    >
-                      &ldquo;{txt}&rdquo;
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </CardContent>
-          </Card>
+      {isLoadingRoom ? (
+        <div className="rounded-xl border border-border bg-card p-6 space-y-3">
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            <Loader2 className="h-4 w-4 animate-spin text-flush-orange-600" strokeWidth={1.75} />
+            <span>Memuat percakapan dengan tim sales...</span>
+          </div>
+          <div className="h-64 w-full rounded-lg bg-stone-100 animate-pulse" />
         </div>
+      ) : loadError ? (
+        <div className="rounded-xl border border-border bg-card p-8 text-center space-y-3">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-rose-50 border border-rose-200 text-rose-600">
+            <AlertTriangle className="h-5 w-5" strokeWidth={1.75} />
+          </div>
+          <p className="text-sm font-semibold text-foreground">{loadError}</p>
+          <Button variant="outline" size="sm" onClick={loadInitialRoom}>
+            Coba Lagi
+          </Button>
+        </div>
+      ) : (
+        <Card className="rounded-xl border border-border bg-card overflow-hidden">
+          <CardHeader className="border-b border-border bg-stone-50/70 py-4">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div>
+                <CardTitle className="text-base font-semibold flex items-center gap-2">
+                  <MessageSquare className="h-4 w-4 text-flush-orange-600" strokeWidth={1.75} />
+                  Ruang Konsultasi Sales
+                </CardTitle>
+                <CardDescription>
+                  Pesan Anda langsung masuk ke panel Pesan Masuk Web tim sales AutoMobil.
+                </CardDescription>
+              </div>
+              <div className="w-full sm:w-72">
+                <Select value={selectedVehicleId} onValueChange={setSelectedVehicleId} disabled={roomStatus === 'CLOSED'}>
+                  <SelectTrigger className="rounded-lg">
+                    <div className="flex items-center gap-2 truncate">
+                      <Car className="h-4 w-4 text-muted-foreground shrink-0" strokeWidth={1.75} />
+                      <SelectValue placeholder="Pilih unit referensi (opsional)" />
+                    </div>
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">Tanpa unit referensi</SelectItem>
+                    {availableVehicles.map((v: any) => (
+                      <SelectItem key={v.id} value={String(v.id)}>
+                        {getCustomerVehicleTitle(v)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+          </CardHeader>
 
-        {/* Kolom Percakapan Interaktif (3 Kolom) */}
-        <div className="lg:col-span-3 order-1 lg:order-2">
-          <Card className="rounded-[14px] border border-border/80 bg-card overflow-hidden shadow-xs flex flex-col h-[560px]">
-            {/* Header Ruang Chat */}
-            <div className="p-3.5 px-4 bg-zinc-50 border-b border-border flex items-center justify-between shrink-0">
-              <div className="flex items-center gap-2.5">
-                <div className="h-8 w-8 rounded-full bg-zinc-900 text-white flex items-center justify-center font-bold text-xs">
-                  AM
-                </div>
-                <div>
-                  <h3 className="text-xs font-bold text-foreground">Sales Advisor AutoMobil</h3>
-                  <p className="text-[10px] text-emerald-600 font-medium flex items-center gap-1">
-                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                    Online & Terhubung ke CRM Dealer
+          <CardContent className="p-0">
+            <div className="h-[420px] overflow-y-auto p-4 space-y-3 bg-stone-50/40">
+              {messages.length === 0 ? (
+                <div className="h-full flex flex-col items-center justify-center text-center space-y-2 px-4">
+                  <div className="flex h-12 w-12 items-center justify-center rounded-full bg-flush-orange-50 border border-flush-orange-200 text-flush-orange-600">
+                    <MessageSquare className="h-5 w-5" strokeWidth={1.75} />
+                  </div>
+                  <p className="text-sm font-semibold text-foreground">Belum Ada Percakapan</p>
+                  <p className="text-xs text-muted-foreground max-w-sm">
+                    Ketik pesan pertama Anda di bawah untuk terhubung langsung dengan sales consultant kami.
                   </p>
                 </div>
-              </div>
-
-              <Link
-                to="/dashboard/catalog"
-                className="text-[11px] font-semibold text-zinc-600 hover:text-zinc-900 flex items-center gap-1 transition-colors"
-              >
-                <Car className="h-3.5 w-3.5 text-zinc-400" />
-                <span>Lihat Katalog Armada</span>
-              </Link>
-            </div>
-
-            {/* List Bubble Chat */}
-            <div className="flex-1 p-4 overflow-y-auto space-y-3 bg-slate-50/50">
-              {messages.map((m) => {
-                const isCustomer = m.sender === 'CUSTOMER';
-                return (
-                  <div
-                    key={m.id}
-                    className={`flex flex-col ${isCustomer ? 'items-end' : 'items-start'}`}
-                  >
-                    <div className="flex items-center gap-1 text-[10px] text-muted-foreground mb-1 px-1">
-                      <span>{m.senderName}</span>
-                      <span>•</span>
-                      <span>{m.timestamp}</span>
+              ) : (
+                messages.map((msg) => {
+                  const isCustomer = msg.senderType === 'GUEST';
+                  return (
+                    <div key={msg.id} className={`flex ${isCustomer ? 'justify-end' : 'justify-start'}`}>
+                      <div
+                        className={`max-w-[78%] rounded-xl px-4 py-2.5 text-sm space-y-1 ${
+                          isCustomer
+                            ? 'bg-flush-orange-600 text-white'
+                            : 'bg-card border border-border text-foreground'
+                        }`}
+                      >
+                        <p className="whitespace-pre-wrap break-words leading-relaxed">{msg.message}</p>
+                        <p
+                          className={`text-[11px] tabular-nums ${
+                            isCustomer ? 'text-flush-orange-100 text-right' : 'text-muted-foreground'
+                          }`}
+                        >
+                          {isCustomer ? 'Anda' : 'Tim Sales'} • {formatCustomerDate(msg.createdAt, true)}
+                        </p>
+                      </div>
                     </div>
-
-                    <div
-                      className={`max-w-[85%] sm:max-w-[70%] rounded-2xl p-3 text-xs leading-relaxed shadow-xs ${
-                        isCustomer
-                          ? 'bg-zinc-900 text-white rounded-tr-xs'
-                          : 'bg-white border border-border text-foreground rounded-tl-xs'
-                      }`}
-                    >
-                      {/* Kartu Referensi Mobil jika ada */}
-                      {m.vehicleRef && (
-                        <div className="mb-2 p-2 rounded-xl bg-black/10 border border-white/20 flex items-center gap-2 text-white">
-                          <Car className="h-4 w-4 shrink-0 text-orange-400" />
-                          <div className="flex-1 min-w-0">
-                            <p className="font-bold truncate text-[11px]">{m.vehicleRef.title || 'Unit Showroom'}</p>
-                            <p className="font-mono text-[10px] text-orange-200">
-                              Rp {formatPrice(m.vehicleRef.price)}
-                            </p>
-                          </div>
-                        </div>
-                      )}
-
-                      <p className="whitespace-pre-wrap">{m.text}</p>
-                    </div>
-                  </div>
-                );
-              })}
-
-              {isSending && (
-                <div className="flex items-center gap-2 text-xs text-muted-foreground p-2">
-                  <div className="flex gap-1">
-                    <span className="h-1.5 w-1.5 rounded-full bg-zinc-400 animate-bounce" />
-                    <span className="h-1.5 w-1.5 rounded-full bg-zinc-400 animate-bounce [animation-delay:0.2s]" />
-                    <span className="h-1.5 w-1.5 rounded-full bg-zinc-400 animate-bounce [animation-delay:0.4s]" />
-                  </div>
-                  <span className="text-[11px]">Advisor sedang membalas...</span>
-                </div>
+                  );
+                })
               )}
               <div ref={messagesEndRef} />
             </div>
 
-            {/* Input Form Bar */}
-            <form onSubmit={handleSendMessage} className="p-3 bg-card border-t border-border space-y-2 shrink-0">
-              {/* Optional: Lampiran Mobil Referensi dengan Reusable Select */}
-              {availableVehicles.length > 0 && (
-                <div className="flex items-center gap-2">
-                  <span className="text-[10px] text-muted-foreground shrink-0 font-medium">Sertakan Unit Mobil:</span>
-                  <div className="flex-1 min-w-0">
-                    <Select
-                      value={selectedVehicleId ? String(selectedVehicleId) : 'NONE'}
-                      onValueChange={(val) => setSelectedVehicleId(val === 'NONE' ? undefined : Number(val))}
-                    >
-                      <SelectTrigger className="w-full h-8 text-xs">
-                        <SelectValue placeholder="-- Tanpa Lampiran Unit (Konsultasi Umum) --" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="NONE">-- Tanpa Lampiran Unit (Konsultasi Umum) --</SelectItem>
-                        {availableVehicles.map((v: any, idx: number) => {
-                          const vId = v && v.id ? String(v.id) : `v-${idx}`;
-                          const vTitle = getVehicleTitle(v);
-                          const vPrice = formatPrice(v?.price || v?.selling_price);
-                          return (
-                            <SelectItem key={vId} value={vId}>
-                              {vTitle} (Rp {vPrice})
-                            </SelectItem>
-                          );
-                        })}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </div>
-              )}
-
-              <div className="flex items-center gap-2">
+            {roomStatus === 'CLOSED' ? (
+              <div className="border-t border-border bg-stone-100 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <p className="text-xs text-muted-foreground font-medium">
+                  Sesi chat selesai. Klik tombol di samping jika Anda ingin memulai konsultasi baru.
+                </p>
+                <Button size="sm" onClick={handleStartNewSession}>
+                  <RefreshCw className="h-4 w-4 mr-1.5" strokeWidth={1.75} />
+                  Mulai Sesi Baru
+                </Button>
+              </div>
+            ) : (
+              <form onSubmit={handleSendMessage} className="border-t border-border bg-card p-4 flex items-center gap-2">
                 <Input
                   value={inputMessage}
                   onChange={(e) => setInputMessage(e.target.value)}
-                  placeholder="Ketik pertanyaan Anda ke advisor showroom..."
-                  className="h-9 text-xs flex-1"
+                  placeholder="Tulis pesan untuk tim sales..."
+                  maxLength={1000}
+                  className="rounded-lg"
+                  disabled={isSending || isRateLimited}
                 />
                 <Button
                   type="submit"
-                  disabled={!inputMessage.trim() && !selectedVehicleId}
-                  className="h-9 px-4 text-xs font-semibold rounded-lg bg-zinc-900 text-white hover:bg-zinc-800 gap-1.5 shrink-0 cursor-pointer"
+                  disabled={isSending || isRateLimited || inputMessage.trim().length === 0}
+                  className="shrink-0"
                 >
-                  <Send className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">Kirim</span>
+                  {isSending ? (
+                    <Loader2 className="h-4 w-4 animate-spin mr-1.5" strokeWidth={1.75} />
+                  ) : (
+                    <Send className="h-4 w-4 mr-1.5" strokeWidth={1.75} />
+                  )}
+                  Kirim
                 </Button>
-              </div>
-            </form>
-          </Card>
-        </div>
-      </div>
+              </form>
+            )}
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 };

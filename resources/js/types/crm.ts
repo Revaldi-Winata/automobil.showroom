@@ -45,12 +45,81 @@ export type CustomerClassification =
   | 'INDIVIDUAL_VIP'
   | 'CORPORATE';
 
+export interface CustomerVehicleSummary {
+  id: number;
+  year: number;
+  color?: string;
+  sellingPrice?: number | null;
+  variant?: {
+    id?: number;
+    name: string;
+    model?: {
+      id?: number;
+      name: string;
+      brand?: {
+        id?: number;
+        name: string;
+      } | null;
+    } | null;
+  } | null;
+}
+
+export interface CustomerLeadItem {
+  id: number;
+  leadCode?: string | null;
+  status: LeadStatus;
+  source: LeadSource;
+  notes?: string | null;
+  createdAt: string;
+  interestedVehicle?: CustomerVehicleSummary | null;
+}
+
+export interface CustomerTestDriveItem {
+  id: number;
+  scheduledDate: string;
+  status: string;
+  vehicle?: CustomerVehicleSummary | null;
+}
+
+export interface CustomerBookingItem {
+  id: number;
+  bookingNumber: string;
+  status: string;
+  createdAt: string;
+  vehicle?: CustomerVehicleSummary | null;
+}
+
+export interface CustomerSalesOrderItem {
+  id: number;
+  spkNumber: string;
+  status: string;
+  finalPrice: number;
+  createdAt: string;
+  vehicle?: CustomerVehicleSummary | null;
+}
+
+export interface CustomerWorkOrderItem {
+  id: number;
+  workOrderNumber: string;
+  status: string;
+  serviceType: string;
+  createdAt: string;
+  vehicle?: CustomerVehicleSummary | null;
+}
+
+export interface CustomerSummaryMeta {
+  totalCustomers: number;
+  vipCount: number;
+  corporateCount: number;
+  withWishlistCount: number;
+}
+
 export interface CrmCustomer {
   id: number;
+  userId?: number | null;
   fullName: string;
   phone: string;
   email?: string | null;
-  identityNumber?: string | null;
   address?: string | null;
   city?: string | null;
   occupation?: string | null;
@@ -62,14 +131,15 @@ export interface CrmCustomer {
     leads: number;
     bookings: number;
     salesOrders: number;
-    testDrives: number;
+    workOrders: number;
     wishlists: number;
   };
-  leads?: Lead[];
+  leads?: CustomerLeadItem[];
   wishlists?: CrmWishlist[];
-  testDrives?: any[];
-  bookings?: any[];
-  salesOrders?: any[];
+  testDrives?: CustomerTestDriveItem[];
+  bookings?: CustomerBookingItem[];
+  salesOrders?: CustomerSalesOrderItem[];
+  workOrders?: CustomerWorkOrderItem[];
 }
 
 export interface CrmSalesUser {
@@ -99,10 +169,12 @@ export interface CrmFollowUp {
   salesStaffId?: number | null;
   salesStaff?: { id: number; fullName: string; email: string } | null;
   method?: FollowUpMethod;
+  followUpMethod?: FollowUpMethod;
   scheduledDate: string;
   actualDate?: string | null;
   notes: string;
   outcomeStatus?: string | null;
+  outcome?: string | null;
   isCompleted?: boolean;
   createdAt: string;
   lead?: Lead;
@@ -149,6 +221,8 @@ export interface CrmWishlist {
   desiredBrand?: { id: number; name: string } | null;
   desiredModelId?: number | null;
   desiredModel?: { id: number; name: string } | null;
+  brand?: { id: number; name: string } | null;
+  model?: { id: number; name: string } | null;
   desiredYearMin?: number | null;
   desiredYearMax?: number | null;
   desiredColor?: string | null;
@@ -156,7 +230,7 @@ export interface CrmWishlist {
   maxBudget?: number | string | null;
   isMatched: boolean;
   matchedVehicleId?: number | null;
-  matchedVehicle?: any | null;
+  matchedVehicle?: CustomerVehicleSummary | null;
   notes?: string | null;
   createdAt: string;
   updatedAt?: string;
@@ -194,6 +268,8 @@ export interface Lead {
   } | null;
   source: LeadSource;
   status: LeadStatus;
+  isMasked?: boolean;
+  is_masked?: boolean;
   priorityScore?: number;
   budgetRange?: number | string | null;
   notes?: string | null;
@@ -253,6 +329,8 @@ export interface QuickWalkInPayload {
 
 export interface UpdatePipelineStatusPayload {
   status: LeadStatus;
+  isMasked?: boolean;
+  is_masked?: boolean;
   notes?: string;
   lostReason?: LeadLostReason;
   lostReasonDetails?: string;
@@ -265,16 +343,39 @@ export interface AssignLeadPayload {
 export interface CreateFollowUpPayload {
   scheduledDate: string;
   actualDate?: string;
-  method?: FollowUpMethod;
+  method: FollowUpMethod;
   notes: string;
   outcomeStatus?: string;
   isCompleted?: boolean;
+}
+
+export interface UpdateFollowUpPayload {
+  method?: FollowUpMethod;
+  scheduledDate?: string;
+  notes?: string;
+}
+
+export interface ActivitiesSummary {
+  totalCount: number;
+  todayCount: number;
+  overdueCount: number;
+  completedCount: number;
+}
+
+export interface ActivitiesMeta {
+  currentPage: number;
+  lastPage: number;
+  perPage: number;
+  total: number;
+  summary: ActivitiesSummary;
 }
 
 export interface CreateWishlistPayload {
   customerId: number;
   desiredBrandId?: number;
   desiredModelId?: number;
+  brandId?: number;
+  modelId?: number;
   desiredYearMin?: number;
   desiredYearMax?: number;
   desiredColor?: string;
@@ -286,10 +387,89 @@ export interface CreateWishlistPayload {
 export interface CreateCustomerPayload {
   fullName: string;
   phone: string;
-  email?: string;
-  identityNumber?: string;
-  address?: string;
-  city?: string;
-  occupation?: string;
+  email?: string | null;
+  address?: string | null;
+  city?: string | null;
+  occupation?: string | null;
   classification?: CustomerClassification;
+}
+
+export type CrmAnalyticsPeriod = 'all' | 'today' | 'week' | 'month';
+
+export interface CrmAnalyticsMetrics {
+  totalLeads: number;
+  activeLeads: number;
+  soldCount: number;
+  lostCount: number;
+  conversionRate: number;
+  pipelineValue: number;
+  totalFollowUps: number;
+  completedFollowUps: number;
+  completionRate: number;
+}
+
+export interface CrmFunnelStageItem {
+  stage: LeadStatus;
+  label: string;
+  count: number;
+  percentage: number;
+}
+
+export interface CrmChannelBreakdownItem {
+  channelKey: LeadSource | string;
+  name: string;
+  count: number;
+  percentage: number;
+  conversionRate: number;
+}
+
+export interface CrmActivityTrendItem {
+  date: string;
+  label: string;
+  planned: number;
+  completed: number;
+}
+
+export interface CrmAnalyticsLeadItem {
+  id: number;
+  leadCode: string | null;
+  customerName: string;
+  stage: LeadStatus;
+  stageLabel: string;
+  source: LeadSource | string;
+  vehicleName: string;
+  daysInactive: number;
+  completedInteractions: number;
+  assignedSalesName: string;
+}
+
+export type CrmSummaryCardType = 'POSITIVE' | 'WARNING' | 'INFO';
+
+export interface CrmSummaryCard {
+  type: CrmSummaryCardType;
+  title: string;
+  description: string;
+  actionText: string;
+}
+
+export interface CrmAnalyticsInsights {
+  priorityOpportunitiesCount: number;
+  atRiskCount: number;
+  priorityOpportunities: CrmAnalyticsLeadItem[];
+  atRiskLeads: CrmAnalyticsLeadItem[];
+  summaryCards: CrmSummaryCard[];
+}
+
+export interface CrmAnalyticsResponseData {
+  period: CrmAnalyticsPeriod;
+  metrics: CrmAnalyticsMetrics;
+  funnelData: CrmFunnelStageItem[];
+  channelData: CrmChannelBreakdownItem[];
+  activityTrends: CrmActivityTrendItem[];
+  insights: CrmAnalyticsInsights;
+}
+
+export interface CrmSalesRepOption {
+  id: number;
+  fullName: string;
 }

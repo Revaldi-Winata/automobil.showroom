@@ -5,66 +5,35 @@
 @layer base {
   :root {
     /* Clean Studio Slate Enterprise - Light Mode (DESIGN.md v5.0.0) */
-    --background: 210 20% 98%;        /* #F8FAFC - Non-glare slate canvas */
-    --foreground: 240 10% 3.9%;       /* #09090B - Deep charcoal primary text */
+    --background: 60 9% 98%;          /* #FAFAF9 - Stone 50 warm minimalist canvas */
+    --foreground: 24 10% 10%;         /* #1C1917 - Stone 900 primary text */
 
-    --card: 210 60% 99.5%;            /* #FCFDFE - Calibrated off-white card surface */
-    --card-foreground: 240 10% 3.9%;
+    --card: 0 0% 100%;                /* #FFFFFF - Pure white card surface */
+    --card-foreground: 24 10% 10%;
 
-    --popover: 210 60% 99.5%;         /* #FCFDFE - Calibrated off-white popover */
-    --popover-foreground: 240 10% 3.9%;
+    --popover: 0 0% 100%;             /* #FFFFFF - Pure white popover */
+    --popover-foreground: 24 10% 10%;
 
-    --primary: 240 5.9% 10%;          /* #18181B - Primary CTA button */
-    --primary-foreground: 0 0% 98%;
+    --primary: 30 100% 50%;           /* #ff8000 - Flush Orange 600 */
+    --primary-foreground: 0 0% 100%;
 
-    --secondary: 240 4.8% 95.9%;      /* #F4F4F5 - Secondary surface */
-    --secondary-foreground: 240 5.9% 10%;
+    --secondary: 60 5% 96%;           /* #F5F5F4 - Stone 100 secondary surface */
+    --secondary-foreground: 24 10% 10%;
 
-    --muted: 240 4.8% 95.9%;          /* Header tabel, input disabled */
-    --muted-foreground: 240 3.8% 46.1%;
+    --muted: 60 5% 96%;               /* #F5F5F4 - Header tabel, input disabled */
+    --muted-foreground: 25 5% 45%;    /* #78716C - Stone 500 */
 
-    --accent: 240 4.8% 95.9%;
-    --accent-foreground: 240 5.9% 10%;
+    --accent: 44 100% 96%;            /* #fffaec - Flush Orange 50 */
+    --accent-foreground: 22 86% 28%;  /* #823d0c - Flush Orange 900 */
 
     --destructive: 0 84.2% 60.2%;
     --destructive-foreground: 0 0% 98%;
 
-    --border: 240 5.9% 90%;           /* #E2E8F0 - Clean contour borders */
-    --input: 240 5.9% 90%;
-    --ring: 240 5.9% 10%;
+    --border: 20 6% 90%;              /* #E7E5E4 - Stone 200 contour borders */
+    --input: 20 6% 90%;
+    --ring: 30 100% 50%;              /* #ff8000 - Flush Orange 600 */
 
-    --radius: 0.875rem; /* 14px default */
-  }
-
-  .dark {
-    /* Skymetrics Luxury Monochrome - Dark Mode (Deep charcoal navy, zero pure black/white) */
-    --background: 222 47% 6%;         /* #090D16 - Deep charcoal navy canvas */
-    --foreground: 0 0% 98%;          /* #FAFAFA - Soft white text */
-
-    --card: 222 39% 11%;              /* #111827 / #151E32 - Elevated dark card surface */
-    --card-foreground: 0 0% 98%;
-
-    --popover: 222 39% 11%;           /* Elevated dark popover surface */
-    --popover-foreground: 0 0% 98%;
-
-    --primary: 0 0% 98%;              /* Soft white button in dark mode */
-    --primary-foreground: 240 5.9% 10%;
-
-    --secondary: 240 3.7% 15.9%;
-    --secondary-foreground: 0 0% 98%;
-
-    --muted: 240 3.7% 15.9%;
-    --muted-foreground: 240 5% 64.9%;
-
-    --accent: 240 3.7% 15.9%;
-    --accent-foreground: 0 0% 98%;
-
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 0 0% 98%;
-
-    --border: 240 3.7% 18%;
-    --input: 240 3.7% 18%;
-    --ring: 240 4.9% 83.9%;
+    --radius: 0.75rem; /* 12px default */
   }
 }
 
@@ -120,3 +89,30 @@
   animation-play-state: running !important;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .animate-marquee-continuous {
+    animation: none !important;
+    transform: none !important;
+  }
+  .animate-pulse,
+  .animate-spin {
+    animation: none !important;
+  }
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+  }
+}
+
+
+/* Override browser autofill yellow/blue background */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+textarea:-webkit-autofill,
+select:-webkit-autofill {
+  -webkit-box-shadow: 0 0 0 1000px #ffffff inset !important;
+  -webkit-text-fill-color: #1c1917 !important;
+  transition: background-color 5000s ease-in-out 0s;
+}

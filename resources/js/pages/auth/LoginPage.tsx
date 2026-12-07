@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { getSafeRedirectTarget } from '../../utils/redirect';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { Button } from '../../components/ui/button';
@@ -14,6 +15,9 @@ export const LoginPage: React.FC = () => {
   const { login, demoLogin } = useAuth();
   const { t } = useLanguage();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const rawRedirect = searchParams.get('redirect');
+  const redirectTarget = getSafeRedirectTarget(rawRedirect);
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -27,8 +31,13 @@ export const LoginPage: React.FC = () => {
     setLoading(true);
 
     try {
-      await login(email, password);
-      navigate('/dashboard');
+      const loggedInUser = await login(email, password);
+      const target = rawRedirect
+        ? redirectTarget
+        : loggedInUser?.role === 'CUSTOMER'
+          ? '/'
+          : '/dashboard';
+      navigate(target, { replace: true });
     } catch (err: any) {
       const msg = err.response?.data?.message || t('auth.invalidCredentials');
       setError(msg);
@@ -42,7 +51,12 @@ export const LoginPage: React.FC = () => {
     setLoading(true);
     try {
       await demoLogin(role);
-      navigate('/dashboard');
+      const target = rawRedirect
+        ? redirectTarget
+        : role === 'CUSTOMER'
+          ? '/'
+          : '/dashboard';
+      navigate(target, { replace: true });
     } catch {
       setError(t('auth.demoLoginFailed'));
     } finally {
@@ -60,7 +74,7 @@ export const LoginPage: React.FC = () => {
 
       {/* Error Alert Card */}
       {error && (
-        <div className="p-3 rounded-[12px] bg-destructive/10 border border-destructive/20 text-destructive text-xs flex items-center gap-2">
+        <div className="p-3 rounded-md bg-destructive/10 border border-destructive/20 text-destructive text-xs flex items-center gap-2">
           <AlertCircle className="h-4 w-4 shrink-0" />
           <span>{error}</span>
         </div>
@@ -99,6 +113,7 @@ export const LoginPage: React.FC = () => {
             <Input
               id="password"
               type={showPassword ? 'text' : 'password'}
+              autoComplete="new-password"
               placeholder="••••••••"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
@@ -140,7 +155,7 @@ export const LoginPage: React.FC = () => {
       <div className="text-center pt-2 text-xs text-muted-foreground">
         <span>{t('auth.noAccount')}{' '}</span>
         <Link
-          to="/register"
+          to={rawRedirect ? `/register?redirect=${encodeURIComponent(rawRedirect)}` : '/register'}
           className="font-semibold text-foreground underline underline-offset-4 hover:opacity-80 transition-opacity"
         >
           {t('auth.createAccount')}

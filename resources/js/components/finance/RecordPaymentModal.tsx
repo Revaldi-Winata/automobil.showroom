@@ -117,7 +117,7 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-lg max-h-[85vh] overflow-y-auto p-0 rounded-[14px] border border-border/80 bg-card shadow-xl">
+      <DialogContent className="sm:max-w-lg max-h-[85vh] overflow-y-auto border bg-card shadow-xl">
         <DialogHeader className="p-5 pb-4 bg-muted/20 border-b border-border/80">
           <div className="flex items-center gap-3">
             <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center text-primary shrink-0">
@@ -196,7 +196,7 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
                 value={salesOrderId ? String(salesOrderId) : ''}
                 onValueChange={(val) => setSalesOrderId(val ? Number(val) : undefined)}
               >
-                <SelectTrigger className="w-full h-9 rounded-lg text-xs font-mono border-border/80 bg-background">
+                <SelectTrigger className="w-full font-mono bg-background">
                   <SelectValue placeholder="-- Pilih Surat Pesanan Kendaraan (SPK) --" />
                 </SelectTrigger>
                 <SelectContent className="rounded-lg">
@@ -250,7 +250,7 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
                   }
                 }}
               >
-                <SelectTrigger className="w-full h-9 rounded-lg text-xs font-mono border-border/80 bg-background">
+                <SelectTrigger className="w-full font-mono bg-background">
                   <SelectValue placeholder="-- Pilih Work Order Bengkel --" />
                 </SelectTrigger>
                 <SelectContent className="rounded-lg">
@@ -272,7 +272,7 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
                 value={paymentType}
                 onValueChange={(val: any) => setPaymentType(val)}
               >
-                <SelectTrigger className="w-full h-9 rounded-lg text-xs border-border/80 bg-background">
+                <SelectTrigger className="w-full bg-background">
                   <SelectValue placeholder="Pilih Tipe Pembayaran" />
                 </SelectTrigger>
                 <SelectContent className="rounded-lg">
@@ -295,7 +295,7 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
                 value={paymentMethod}
                 onValueChange={(val: any) => setPaymentMethod(val)}
               >
-                <SelectTrigger className="w-full h-9 rounded-lg text-xs border-border/80 bg-background">
+                <SelectTrigger className="w-full bg-background">
                   <SelectValue placeholder="Pilih Metode" />
                 </SelectTrigger>
                 <SelectContent className="rounded-lg">
@@ -340,14 +340,14 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
               type="button"
               variant="outline"
               onClick={onClose}
-              className="rounded-lg text-xs h-9 border-border/80 hover:bg-muted/40"
+              className="hover:bg-muted/40"
             >
               {t('common.cancel')}
             </Button>
             <Button
               type="submit"
               disabled={recordMutation.isPending}
-              className="rounded-lg text-xs h-9 font-semibold gap-1.5 bg-primary hover:bg-primary/90 text-primary-foreground shadow-xs"
+              className="font-semibold gap-1.5 bg-primary hover:bg-primary/90 text-primary-foreground shadow-xs"
             >
               <CheckCircle2 className="h-4 w-4" />
               <span>{recordMutation.isPending ? 'Menyimpan...' : 'Simpan Pembayaran'}</span>

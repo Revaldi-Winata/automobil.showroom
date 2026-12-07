@@ -1,14 +1,32 @@
-import React, { useState, useMemo } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import React, { useMemo, useState } from 'react';
+import { format } from 'date-fns';
+import { DatePicker } from '../../../components/ui/date-picker';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link, useLocation } from 'react-router-dom';
+import { AxiosError } from 'axios';
 import { useToast } from '../../../context/ToastContext';
-import { workshopApi } from '../../../services/api';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../../../components/ui/card';
+import { afterSalesApi, workshopApi } from '../../../services/api';
+import { Card, CardContent } from '../../../components/ui/card';
 import { Button } from '../../../components/ui/button';
+import { Badge } from '../../../components/ui/badge';
 import { Input } from '../../../components/ui/input';
 import { Label } from '../../../components/ui/label';
 import { Textarea } from '../../../components/ui/textarea';
-import { Badge } from '../../../components/ui/badge';
-import { DatePicker } from '../../../components/ui/date-picker';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../../components/ui/tabs';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '../../../components/ui/dialog';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '../../../components/ui/dropdown-menu';
 import {
   Select,
   SelectContent,
@@ -17,430 +35,613 @@ import {
   SelectValue,
 } from '../../../components/ui/select';
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter,
-} from '../../../components/ui/dialog';
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '../../../components/ui/table';
 import {
-  Wrench,
-  Car,
+  Pagination,
+  PaginationContent,
+  PaginationItem,
+  PaginationJump,
+  PaginationNext,
+  PaginationPrevious,
+} from '../../../components/ui/pagination';
+import { CustomerDataViewState } from '../../../components/customer/CustomerDataViewState';
+import {
+  formatCustomerDate,
+  formatCustomerRupiah,
+  getCustomerVehicleTitle,
+  mapCustomerStatus,
+} from '../../../components/customer/customerStatusMapper';
+import {
   Calendar,
-  Clock,
-  ShieldCheck,
-  CheckCircle2,
-  Plus,
-  AlertCircle,
-  XCircle,
+  Car,
   FileText,
+  History,
+  Loader2,
+  MoreHorizontal,
+  Plus,
+  ShieldCheck,
+  Wrench,
+  XCircle,
 } from 'lucide-react';
+
+const VALID_TABS = ['vehicles', 'reservations', 'work-orders', 'history', 'warranties'] as const;
+type ServicesTab = (typeof VALID_TABS)[number];
 
 export const CustomerServicesPage: React.FC = () => {
   const { toast } = useToast();
+  const location = useLocation();
   const queryClient = useQueryClient();
 
+  const initialTab = useMemo<ServicesTab>(() => {
+    const param = new URLSearchParams(location.search).get('tab');
+    return VALID_TABS.includes(param as ServicesTab) ? (param as ServicesTab) : 'vehicles';
+  }, [location.search]);
+
+  const [activeTab, setActiveTab] = useState<ServicesTab>(initialTab);
+  const [historyPage, setHistoryPage] = useState(1);
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [selectedVehicleId, setSelectedVehicleId] = useState<number | undefined>();
+  const [selectedVehicleId, setSelectedVehicleId] = useState<string>('external');
   const [vehicleName, setVehicleName] = useState('');
   const [licensePlate, setLicensePlate] = useState('');
-  
-  // Tanggal default besok
-  const [preferredDate, setPreferredDate] = useState<string>(() => {
+  const [preferredDate, setPreferredDate] = useState(() => {
     const tomorrow = new Date();
     tomorrow.setDate(tomorrow.getDate() + 1);
     return tomorrow.toISOString().split('T')[0];
   });
-  
-  // Waktu kedatangan bebas
-  const [preferredTime, setPreferredTime] = useState<string>('09:30');
+  const [preferredTime, setPreferredTime] = useState('09:30');
+  const [complaint, setComplaint] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
 
-  // Validasi Error Handling Jam Operasional Bengkel (08:00 - 17:00)
   const timeValidation = useMemo(() => {
-    if (!preferredTime) {
-      return { isValid: false, message: 'Waktu kedatangan wajib diisi.' };
-    }
+    if (!preferredTime) return 'Jam kedatangan wajib diisi.';
     const [h, m] = preferredTime.split(':').map(Number);
-    if (isNaN(h) || isNaN(m)) {
-      return { isValid: false, message: 'Format waktu tidak valid.' };
+    if (isNaN(h) || isNaN(m)) return 'Format jam tidak valid.';
+    const mins = h * 60 + m;
+    if (mins < 480 || mins > 1020) {
+      return 'Jam operasional bengkel adalah pukul 08:00 - 17:00 WIB.';
     }
-    const totalMinutes = h * 60 + m;
-    const openMinutes = 8 * 60; // 08:00
-    const closeMinutes = 17 * 60; // 17:00
-
-    if (totalMinutes < openMinutes) {
-      return {
-        isValid: false,
-        message: 'Bengkel belum buka pada jam ini. Jam operasional mulai pukul 08:00 WIB.',
-      };
-    }
-    if (totalMinutes > closeMinutes) {
-      return {
-        isValid: false,
-        message: 'Bengkel sudah tutup pada jam ini. Jam operasional berakhir pukul 17:00 WIB.',
-      };
-    }
-    return { isValid: true, message: null };
+    return null;
   }, [preferredTime]);
 
-  // 1. Ambil daftar mobil showroom milik konsumen
-  const { data: myVehiclesRes } = useQuery({
-    queryKey: ['customer-my-vehicles'],
-    queryFn: () => workshopApi.getMyShowroomVehicles(),
+  const vehiclesQuery = useQuery({
+    queryKey: ['customer-owned-vehicles'],
+    queryFn: () => afterSalesApi.getVehicles(),
   });
-  const myVehicles = Array.isArray(myVehiclesRes?.data) ? myVehiclesRes.data : [];
 
-  // 2. Ambil daftar reservasi servis
-  const { data: reservationsRes, isLoading } = useQuery({
+  const reservationsQuery = useQuery({
     queryKey: ['customer-my-reservations'],
     queryFn: () => workshopApi.getMyReservations(),
   });
-  const reservations = Array.isArray(reservationsRes?.data) ? reservationsRes.data : [];
 
-  // Mutasi: Buat Reservasi Baru
+  const workOrdersQuery = useQuery({
+    queryKey: ['customer-work-orders'],
+    queryFn: () => workshopApi.getWorkOrders(),
+  });
+
+  const serviceLogsQuery = useQuery({
+    queryKey: ['customer-service-logs'],
+    queryFn: () => workshopApi.getServiceLogs(),
+  });
+
+  const warrantiesQuery = useQuery({
+    queryKey: ['customer-warranties'],
+    queryFn: () => afterSalesApi.getWarranties(),
+  });
+
   const createReservationMutation = useMutation({
     mutationFn: (payload: any) => workshopApi.createReservation(payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['customer-my-reservations'] });
+      queryClient.invalidateQueries({ queryKey: ['customer-overview'] });
       setIsModalOpen(false);
       setComplaint('');
-      toast.success('Permohonan jadwal servis berhasil dikirimkan.', 'Reservasi Terkirim');
+      setVehicleName('');
+      setLicensePlate('');
+      setFieldErrors({});
+      toast.success('Reservasi servis bengkel berhasil dibuat.', 'Reservasi Terkirim');
     },
-    onError: (err: any) => {
-      toast.error(err?.response?.data?.message || 'Gagal membuat reservasi.', 'Kesalahan');
+    onError: (err) => {
+      const axiosErr = err as AxiosError<{ message?: string; errors?: Record<string, string[]> }>;
+      if (axiosErr?.response?.status === 422 && axiosErr.response.data?.errors) {
+        setFieldErrors(axiosErr.response.data.errors);
+      }
+      toast.error(axiosErr?.response?.data?.message || 'Gagal membuat reservasi servis.', 'Kesalahan');
     },
   });
 
-  const [complaint, setComplaint] = useState('');
-
-  // Mutasi: Batalkan Reservasi
-  const cancelMutation = useMutation({
+  const cancelReservationMutation = useMutation({
     mutationFn: (id: number) => workshopApi.cancelMyReservation(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['customer-my-reservations'] });
-      toast.info('Reservasi servis telah dibatalkan.', 'Dibatalkan');
+      toast.success('Reservasi servis berhasil dibatalkan.', 'Dibatalkan');
+    },
+    onError: (err) => {
+      const axiosErr = err as AxiosError<{ message?: string }>;
+      reservationsQuery.refetch();
+      toast.error(axiosErr?.response?.data?.message || 'Status transaksi tidak dapat dibatalkan.', 'Gagal');
     },
   });
 
+  const vehicles = Array.isArray(vehiclesQuery.data?.data) ? vehiclesQuery.data.data : [];
+  const reservations = Array.isArray(reservationsQuery.data?.data) ? reservationsQuery.data.data : [];
+  const workOrders = Array.isArray(workOrdersQuery.data?.data) ? workOrdersQuery.data.data : [];
+  const serviceLogs = Array.isArray(serviceLogsQuery.data?.data) ? serviceLogsQuery.data.data : [];
+  const warranties = Array.isArray(warrantiesQuery.data?.data) ? warrantiesQuery.data.data : [];
+
+  const perPage = 15;
+  const totalHistoryPages = Math.max(1, Math.ceil(serviceLogs.length / perPage));
+  const paginatedLogs = serviceLogs.slice((historyPage - 1) * perPage, historyPage * perPage);
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!timeValidation.isValid) {
-      toast.error(timeValidation.message || 'Waktu kedatangan di luar jam operasional bengkel.', 'Waktu Tidak Valid');
-      return;
-    }
-    if (!complaint.trim()) {
-      toast.error('Mohon isi keluhan atau kebutuhan servis Anda.', 'Form Belum Lengkap');
+    setFieldErrors({});
+    if (timeValidation) {
+      setFieldErrors({ preferredTime: [timeValidation] });
       return;
     }
 
+    const isShowroomVehicle = selectedVehicleId !== 'external';
     createReservationMutation.mutate({
-      vehicleId: selectedVehicleId || undefined,
-      vehicleName: selectedVehicleId ? undefined : vehicleName,
-      licensePlate: selectedVehicleId ? undefined : licensePlate,
+      vehicleId: isShowroomVehicle ? Number(selectedVehicleId) : undefined,
+      vehicleName: isShowroomVehicle ? undefined : vehicleName.trim(),
+      licensePlate: isShowroomVehicle ? undefined : licensePlate.trim().toUpperCase(),
       preferredDate,
       preferredTime,
       complaint: complaint.trim(),
     });
   };
 
-  const getStatusBadge = (status: string) => {
-    switch (status) {
-      case 'CONFIRMED':
-        return (
-          <Badge className="bg-emerald-50 text-emerald-800 border-emerald-200 text-xs">
-            <CheckCircle2 className="h-3.5 w-3.5 mr-1" />
-            Dikonfirmasi Bengkel
-          </Badge>
-        );
-      case 'COMPLETED':
-        return (
-          <Badge className="bg-blue-50 text-blue-800 border-blue-200 text-xs">
-            <CheckCircle2 className="h-3.5 w-3.5 mr-1" />
-            Servis Selesai
-          </Badge>
-        );
-      case 'CANCELLED':
-        return (
-          <Badge className="bg-rose-50 text-rose-800 border-rose-200 text-xs">
-            Dibatalkan
-          </Badge>
-        );
-      default:
-        return (
-          <Badge className="bg-amber-50 text-amber-800 border-amber-200 text-xs">
-            <Clock className="h-3.5 w-3.5 mr-1" />
-            Menunggu Verifikasi SA
-          </Badge>
-        );
-    }
-  };
-
   return (
     <div className="space-y-6">
-      {/* Header Bar */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground font-heading">
-            Servis & Perawatan Berkala
-          </h1>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            Jadwalkan perawatan rutin di bengkel resmi AutoMobil dan pantau rekam medis kendaraan Anda.
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div className="space-y-1">
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Servis &amp; Garansi</h1>
+          <p className="text-sm text-muted-foreground">
+            Kelola kendaraan Anda, buat reservasi bengkel, pantau progres pengerjaan, dan cek kartu garansi.
           </p>
         </div>
 
-        <Button
-          onClick={() => {
-            if (myVehicles.length > 0 && !selectedVehicleId) {
-              setSelectedVehicleId(myVehicles[0].id);
-            }
-            setIsModalOpen(true);
-          }}
-          size="sm"
-          className="h-9 px-3.5 text-xs font-semibold rounded-lg bg-zinc-900 text-white hover:bg-zinc-800 shadow-xs cursor-pointer"
-        >
-          <Plus className="h-4 w-4 mr-1.5" />
-          <span>Buat Jadwal Servis</span>
+        <Button onClick={() => setIsModalOpen(true)}>
+          <Plus className="h-4 w-4 mr-1.5" strokeWidth={1.75} />
+          Booking Servis
         </Button>
       </div>
 
-      {/* Daftar Reservasi Servis Aktif & Riwayat Menggunakan Reusable Card */}
-      <div className="space-y-4">
-        <h2 className="text-sm font-bold text-foreground">Riwayat & Antrean Reservasi</h2>
+      <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as ServicesTab)} className="space-y-4">
+        <TabsList className="flex-wrap h-auto">
+          <TabsTrigger value="vehicles">Mobil Saya ({vehicles.length})</TabsTrigger>
+          <TabsTrigger value="reservations">Booking Servis ({reservations.length})</TabsTrigger>
+          <TabsTrigger value="work-orders">Progres Bengkel ({workOrders.length})</TabsTrigger>
+          <TabsTrigger value="history">Riwayat Servis ({serviceLogs.length})</TabsTrigger>
+          <TabsTrigger value="warranties">Kartu Garansi ({warranties.length})</TabsTrigger>
+        </TabsList>
 
-        {isLoading ? (
-          <div className="p-8 text-center text-xs text-muted-foreground font-mono">
-            Memuat data reservasi servis...
-          </div>
-        ) : reservations.length === 0 ? (
-          <Card className="rounded-[14px] border border-dashed border-border bg-card text-center p-10 space-y-3">
-            <div className="h-10 w-10 rounded-full bg-muted/60 text-muted-foreground flex items-center justify-center mx-auto">
-              <Wrench className="h-5 w-5" />
-            </div>
-            <div className="max-w-sm mx-auto">
-              <p className="text-xs font-bold text-foreground">Belum Ada Reservasi Servis</p>
-              <p className="text-[11px] text-muted-foreground mt-1">
-                Jadwalkan ganti oli rutin, servis 10.000 km, atau pengecekan AC & rem dengan mudah tanpa perlu antre di bengkel.
-              </p>
-            </div>
-            <Button
-              onClick={() => setIsModalOpen(true)}
-              size="sm"
-              variant="outline"
-              className="text-xs rounded-lg cursor-pointer"
-            >
-              Jadwalkan Servis Sekarang
-            </Button>
-          </Card>
-        ) : (
-          <div className="space-y-3">
-            {reservations.map((item: any) => {
-              const v = item.vehicle;
-              const vehicleDisplayName = v
-                ? `${v.variant?.model?.brand?.name || ''} ${v.variant?.model?.name || ''} ${v.variant?.name || ''}`
-                : item.vehicle_name || 'Mobil Pelanggan';
-              const plate = v?.plate_number || item.license_plate || '-';
-
-              return (
-                <Card
-                  key={item.id}
-                  className="rounded-[14px] border border-border/80 bg-card shadow-xs"
-                >
-                  <CardContent className="p-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+        <TabsContent value="vehicles">
+          <CustomerDataViewState
+            isLoading={vehiclesQuery.isLoading}
+            isError={vehiclesQuery.isError}
+            error={vehiclesQuery.error}
+            isEmpty={vehicles.length === 0}
+            onRetry={() => vehiclesQuery.refetch()}
+            emptyIcon={<Car className="h-5 w-5" strokeWidth={1.75} />}
+            emptyTitle="Belum Ada Kendaraan Terdaftar"
+            emptyDescription="Unit yang telah Anda beli di AutoMobil Showroom akan tampil di sini."
+          >
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {vehicles.map((v: any) => (
+                <Card key={v.id} className="rounded-xl border border-border bg-card">
+                  <CardContent className="p-5 flex items-center justify-between gap-4">
                     <div className="space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-xs font-bold text-foreground">{vehicleDisplayName}</span>
-                        <span className="text-xs font-mono text-muted-foreground">({plate})</span>
-                        {getStatusBadge(item.status)}
-                      </div>
-                      <div className="flex items-center gap-3 text-xs text-muted-foreground font-mono">
-                        <span className="flex items-center gap-1">
-                          <Calendar className="h-3.5 w-3.5 text-zinc-500" />
-                          <span>{item.preferred_date || item.preferredDate}</span>
-                        </span>
-                        <span>•</span>
-                        <span className="flex items-center gap-1">
-                          <Clock className="h-3.5 w-3.5 text-zinc-500" />
-                          <span>Pukul {item.preferred_time || item.preferredTime} WIB</span>
-                        </span>
-                      </div>
-                      <p className="text-xs text-foreground/90 pt-1">
-                        Keluhan / Kebutuhan: <span className="text-muted-foreground">{item.complaint}</span>
+                      <p className="text-base font-semibold text-foreground">
+                        {v.brand} {v.model} ({v.year})
+                      </p>
+                      <p className="font-mono text-xs tabular-nums text-muted-foreground">
+                        No. Polisi: {v.licensePlate || '-'} • VIN: {v.vin || '-'}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        Tanggal Beli: {formatCustomerDate(v.purchasedAt)}
                       </p>
                     </div>
-
-                    {item.status === 'PENDING' && (
-                      <Button
-                        onClick={() => cancelMutation.mutate(item.id)}
-                        variant="ghost"
-                        size="sm"
-                        className="h-8 px-2.5 text-xs text-rose-600 hover:text-rose-700 hover:bg-rose-50 cursor-pointer"
-                      >
-                        <XCircle className="h-3.5 w-3.5 mr-1" />
-                        <span>Batalkan Janji</span>
-                      </Button>
-                    )}
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        setSelectedVehicleId(String(v.id));
+                        setIsModalOpen(true);
+                      }}
+                    >
+                      Servis
+                    </Button>
                   </CardContent>
                 </Card>
-              );
-            })}
-          </div>
-        )}
-      </div>
+              ))}
+            </div>
+          </CustomerDataViewState>
+        </TabsContent>
 
-      {/* Modal Dialog: Formulir Reservasi Servis Baru dengan Reusable DatePicker & Select */}
+        <TabsContent value="reservations">
+          <CustomerDataViewState
+            isLoading={reservationsQuery.isLoading}
+            isError={reservationsQuery.isError}
+            error={reservationsQuery.error}
+            isEmpty={reservations.length === 0}
+            onRetry={() => reservationsQuery.refetch()}
+            emptyIcon={<Calendar className="h-5 w-5" strokeWidth={1.75} />}
+            emptyTitle="Belum Ada Booking Servis"
+            emptyDescription="Buat reservasi servis berkala atau perbaikan tanpa perlu antre di bengkel."
+            emptyAction={
+              <Button size="sm" onClick={() => setIsModalOpen(true)}>
+                Booking Servis
+              </Button>
+            }
+          >
+            <Card className="rounded-xl border border-border bg-card overflow-hidden">
+              <CardContent className="p-0">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="h-12 bg-stone-50/70">
+                      <TableHead>Kode</TableHead>
+                      <TableHead>Kendaraan</TableHead>
+                      <TableHead>Jadwal</TableHead>
+                      <TableHead>Keluhan</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead className="text-right">Aksi</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {reservations.map((r: any) => {
+                      const statusInfo = mapCustomerStatus(r.status);
+                      return (
+                        <TableRow key={r.id} className="h-12">
+                          <TableCell className="font-mono text-xs tabular-nums">
+                            {r.reservation_code}
+                          </TableCell>
+                          <TableCell className="font-medium">
+                            {r.vehicle_name || getCustomerVehicleTitle(r.vehicle)}
+                          </TableCell>
+                          <TableCell className="text-xs tabular-nums">
+                            {formatCustomerDate(r.preferred_date)} • {r.preferred_time}
+                          </TableCell>
+                          <TableCell className="text-xs text-muted-foreground max-w-xs truncate">
+                            {r.complaint}
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant={statusInfo.variant}>{statusInfo.label}</Badge>
+                          </TableCell>
+                          <TableCell className="text-right">
+                            {r.status === 'PENDING' ? (
+                              <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                  <Button variant="ghost" size="icon" aria-label="Aksi reservasi">
+                                    <MoreHorizontal className="h-4 w-4" strokeWidth={1.75} />
+                                  </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end">
+                                  <DropdownMenuItem
+                                    className="flex items-center justify-between gap-4 text-rose-600"
+                                    onClick={() => cancelReservationMutation.mutate(r.id)}
+                                  >
+                                    <span>Batalkan Reservasi</span>
+                                    <XCircle className="h-4 w-4" strokeWidth={1.75} />
+                                  </DropdownMenuItem>
+                                </DropdownMenuContent>
+                              </DropdownMenu>
+                            ) : (
+                              <span className="text-xs text-muted-foreground">-</span>
+                            )}
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
+          </CustomerDataViewState>
+        </TabsContent>
+
+        <TabsContent value="work-orders">
+          <CustomerDataViewState
+            isLoading={workOrdersQuery.isLoading}
+            isError={workOrdersQuery.isError}
+            error={workOrdersQuery.error}
+            isEmpty={workOrders.length === 0}
+            onRetry={() => workOrdersQuery.refetch()}
+            emptyIcon={<Wrench className="h-5 w-5" strokeWidth={1.75} />}
+            emptyTitle="Belum Ada Progres Bengkel"
+            emptyDescription="Work Order kendaraan Anda yang sedang diproses oleh mekanik bengkel akan tampil di sini secara read-only."
+          >
+            <Card className="rounded-xl border border-border bg-card overflow-hidden">
+              <CardContent className="p-0">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="h-12 bg-stone-50/70">
+                      <TableHead>No. Work Order</TableHead>
+                      <TableHead>Kendaraan</TableHead>
+                      <TableHead>Diagnosa / Keluhan</TableHead>
+                      <TableHead className="text-right">Estimasi Jasa &amp; Part</TableHead>
+                      <TableHead>Status</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {workOrders.map((wo: any) => {
+                      const statusInfo = mapCustomerStatus(wo.status);
+                      return (
+                        <TableRow key={wo.id} className="h-12">
+                          <TableCell className="font-mono text-xs tabular-nums">
+                            {wo.order_number}
+                          </TableCell>
+                          <TableCell className="font-medium">
+                            {wo.vehicle ? getCustomerVehicleTitle(wo.vehicle) : wo.external_vehicle_name || '-'}
+                          </TableCell>
+                          <TableCell className="text-xs text-muted-foreground max-w-xs truncate">
+                            {wo.diagnosis_notes || wo.customer_complaint || '-'}
+                          </TableCell>
+                          <TableCell className="text-right font-semibold tabular-nums">
+                            {formatCustomerRupiah(wo.total_cost)}
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant={statusInfo.variant}>{statusInfo.label}</Badge>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
+          </CustomerDataViewState>
+        </TabsContent>
+
+        <TabsContent value="history">
+          <CustomerDataViewState
+            isLoading={serviceLogsQuery.isLoading}
+            isError={serviceLogsQuery.isError}
+            error={serviceLogsQuery.error}
+            isEmpty={serviceLogs.length === 0}
+            onRetry={() => serviceLogsQuery.refetch()}
+            emptyIcon={<History className="h-5 w-5" strokeWidth={1.75} />}
+            emptyTitle="Belum Ada Riwayat Servis"
+            emptyDescription="Riwayat pengerjaan bengkel yang telah selesai beserta invoice resmi akan tampil di sini."
+          >
+            <Card className="rounded-xl border border-border bg-card overflow-hidden">
+              <CardContent className="p-0">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="h-12 bg-stone-50/70">
+                      <TableHead>No. Invoice / WO</TableHead>
+                      <TableHead>Kendaraan</TableHead>
+                      <TableHead>Tanggal Selesai</TableHead>
+                      <TableHead className="text-right">Total Biaya</TableHead>
+                      <TableHead className="text-right">Aksi</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {paginatedLogs.map((log: any) => (
+                      <TableRow key={log.id} className="h-12">
+                        <TableCell className="font-mono text-xs tabular-nums">
+                          {log.invoice_number || log.order_number}
+                        </TableCell>
+                        <TableCell className="font-medium">
+                          {log.vehicle ? getCustomerVehicleTitle(log.vehicle) : log.external_vehicle_name || '-'}
+                        </TableCell>
+                        <TableCell className="text-xs text-muted-foreground tabular-nums">
+                          {formatCustomerDate(log.completed_at || log.created_at)}
+                        </TableCell>
+                        <TableCell className="text-right font-semibold tabular-nums">
+                          {formatCustomerRupiah(log.total_cost)}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button variant="ghost" size="icon" aria-label="Aksi riwayat servis">
+                                <MoreHorizontal className="h-4 w-4" strokeWidth={1.75} />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              <DropdownMenuItem asChild>
+                                <Link
+                                  to={`/dashboard/workshop/invoices/${log.id}`}
+                                  className="flex items-center justify-between gap-4"
+                                >
+                                  <span>Lihat Invoice</span>
+                                  <FileText className="h-4 w-4" strokeWidth={1.75} />
+                                </Link>
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-t border-border px-4 py-3">
+                  <PaginationJump
+                    currentPage={historyPage}
+                    totalPages={totalHistoryPages}
+                    onJump={setHistoryPage}
+                  />
+                  <Pagination>
+                    <PaginationContent>
+                      <PaginationItem>
+                        <PaginationPrevious
+                          disabled={historyPage <= 1}
+                          onClick={() => setHistoryPage((p) => Math.max(1, p - 1))}
+                        />
+                      </PaginationItem>
+                      <PaginationItem>
+                        <PaginationNext
+                          disabled={historyPage >= totalHistoryPages}
+                          onClick={() => setHistoryPage((p) => Math.min(totalHistoryPages, p + 1))}
+                        />
+                      </PaginationItem>
+                    </PaginationContent>
+                  </Pagination>
+                </div>
+              </CardContent>
+            </Card>
+          </CustomerDataViewState>
+        </TabsContent>
+
+        <TabsContent value="warranties">
+          <CustomerDataViewState
+            isLoading={warrantiesQuery.isLoading}
+            isError={warrantiesQuery.isError}
+            error={warrantiesQuery.error}
+            isEmpty={warranties.length === 0}
+            onRetry={() => warrantiesQuery.refetch()}
+            emptyIcon={<ShieldCheck className="h-5 w-5" strokeWidth={1.75} />}
+            emptyTitle="Belum Ada Kartu Garansi"
+            emptyDescription="Kartu garansi resmi akan aktif otomatis setelah serah terima unit kendaraan selesai."
+          >
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {warranties.map((w: any) => {
+                const statusInfo = mapCustomerStatus(w.status);
+                return (
+                  <Card key={w.id} className="rounded-xl border border-border bg-card">
+                    <CardContent className="p-5 space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono text-xs tabular-nums font-semibold text-flush-orange-700">
+                          {w.warrantyCode}
+                        </span>
+                        <Badge variant={statusInfo.variant}>{statusInfo.label}</Badge>
+                      </div>
+                      <p className="text-base font-semibold text-foreground">
+                        {getCustomerVehicleTitle(w.vehicle)}
+                      </p>
+                      <div className="grid grid-cols-2 gap-2 text-xs text-muted-foreground">
+                        <div>Durasi: {w.durationMonths} Bulan</div>
+                        <div className="tabular-nums">Batas: {Number(w.maxMileage || 0).toLocaleString('id-ID')} KM</div>
+                        <div className="tabular-nums">Mulai: {formatCustomerDate(w.startDate)}</div>
+                        <div className="tabular-nums">Berakhir: {formatCustomerDate(w.endDate)}</div>
+                      </div>
+                      {w.terms && <p className="text-xs text-muted-foreground border-t border-border pt-2">{w.terms}</p>}
+                    </CardContent>
+                  </Card>
+                );
+              })}
+            </div>
+          </CustomerDataViewState>
+        </TabsContent>
+      </Tabs>
+
       <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
-        <DialogContent className="max-w-md rounded-[14px] border border-border bg-card p-5 shadow-xl">
+        <DialogContent>
           <DialogHeader>
-            <DialogTitle className="text-base font-bold text-foreground">
-              Booking Jadwal Servis Bengkel
-            </DialogTitle>
-            <DialogDescription className="text-xs text-muted-foreground">
-              Tentukan tanggal dan jam kedatangan Anda. Jam operasional bengkel: 08:00 - 17:00 WIB.
+            <DialogTitle>Booking Servis Bengkel</DialogTitle>
+            <DialogDescription>
+              Pilih kendaraan dan jadwal kunjungan bengkel pada jam operasional 08:00 - 17:00 WIB.
             </DialogDescription>
           </DialogHeader>
 
-          <form onSubmit={handleSubmit} className="space-y-3.5 pt-2 text-xs">
-            {myVehicles.length > 0 ? (
-              <div className="space-y-1">
-                <Label className="text-xs font-medium">Pilih Kendaraan Anda</Label>
-                <Select
-                  value={selectedVehicleId ? String(selectedVehicleId) : 'OTHER'}
-                  onValueChange={(val) => setSelectedVehicleId(val === 'OTHER' ? undefined : Number(val))}
-                >
-                  <SelectTrigger className="w-full h-9">
-                    <SelectValue placeholder="Pilih kendaraan..." />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {myVehicles.map((v: any) => (
-                      <SelectItem key={v.id} value={String(v.id)}>
-                        {v.name} ({v.plateNumber})
-                      </SelectItem>
-                    ))}
-                    <SelectItem value="OTHER">Mobil Lain (Luar Showroom)</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            ) : null}
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="srv-vehicle">Kendaraan *</Label>
+              <Select value={selectedVehicleId} onValueChange={setSelectedVehicleId}>
+                <SelectTrigger id="srv-vehicle" className="rounded-lg">
+                  <SelectValue placeholder="Pilih kendaraan" />
+                </SelectTrigger>
+                <SelectContent>
+                  {vehicles.map((v: any) => (
+                    <SelectItem key={v.id} value={String(v.id)}>
+                      {v.brand} {v.model} ({v.licensePlate || v.vin})
+                    </SelectItem>
+                  ))}
+                  <SelectItem value="external">Kendaraan Lainnya (Input Manual)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
 
-            {(!selectedVehicleId || myVehicles.length === 0) && (
-              <div className="grid grid-cols-2 gap-2">
-                <div className="space-y-1">
-                  <Label className="text-xs font-medium">Nama / Tipe Mobil</Label>
+            {selectedVehicleId === 'external' && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="srv-vname">Nama Kendaraan *</Label>
                   <Input
-                    placeholder="Contoh: Honda Civic Turbo"
+                    id="srv-vname"
                     value={vehicleName}
                     onChange={(e) => setVehicleName(e.target.value)}
-                    className="h-9 text-xs"
-                    required={!selectedVehicleId}
+                    placeholder="Honda Civic RS 2022"
+                    className="rounded-lg"
+                    required
                   />
                 </div>
-                <div className="space-y-1">
-                  <Label className="text-xs font-medium">Nomor Plat Polisi</Label>
+                <div className="space-y-2">
+                  <Label htmlFor="srv-plate">No. Polisi *</Label>
                   <Input
-                    placeholder="B 1234 XYZ"
+                    id="srv-plate"
                     value={licensePlate}
                     onChange={(e) => setLicensePlate(e.target.value)}
-                    className="h-9 text-xs font-mono"
-                    required={!selectedVehicleId}
+                    placeholder="B 1234 ABC"
+                    className="rounded-lg"
+                    required
                   />
                 </div>
               </div>
             )}
 
-            <div className="grid grid-cols-2 gap-2.5">
-              {/* Pilihan Tanggal Menggunakan Reusable DatePicker */}
-              <div className="space-y-1">
-                <Label className="text-xs font-medium">Pilihan Tanggal</Label>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="srv-date">Tanggal Kunjungan *</Label>
                 <DatePicker
                   value={preferredDate}
-                  onChange={(date) => {
-                    const yyyy = date.getFullYear();
-                    const mm = String(date.getMonth() + 1).padStart(2, '0');
-                    const dd = String(date.getDate()).padStart(2, '0');
-                    setPreferredDate(`${yyyy}-${mm}-${dd}`);
-                  }}
+                  onChange={(date) => setPreferredDate(format(date, 'yyyy-MM-dd'))}
+                  placeholder="Pilih tanggal kunjungan"
                   minDate={new Date()}
-                  placeholder="Pilih tanggal..."
                 />
+                {fieldErrors.preferredDate?.[0] && (
+                  <p className="text-xs text-rose-600">{fieldErrors.preferredDate[0]}</p>
+                )}
               </div>
-
-              {/* Jam Kedatangan Bebas dengan Error Handling Jam Operasional */}
-              <div className="space-y-1">
-                <div className="flex items-center justify-between">
-                  <Label className="text-xs font-medium">Jam Kedatangan</Label>
-                  <span className="text-[10px] text-muted-foreground font-mono">08:00 - 17:00</span>
-                </div>
+              <div className="space-y-2">
+                <Label htmlFor="srv-time">Jam Kedatangan (08:00 - 17:00) *</Label>
                 <Input
+                  id="srv-time"
                   type="time"
                   value={preferredTime}
                   onChange={(e) => setPreferredTime(e.target.value)}
-                  className={`h-9 text-xs font-mono ${
-                    !timeValidation.isValid ? 'border-destructive focus-visible:ring-destructive' : ''
-                  }`}
+                  className="rounded-lg"
                   required
                 />
+                {(timeValidation || fieldErrors.preferredTime?.[0] || fieldErrors.reservationTime?.[0]) && (
+                  <p className="text-xs text-rose-600">
+                    {fieldErrors.preferredTime?.[0] || fieldErrors.reservationTime?.[0] || timeValidation}
+                  </p>
+                )}
               </div>
             </div>
 
-            {/* Error Handling Visual Jam Operasional */}
-            {!timeValidation.isValid && (
-              <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-[11px] flex items-center gap-1.5 font-medium animate-in fade-in-50 duration-200">
-                <AlertCircle className="h-3.5 w-3.5 text-rose-600 shrink-0" />
-                <span>{timeValidation.message}</span>
-              </div>
-            )}
-
-            {/* Shortcut Jam Populer */}
-            <div className="space-y-1">
-              <span className="text-[10px] text-muted-foreground font-medium block">Pilihan Jam Cepat:</span>
-              <div className="flex flex-wrap gap-1.5">
-                {['08:30', '10:00', '11:30', '13:30', '15:00', '16:30'].map((slot) => (
-                  <button
-                    key={slot}
-                    type="button"
-                    onClick={() => setPreferredTime(slot)}
-                    className={`px-2 py-0.5 rounded-md text-[11px] font-mono border transition-colors cursor-pointer ${
-                      preferredTime === slot
-                        ? 'bg-zinc-900 text-white border-zinc-900 font-semibold'
-                        : 'bg-zinc-50 hover:bg-zinc-100 text-zinc-700 border-zinc-200'
-                    }`}
-                  >
-                    {slot}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="space-y-1">
-              <Label className="text-xs font-medium">Keluhan / Jenis Servis yang Diinginkan</Label>
+            <div className="space-y-2">
+              <Label htmlFor="srv-complaint">Keluhan / Kebutuhan Servis *</Label>
               <Textarea
-                placeholder="Contoh: Ganti oli mesin berkala 10.000 KM, rem depan bunyi decit, cek tekanan ban..."
+                id="srv-complaint"
                 value={complaint}
                 onChange={(e) => setComplaint(e.target.value)}
+                placeholder="Contoh: Servis berkala 10.000 KM & ganti oli mesin"
+                className="rounded-lg"
                 rows={3}
-                className="text-xs resize-none"
                 required
               />
+              {fieldErrors.complaint?.[0] && (
+                <p className="text-xs text-rose-600">{fieldErrors.complaint[0]}</p>
+              )}
             </div>
 
-            <DialogFooter className="pt-2 flex items-center justify-end gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setIsModalOpen(false)}
-                className="h-8 text-xs rounded-lg cursor-pointer"
-              >
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setIsModalOpen(false)}>
                 Batal
               </Button>
-              <Button
-                type="submit"
-                disabled={createReservationMutation.isPending || !timeValidation.isValid}
-                size="sm"
-                className="h-8 px-4 text-xs font-semibold rounded-lg bg-zinc-900 text-white hover:bg-zinc-800 cursor-pointer disabled:opacity-50"
-              >
-                {createReservationMutation.isPending ? 'Mengirim...' : 'Konfirmasi Booking'}
+              <Button type="submit" disabled={createReservationMutation.isPending}>
+                {createReservationMutation.isPending && (
+                  <Loader2 className="h-4 w-4 animate-spin mr-1.5" strokeWidth={1.75} />
+                )}
+                Kirim Reservasi
               </Button>
             </DialogFooter>
           </form>

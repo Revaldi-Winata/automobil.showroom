@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { useAuth } from '../../../context/AuthContext';
+import { AdvancedExportDialog } from '../../../components/common/AdvancedExportDialog';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { paymentsApi, financingApi } from '../../../services/api';
@@ -37,6 +39,7 @@ import {
 type AnalyticsDesk = 'ALL' | 'SHOWROOM' | 'WORKSHOP' | 'SPARE_PARTS' | 'LEASING';
 
 export const CashierAnalyticsPage: React.FC = () => {
+  const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const activeDesk = (searchParams.get('desk')?.toUpperCase() as AnalyticsDesk) || 'ALL';
 
@@ -155,8 +158,8 @@ export const CashierAnalyticsPage: React.FC = () => {
             <h1 className="text-xl md:text-2xl font-heading font-bold tracking-tight text-zinc-900">
               {activeDesk === 'ALL' && 'Analitik Kasir Terpusat'}
               {activeDesk === 'SHOWROOM' && 'Analitik Kasir Showroom'}
-              {activeDesk === 'WORKSHOP' && 'Analitik Kasir Bengkel'}
-              {activeDesk === 'SPARE_PARTS' && 'Analitik Kasir Sparepart'}
+              {activeDesk === 'WORKSHOP' && 'Analitik Kasir Workshop (Servis)'}
+              {activeDesk === 'SPARE_PARTS' && 'Analitik Kasir Workshop (Sparepart OTC)'}
               {activeDesk === 'LEASING' && 'Analitik Aplikasi Leasing'}
             </h1>
             {activeDesk !== 'ALL' && (
@@ -164,6 +167,41 @@ export const CashierAnalyticsPage: React.FC = () => {
                 DETAIL SUB-KASIR
               </Badge>
             )}
+            <AdvancedExportDialog
+              title="Export Finance & Cashier Analytics"
+              endpoint="/payments/daily-analytics/export"
+              allowedRoles={['ADMIN', 'FINANCE_STAFF', 'MANAGEMENT']}
+              userRole={user?.role}
+              filterFields={[
+                {
+                  key: 'method',
+                  label: 'Metode Pembayaran',
+                  type: 'select',
+                  options: [
+                    { value: 'CASH', label: 'Tunai (Cash)' },
+                    { value: 'BANK_TRANSFER', label: 'Transfer Bank' },
+                    { value: 'QRIS', label: 'QRIS' },
+                    { value: 'LEASING', label: 'Leasing' },
+                  ],
+                },
+                {
+                  key: 'category',
+                  label: 'Kategori Transaksi',
+                  type: 'select',
+                  options: [
+                    { value: 'VEHICLE_SALES', label: 'Penjualan Unit' },
+                    { value: 'WORKSHOP', label: 'Servis Bengkel' },
+                    { value: 'SPARE_PARTS', label: 'Sparepart OTC' },
+                  ],
+                },
+              ]}
+              sections={[
+                { key: 'summary', label: 'Finance Summary', description: 'Ringkasan pendapatan & transaksi harian' },
+                { key: 'methods', label: 'Payment Methods', description: 'Breakdown metode pembayaran' },
+                { key: 'categories', label: 'Transaction Categories', description: 'Breakdown kategori transaksi' },
+                { key: 'recent_transactions', label: 'Recent Transactions', description: 'Daftar transaksi terbaru' },
+              ]}
+            />
           </div>
           <div className="flex flex-wrap items-center gap-2 mt-1">
             <Badge variant="outline" className="text-[11px] font-mono font-medium text-zinc-600 bg-zinc-50 border-zinc-200/90 gap-1.5 py-0.5 px-2">
@@ -202,7 +240,7 @@ export const CashierAnalyticsPage: React.FC = () => {
         <div className="space-y-5">
           {/* Hero KPI Strip Harian (4 Kartu) */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-            <Card className="rounded-[14px] bg-white border border-zinc-200/80 shadow-xs">
+            <Card className="rounded-lg bg-white border border-zinc-200/80 shadow-xs">
               <CardContent className="p-4">
                 <div className="flex items-center justify-between text-zinc-500">
                   <span className="text-[11px] font-medium uppercase tracking-wider">Total Kas Masuk Hari Ini</span>
@@ -215,7 +253,7 @@ export const CashierAnalyticsPage: React.FC = () => {
               </CardContent>
             </Card>
 
-            <Card className="rounded-[14px] bg-white border border-zinc-200/80 shadow-xs">
+            <Card className="rounded-lg bg-white border border-zinc-200/80 shadow-xs">
               <CardContent className="p-4">
                 <div className="flex items-center justify-between text-zinc-500">
                   <span className="text-[11px] font-medium uppercase tracking-wider">Transaksi Lunas Hari Ini</span>
@@ -228,7 +266,7 @@ export const CashierAnalyticsPage: React.FC = () => {
               </CardContent>
             </Card>
 
-            <Card className="rounded-[14px] bg-white border border-zinc-200/80 shadow-xs">
+            <Card className="rounded-lg bg-white border border-zinc-200/80 shadow-xs">
               <CardContent className="p-4">
                 <div className="flex items-center justify-between text-zinc-500">
                   <span className="text-[11px] font-medium uppercase tracking-wider">Antrean Verifikasi Loket</span>
@@ -241,7 +279,7 @@ export const CashierAnalyticsPage: React.FC = () => {
               </CardContent>
             </Card>
 
-            <Card className="rounded-[14px] bg-white border border-zinc-200/80 shadow-xs">
+            <Card className="rounded-lg bg-white border border-zinc-200/80 shadow-xs">
               <CardContent className="p-4">
                 <div className="flex items-center justify-between text-zinc-500">
                   <span className="text-[11px] font-medium uppercase tracking-wider">Pencairan Leasing Hari Ini</span>
@@ -260,7 +298,7 @@ export const CashierAnalyticsPage: React.FC = () => {
             {/* Kasir Showroom */}
             <Card
               onClick={() => setDesk('SHOWROOM')}
-              className="rounded-[14px] bg-white border border-zinc-200/80 shadow-xs flex flex-col justify-between cursor-pointer hover:border-blue-400 hover:shadow-md transition-all group"
+              className="rounded-lg bg-white border border-zinc-200/80 shadow-xs flex flex-col justify-between cursor-pointer hover:border-blue-400 hover:shadow-md transition-all group"
             >
               <CardHeader className="p-4 pb-2">
                 <div className="flex items-center justify-between">
@@ -296,7 +334,7 @@ export const CashierAnalyticsPage: React.FC = () => {
             {/* Kasir Bengkel */}
             <Card
               onClick={() => setDesk('WORKSHOP')}
-              className="rounded-[14px] bg-white border border-zinc-200/80 shadow-xs flex flex-col justify-between cursor-pointer hover:border-amber-400 hover:shadow-md transition-all group"
+              className="rounded-lg bg-white border border-zinc-200/80 shadow-xs flex flex-col justify-between cursor-pointer hover:border-amber-400 hover:shadow-md transition-all group"
             >
               <CardHeader className="p-4 pb-2">
                 <div className="flex items-center justify-between">
@@ -332,7 +370,7 @@ export const CashierAnalyticsPage: React.FC = () => {
             {/* Kasir Sparepart */}
             <Card
               onClick={() => setDesk('SPARE_PARTS')}
-              className="rounded-[14px] bg-white border border-zinc-200/80 shadow-xs flex flex-col justify-between cursor-pointer hover:border-emerald-400 hover:shadow-md transition-all group"
+              className="rounded-lg bg-white border border-zinc-200/80 shadow-xs flex flex-col justify-between cursor-pointer hover:border-emerald-400 hover:shadow-md transition-all group"
             >
               <CardHeader className="p-4 pb-2">
                 <div className="flex items-center justify-between">
@@ -368,7 +406,7 @@ export const CashierAnalyticsPage: React.FC = () => {
             {/* Aplikasi Leasing */}
             <Card
               onClick={() => setDesk('LEASING')}
-              className="rounded-[14px] bg-white border border-zinc-200/80 shadow-xs flex flex-col justify-between cursor-pointer hover:border-indigo-400 hover:shadow-md transition-all group"
+              className="rounded-lg bg-white border border-zinc-200/80 shadow-xs flex flex-col justify-between cursor-pointer hover:border-indigo-400 hover:shadow-md transition-all group"
             >
               <CardHeader className="p-4 pb-2">
                 <div className="flex items-center justify-between">
@@ -403,7 +441,7 @@ export const CashierAnalyticsPage: React.FC = () => {
           </div>
 
           {/* Distribusi Metode Pembayaran Kasir Hari Ini */}
-          <Card className="rounded-[14px] bg-white border border-zinc-200/80 shadow-xs">
+          <Card className="rounded-lg bg-white border border-zinc-200/80 shadow-xs">
             <CardHeader className="p-4 pb-2">
               <CardTitle className="text-sm font-heading font-bold text-zinc-900 flex items-center gap-2">
                 <CreditCard className="w-4 h-4 text-zinc-700" />
@@ -484,7 +522,7 @@ export const CashierAnalyticsPage: React.FC = () => {
           </Card>
 
           {/* Transaksi Kasir Terkini Hari Ini */}
-          <Card className="rounded-[14px] bg-white border border-zinc-200/80 shadow-xs overflow-hidden">
+          <Card className="rounded-lg bg-white border border-zinc-200/80 shadow-xs overflow-hidden">
             <CardHeader className="p-4 pb-2 border-b border-zinc-100 flex flex-row items-center justify-between">
               <div>
                 <CardTitle className="text-sm font-heading font-bold text-zinc-900 flex items-center gap-2">
@@ -588,7 +626,7 @@ export const CashierAnalyticsPage: React.FC = () => {
         <div className="space-y-5">
           {/* 3 Kartu Metrik Spesifik Sub-Kasir */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
-            <Card className="rounded-[14px] bg-white border border-zinc-200/80 shadow-xs">
+            <Card className="rounded-lg bg-white border border-zinc-200/80 shadow-xs">
               <CardContent className="p-4">
                 <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-500 block">
                   Kas Masuk Hari Ini
@@ -602,7 +640,7 @@ export const CashierAnalyticsPage: React.FC = () => {
               </CardContent>
             </Card>
 
-            <Card className="rounded-[14px] bg-white border border-zinc-200/80 shadow-xs">
+            <Card className="rounded-lg bg-white border border-zinc-200/80 shadow-xs">
               <CardContent className="p-4">
                 <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-500 block">
                   Volume Transaksi Hari Ini
@@ -616,7 +654,7 @@ export const CashierAnalyticsPage: React.FC = () => {
               </CardContent>
             </Card>
 
-            <Card className="rounded-[14px] bg-white border border-zinc-200/80 shadow-xs">
+            <Card className="rounded-lg bg-white border border-zinc-200/80 shadow-xs">
               <CardContent className="p-4">
                 <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-500 block">
                   Antrean Verifikasi Loket
@@ -632,7 +670,7 @@ export const CashierAnalyticsPage: React.FC = () => {
           </div>
 
           {/* Tabel Detail Arus Setoran Loket */}
-          <Card className="rounded-[14px] bg-white border border-zinc-200/80 shadow-xs overflow-hidden">
+          <Card className="rounded-lg bg-white border border-zinc-200/80 shadow-xs overflow-hidden">
             <CardHeader className="p-4 pb-2 border-b border-zinc-100 flex flex-row items-center justify-between">
               <div>
                 <CardTitle className="text-sm font-heading font-bold text-zinc-900 flex items-center gap-2">
@@ -737,7 +775,7 @@ export const CashierAnalyticsPage: React.FC = () => {
         <div className="space-y-5">
           {/* 3 Kartu Metrik Leasing */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
-            <Card className="rounded-[14px] bg-white border border-zinc-200/80 shadow-xs">
+            <Card className="rounded-lg bg-white border border-zinc-200/80 shadow-xs">
               <CardContent className="p-4">
                 <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-500 block">
                   Dana Pokok Cair Hari Ini
@@ -749,7 +787,7 @@ export const CashierAnalyticsPage: React.FC = () => {
               </CardContent>
             </Card>
 
-            <Card className="rounded-[14px] bg-white border border-zinc-200/80 shadow-xs">
+            <Card className="rounded-lg bg-white border border-zinc-200/80 shadow-xs">
               <CardContent className="p-4">
                 <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-500 block">
                   Aplikasi Aktif (In Progress)
@@ -761,7 +799,7 @@ export const CashierAnalyticsPage: React.FC = () => {
               </CardContent>
             </Card>
 
-            <Card className="rounded-[14px] bg-white border border-zinc-200/80 shadow-xs">
+            <Card className="rounded-lg bg-white border border-zinc-200/80 shadow-xs">
               <CardContent className="p-4">
                 <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-500 block">
                   Mitra Leasing Terdaftar
@@ -775,7 +813,7 @@ export const CashierAnalyticsPage: React.FC = () => {
           </div>
 
           {/* Tabel Rincian Aplikasi Leasing Terkini */}
-          <Card className="rounded-[14px] bg-white border border-zinc-200/80 shadow-xs overflow-hidden">
+          <Card className="rounded-lg bg-white border border-zinc-200/80 shadow-xs overflow-hidden">
             <CardHeader className="p-4 pb-2 border-b border-zinc-100 flex flex-row items-center justify-between">
               <div>
                 <CardTitle className="text-sm font-heading font-bold text-zinc-900 flex items-center gap-2">

@@ -6,6 +6,7 @@ import { useToast } from '../../../context/ToastContext';
 import { WorkOrderItem, SparePartItem, MechanicItem } from '../../../types/workshop';
 import { Button } from '../../../components/ui/button';
 import { Input } from '../../../components/ui/input';
+import { NumericInput } from '../../../components/ui/numeric-input';
 import { Textarea } from '../../../components/ui/textarea';
 import { Badge } from '../../../components/ui/badge';
 import { Card } from '../../../components/ui/card';
@@ -325,10 +326,10 @@ export const VehicleInspectionEstimationPage: React.FC = () => {
   const licensePlate = workOrder.display_license_plate || workOrder.external_license_plate || '-';
 
   return (
-    <div className="workshop-modular-ui space-y-6 font-sans max-w-6xl mx-auto pb-16">
+    <div className="space-y-6 font-sans max-w-6xl mx-auto pb-16">
       <div className="flex items-center justify-between border-b border-border/70 pb-3 gap-2">
         <div className="flex items-center gap-2">
-          <Button asChild variant="ghost" size="sm" className="rounded-[10px] text-xs h-8 text-muted-foreground hover:text-foreground">
+          <Button asChild variant="ghost" size="sm" className="rounded-sm text-xs h-8 text-muted-foreground hover:text-foreground">
             <Link to="/dashboard/workshop/orders">
               <ArrowLeft className="w-4 h-4 mr-1.5" />
               Kembali ke SPK Servis
@@ -342,14 +343,14 @@ export const VehicleInspectionEstimationPage: React.FC = () => {
       </div>
 
       {isLocked && (
-        <div className="p-3.5 rounded-[12px] bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-center justify-between gap-3">
+        <div className="p-3.5 rounded-md bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <Lock className="w-4 h-4 text-amber-700 shrink-0" />
             <span>
               SPK berstatus <strong>{workOrder.status}</strong> (mode baca saja). Penambahan part susulan dapat dilakukan dari menu titik tiga pada tabel Operasional SPK.
             </span>
           </div>
-          <Button asChild size="sm" variant="outline" className="h-7 text-[11px] rounded-[8px] shrink-0">
+          <Button asChild size="sm" variant="outline" className="h-7 text-[11px] rounded-xs shrink-0">
             <Link to={`/dashboard/workshop/invoices/${workOrder.id}`} target="_blank">
               <Printer className="w-3.5 h-3.5 mr-1" />
               Lihat Dokumen
@@ -358,10 +359,10 @@ export const VehicleInspectionEstimationPage: React.FC = () => {
         </div>
       )}
 
-      <div className="p-4 rounded-[16px] bg-card border border-border/80 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="p-4 rounded-xl bg-card border border-border/80 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="space-y-1">
           <div className="flex items-center gap-2 flex-wrap">
-            <h1 className="ws-title font-bold text-foreground">{vehicleName}</h1>
+            <h1 className="text-xl font-bold text-foreground">{vehicleName}</h1>
             <span className="font-mono font-bold px-2 py-0.5 rounded bg-neutral-200 text-neutral-900 text-xs">
               {licensePlate}
             </span>
@@ -378,7 +379,7 @@ export const VehicleInspectionEstimationPage: React.FC = () => {
         </div>
 
         {isWarranty && (
-          <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] bg-emerald-50 text-emerald-900 border border-emerald-200 text-xs font-semibold shrink-0">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm bg-emerald-50 text-emerald-900 border border-emerald-200 text-xs font-semibold shrink-0">
             <ShieldCheck className="w-4 h-4 text-emerald-600" />
             Garansi Showroom 1 Thn (Subsidi Jasa)
           </div>
@@ -387,7 +388,7 @@ export const VehicleInspectionEstimationPage: React.FC = () => {
 
       <form onSubmit={handleStartWork} className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
         <div className="lg:col-span-2 space-y-6">
-          <div className="p-5 rounded-[16px] bg-card border border-border/80 shadow-xs space-y-4">
+          <div className="p-5 rounded-xl bg-card border border-border/80 shadow-xs space-y-4">
             <div className="flex items-center justify-between border-b border-border/60 pb-2">
               <div className="flex items-center gap-2 text-foreground font-bold text-sm">
                 <Users className="w-4 h-4 text-primary" />
@@ -412,7 +413,7 @@ export const VehicleInspectionEstimationPage: React.FC = () => {
                       type="button"
                       disabled={isLocked}
                       onClick={() => toggleMechanic(m.id)}
-                      className={`flex items-center justify-between px-3 py-2 rounded-[10px] border text-left text-xs transition-colors ${
+                      className={`flex items-center justify-between px-3 py-2 rounded-sm border text-left text-xs transition-colors ${
                         isSelected
                           ? 'border-primary bg-primary/5 text-foreground font-semibold'
                           : 'border-border bg-background hover:bg-muted/40 text-muted-foreground'
@@ -456,12 +457,11 @@ export const VehicleInspectionEstimationPage: React.FC = () => {
                 <Label className="font-semibold text-foreground block mb-1 text-xs">
                   Odometer Aktual (KM) *
                 </Label>
-                <Input
-                  type="number"
+                <NumericInput
                   disabled={isLocked}
                   value={odometerKm}
-                  onChange={(e) => setOdometerKm(Number(e.target.value))}
-                  className="h-9 text-xs rounded-[10px] font-mono font-semibold"
+                  onValueChange={(val) => setOdometerKm(Number(val) || 0)}
+                  className="font-semibold"
                   required
                 />
               </div>
@@ -470,12 +470,11 @@ export const VehicleInspectionEstimationPage: React.FC = () => {
                 <Label className="font-semibold text-foreground block mb-1 text-xs">
                   Biaya Jasa Servis (Rp) *
                 </Label>
-                <Input
-                  type="number"
+                <NumericInput
                   disabled={isLocked}
                   value={laborCost}
-                  onChange={(e) => setLaborCost(Number(e.target.value))}
-                  className="h-9 text-xs rounded-[10px] font-mono font-bold"
+                  onValueChange={(val) => setLaborCost(Number(val) || 0)}
+                  className="font-bold"
                   required
                 />
               </div>
@@ -492,7 +491,7 @@ export const VehicleInspectionEstimationPage: React.FC = () => {
                   value={diagnosticResult}
                   onChange={(e) => setDiagnosticResult(e.target.value)}
                   placeholder="cth: Oli pekat, filter oli kotor, kampas rem depan tipis."
-                  className="text-xs rounded-[10px] resize-none"
+                  className="text-xs rounded-sm resize-none"
                 />
               </div>
               <div>
@@ -505,13 +504,13 @@ export const VehicleInspectionEstimationPage: React.FC = () => {
                   value={mechanicNotes}
                   onChange={(e) => setMechanicNotes(e.target.value)}
                   placeholder="cth: Customer tunda ganti kampas rem."
-                  className="text-xs rounded-[10px] resize-none"
+                  className="text-xs rounded-sm resize-none"
                 />
               </div>
             </div>
           </div>
 
-          <div className="p-5 rounded-[16px] bg-card border border-border/80 shadow-xs space-y-3.5">
+          <div className="p-5 rounded-xl bg-card border border-border/80 shadow-xs space-y-3.5">
             <div className="flex items-center justify-between border-b border-border/60 pb-2">
               <div className="flex items-center gap-2 text-foreground font-bold text-sm">
                 <CheckSquare className="w-4 h-4 text-primary" />
@@ -528,11 +527,11 @@ export const VehicleInspectionEstimationPage: React.FC = () => {
                 value={partSearch}
                 onChange={(e) => setPartSearch(e.target.value)}
                 placeholder="Cari nama atau kode sparepart..."
-                className="pl-9 h-9 text-xs rounded-[10px]"
+                className="pl-9 h-9 text-xs rounded-sm"
               />
             </div>
 
-            <div className="border border-border/70 rounded-[12px] divide-y divide-border/60 max-h-72 overflow-y-auto bg-muted/10">
+            <div className="border border-border/70 rounded-md divide-y divide-border/60 max-h-72 overflow-y-auto bg-muted/10">
               {filteredParts.length === 0 ? (
                 <div className="p-6 text-center text-xs text-muted-foreground">
                   Tidak ditemukan suku cadang dengan kata kunci &ldquo;{partSearch}&rdquo;.
@@ -598,14 +597,14 @@ export const VehicleInspectionEstimationPage: React.FC = () => {
                         </Badge>
 
                         {isChecked && (
-                          <div className="flex items-center border border-border rounded-[8px] bg-background p-0.5 shadow-xs">
+                          <div className="flex items-center border border-border rounded-xs bg-background p-0.5 shadow-xs">
                             <Button
                               type="button"
                               variant="ghost"
                               size="icon"
                               disabled={isLocked}
                               onClick={() => updateQuantity(part.id, -1, maxAllowedStock)}
-                              className="h-6 w-6 rounded-[6px]"
+                              className="h-6 w-6 rounded-xs"
                             >
                               <Minus className="h-3 w-3" />
                             </Button>
@@ -618,7 +617,7 @@ export const VehicleInspectionEstimationPage: React.FC = () => {
                               size="icon"
                               disabled={isLocked || qty >= maxAllowedStock}
                               onClick={() => updateQuantity(part.id, 1, maxAllowedStock)}
-                              className="h-6 w-6 rounded-[6px]"
+                              className="h-6 w-6 rounded-xs"
                             >
                               <Plus className="h-3 w-3" />
                             </Button>
@@ -632,7 +631,7 @@ export const VehicleInspectionEstimationPage: React.FC = () => {
             </div>
           </div>
 
-          <div className="p-5 rounded-[16px] bg-card border border-border/80 shadow-xs space-y-3.5">
+          <div className="p-5 rounded-xl bg-card border border-border/80 shadow-xs space-y-3.5">
             <div className="flex items-center gap-2 text-foreground font-bold text-sm border-b border-border/60 pb-2">
               <ClipboardList className="w-4 h-4 text-primary" />
               <span>3. Checklist Kondisi Mobil Keseluruhan</span>
@@ -651,7 +650,7 @@ export const VehicleInspectionEstimationPage: React.FC = () => {
                       type="button"
                       disabled={isLocked}
                       onClick={() => updateChecklistCondition(item.id, 'OK')}
-                      className={`px-2.5 py-1 rounded-[6px] text-[11px] font-semibold transition-colors ${
+                      className={`px-2.5 py-1 rounded-xs text-[11px] font-semibold transition-colors ${
                         item.condition === 'OK'
                           ? 'bg-emerald-600 text-white'
                           : 'bg-muted text-muted-foreground hover:bg-muted/80'
@@ -663,7 +662,7 @@ export const VehicleInspectionEstimationPage: React.FC = () => {
                       type="button"
                       disabled={isLocked}
                       onClick={() => updateChecklistCondition(item.id, 'SERVICE')}
-                      className={`px-2.5 py-1 rounded-[6px] text-[11px] font-semibold transition-colors ${
+                      className={`px-2.5 py-1 rounded-xs text-[11px] font-semibold transition-colors ${
                         item.condition === 'SERVICE'
                           ? 'bg-amber-500 text-white'
                           : 'bg-muted text-muted-foreground hover:bg-muted/80'
@@ -675,7 +674,7 @@ export const VehicleInspectionEstimationPage: React.FC = () => {
                       type="button"
                       disabled={isLocked}
                       onClick={() => updateChecklistCondition(item.id, 'REPLACE')}
-                      className={`px-2.5 py-1 rounded-[6px] text-[11px] font-semibold transition-colors ${
+                      className={`px-2.5 py-1 rounded-xs text-[11px] font-semibold transition-colors ${
                         item.condition === 'REPLACE'
                           ? 'bg-rose-600 text-white'
                           : 'bg-muted text-muted-foreground hover:bg-muted/80'
@@ -691,7 +690,7 @@ export const VehicleInspectionEstimationPage: React.FC = () => {
         </div>
 
         <div className="space-y-4 lg:sticky lg:top-6">
-          <Card className="p-5 rounded-[16px] bg-card border border-border/80 shadow-xs space-y-4 text-xs">
+          <Card className="p-5 rounded-xl bg-card border border-border/80 shadow-xs space-y-4 text-xs">
             <div className="border-b border-border/60 pb-2">
               <h3 className="font-bold text-sm text-foreground">Ringkasan Estimasi SPK</h3>
             </div>
@@ -711,7 +710,7 @@ export const VehicleInspectionEstimationPage: React.FC = () => {
               </div>
 
               {warrantyDiscount > 0 && (
-                <div className="flex justify-between text-emerald-700 bg-emerald-50 p-2 rounded-[8px] font-semibold">
+                <div className="flex justify-between text-emerald-700 bg-emerald-50 p-2 rounded-xs font-semibold">
                   <span>Subsidi Jasa Garansi:</span>
                   <span>- {formatCurrency(warrantyDiscount)}</span>
                 </div>
@@ -732,7 +731,7 @@ export const VehicleInspectionEstimationPage: React.FC = () => {
                   variant="outline"
                   onClick={() => setIsSaveModalOpen(true)}
                   disabled={saveEstimationMutation.isPending || confirmAndStartMutation.isPending}
-                  className="w-full h-10 rounded-[10px] text-xs font-semibold"
+                  className="w-full h-10 rounded-sm text-xs font-semibold"
                 >
                   <Save className="w-3.5 h-3.5 mr-1.5" />
                   Simpan Estimasi
@@ -741,7 +740,7 @@ export const VehicleInspectionEstimationPage: React.FC = () => {
                 <Button
                   type="submit"
                   disabled={confirmAndStartMutation.isPending || saveEstimationMutation.isPending || cancelMutation.isPending}
-                  className="w-full h-10 rounded-[10px] text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow"
+                  className="w-full h-10 rounded-sm text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow"
                 >
                   <CheckCircle2 className="w-4 h-4 mr-1.5" />
                   {confirmAndStartMutation.isPending ? 'Memproses...' : 'Confirm & Mulai Pengerjaan'}
@@ -752,7 +751,7 @@ export const VehicleInspectionEstimationPage: React.FC = () => {
                   variant="ghost"
                   onClick={() => setIsCancelConfirmOpen(true)}
                   disabled={cancelMutation.isPending || confirmAndStartMutation.isPending}
-                  className="w-full h-9 rounded-[10px] text-xs text-rose-600 hover:text-rose-700 hover:bg-rose-50"
+                  className="w-full h-9 rounded-sm text-xs text-rose-600 hover:text-rose-700 hover:bg-rose-50"
                 >
                   <XCircle className="w-3.5 h-3.5 mr-1.5" />
                   Batalkan SPK
@@ -765,7 +764,7 @@ export const VehicleInspectionEstimationPage: React.FC = () => {
 
       {/* Modal Simpan Estimasi (2 Opsi: Dengan Print / Tanpa Print) */}
       <Dialog open={isSaveModalOpen} onOpenChange={setIsSaveModalOpen}>
-        <DialogContent className="max-w-sm rounded-[14px] p-5 font-sans">
+        <DialogContent className="max-w-sm rounded-lg p-5 font-sans">
           <DialogHeader>
             <DialogTitle className="text-base font-bold">Simpan Perubahan Estimasi</DialogTitle>
             <DialogDescription className="text-xs">
@@ -778,7 +777,7 @@ export const VehicleInspectionEstimationPage: React.FC = () => {
               type="button"
               disabled={saveEstimationMutation.isPending}
               onClick={() => saveEstimationMutation.mutate({ payload: getPayload(), openPrint: true })}
-              className="w-full h-10 rounded-[10px] text-xs font-semibold"
+              className="w-full h-10 rounded-sm text-xs font-semibold"
             >
               <Printer className="w-4 h-4 mr-1.5" />
               {saveEstimationMutation.isPending ? 'Menyimpan...' : 'Simpan & Print Estimasi'}
@@ -789,7 +788,7 @@ export const VehicleInspectionEstimationPage: React.FC = () => {
               variant="outline"
               disabled={saveEstimationMutation.isPending}
               onClick={() => saveEstimationMutation.mutate({ payload: getPayload(), openPrint: false })}
-              className="w-full h-10 rounded-[10px] text-xs font-semibold"
+              className="w-full h-10 rounded-sm text-xs font-semibold"
             >
               <Save className="w-4 h-4 mr-1.5" />
               Simpan Tanpa Print
@@ -800,7 +799,7 @@ export const VehicleInspectionEstimationPage: React.FC = () => {
 
       {/* Modal Pembatalan SPK */}
       <Dialog open={isCancelConfirmOpen} onOpenChange={setIsCancelConfirmOpen}>
-        <DialogContent className="max-w-sm rounded-[14px]">
+        <DialogContent className="max-w-sm rounded-lg">
           <DialogHeader>
             <DialogTitle className="text-base font-bold">Batalkan SPK Servis?</DialogTitle>
             <DialogDescription className="text-xs">

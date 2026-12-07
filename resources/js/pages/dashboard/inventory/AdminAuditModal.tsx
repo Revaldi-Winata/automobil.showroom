@@ -72,7 +72,7 @@ export const AdminAuditModal: React.FC<AdminAuditModalProps> = ({
   return (
     <>
       <Dialog open={open} onOpenChange={handleModalCloseAttempt}>
-      <DialogContent className="max-w-md max-h-[85vh] overflow-y-auto bg-white border-border/80 rounded-[14px] p-5 shadow-xl">
+      <DialogContent className="max-w-md max-h-[85vh] overflow-y-auto bg-white border-border/80 rounded-lg p-5 shadow-xl">
         <DialogHeader>
           <div className="flex items-center gap-2 mb-1">
             <Badge variant="outline" className="font-mono text-[10px] uppercase select-text">
@@ -83,7 +83,7 @@ export const AdminAuditModal: React.FC<AdminAuditModalProps> = ({
             <FileCheck className="h-5 w-5 text-emerald-600" />
             Verifikasi Dokumen #{procurement.ticketNumber}
           </DialogTitle>
-          <p className="text-xs text-zinc-500">
+          <p className="text-xs text-muted-foreground">
             Unit: {procurement.brandName} {procurement.modelName} ({procurement.vin})
           </p>
         </DialogHeader>
@@ -101,7 +101,7 @@ export const AdminAuditModal: React.FC<AdminAuditModalProps> = ({
               value={result}
               onValueChange={(val) => setResult(val as AdminCheckResult)}
             >
-              <SelectTrigger className="h-9 text-xs rounded-[8px] mt-1 bg-white dark:bg-zinc-900">
+              <SelectTrigger className="mt-1">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -118,14 +118,14 @@ export const AdminAuditModal: React.FC<AdminAuditModalProps> = ({
               rows={4}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              className="text-xs rounded-[8px] mt-1 bg-white dark:bg-zinc-900"
+              className="mt-1"
               placeholder="Jelaskan kondisi berkas, status BPKB, masa pajak, dan keabsahan identitas..."
               required
             />
           </div>
 
-          <div className="p-3 rounded-[12px] bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-[11px] text-zinc-600 dark:text-zinc-400 flex items-start gap-2">
-            <ShieldCheck className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
+          <div className="p-3 rounded-lg bg-stone-50 border border-stone-200 text-xs text-muted-foreground flex items-start gap-2">
+            <ShieldCheck className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" strokeWidth={1.75} />
             <span>
               Pencatatan ini terekam permanen dalam audit trail verifikasi sistem dengan identitas akun Anda sebagai verifikator kantor.
             </span>
@@ -136,7 +136,6 @@ export const AdminAuditModal: React.FC<AdminAuditModalProps> = ({
               type="button"
               variant="outline"
               onClick={() => handleModalCloseAttempt(false)}
-              className="rounded-lg h-9 text-xs"
             >
               Batal
             </Button>
@@ -153,7 +152,7 @@ export const AdminAuditModal: React.FC<AdminAuditModalProps> = ({
     </Dialog>
 
     <Dialog open={confirmDiscardOpen} onOpenChange={setConfirmDiscardOpen}>
-      <DialogContent className="max-w-sm bg-white border border-border/80 rounded-[14px] p-5 shadow-2xl">
+      <DialogContent className="max-w-sm bg-white border border-border/80 rounded-lg p-5 shadow-2xl">
         <DialogHeader>
           <DialogTitle className="text-base font-bold text-zinc-900">Batalkan Verifikasi Berkas?</DialogTitle>
           <p className="text-xs text-muted-foreground pt-1">

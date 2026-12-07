@@ -12,28 +12,22 @@ import {
   DropdownMenuSeparator,
 } from '../ui/dropdown-menu';
 import { Button } from '../ui/button';
-import { WhatsAppShareModal } from './WhatsAppShareModal';
-import { InstantLoanCalculatorModal } from './InstantLoanCalculatorModal';
-import { WindowSpecSheetModal } from './WindowSpecSheetModal';
 import { crmApi } from '../../services/api';
 import { useToast } from '../../context/ToastContext';
+import { generateShowroomGuestWaLink } from '../../utils/whatsapp';
 import {
   Phone,
-  DollarSign,
-  FileText,
-  Clock,
-  MoreVertical,
-  UserCheck,
-  Globe,
-  Bot,
-  UserPlus,
-  Share2,
   Car,
-  Calculator,
-  Printer,
-  Eye,
-  RefreshCw,
+  MoreHorizontal,
   Flame,
+  Eye,
+  EyeOff,
+  Calendar,
+  FileText,
+  BookmarkCheck,
+  ClipboardList,
+  Ban,
+  MessageCircle,
 } from 'lucide-react';
 
 interface ProspectCardProps {
@@ -41,65 +35,62 @@ interface ProspectCardProps {
   onSelect: (lead: Lead) => void;
   onMoveStage: (leadId: number, targetStatus: LeadStatus) => void;
   onRoundRobinAssign?: (leadId: number) => void;
+  onOpenTestDrive?: (lead: Lead) => void;
+  onOpenQuotation?: (lead: Lead) => void;
+  onOpenBooking?: (lead: Lead) => void;
+  onOpenSalesOrder?: (lead: Lead) => void;
   isDragging?: boolean;
   onDragStart?: (e: React.DragEvent, lead: Lead) => void;
 }
-
-const ALL_STAGES: LeadStatus[] = [
-  'LEAD',
-  'INQUIRY',
-  'CONTACTED',
-  'INTERESTED',
-  'NEGOTIATION',
-  'BOOKING',
-  'SOLD',
-  'LOST',
-];
 
 export const ProspectCard: React.FC<ProspectCardProps> = ({
   lead,
   onSelect,
   onMoveStage,
   onRoundRobinAssign,
+  onOpenTestDrive,
+  onOpenQuotation,
+  onOpenBooking,
+  onOpenSalesOrder,
   isDragging,
   onDragStart,
 }) => {
   const { t, language } = useLanguage();
   const { toast } = useToast();
 
-  // Modals state
-  const [waModalOpen, setWaModalOpen] = useState(false);
-  const [loanModalOpen, setLoanModalOpen] = useState(false);
-  const [specModalOpen, setSpecModalOpen] = useState(false);
-
-  // Phone unmasking state
-  const [displayedPhone, setDisplayedPhone] = useState(lead.customer?.phone || '-');
-  const [isRevealingPhone, setIsRevealingPhone] = useState(false);
+  const [unmaskedPhone, setUnmaskedPhone] = useState<string | null>(null);
   const [isRevealed, setIsRevealed] = useState(false);
+  const [isRevealingPhone, setIsRevealingPhone] = useState(false);
 
-  useEffect(() => {
-    setDisplayedPhone(lead.customer?.phone || '-');
-    setIsRevealed(false);
-  }, [lead.customer?.phone]);
+  const rawPhone = lead.customer?.phone || '-';
+  const maskedPhone =
+    rawPhone === '-'
+      ? '-'
+      : rawPhone.includes('****')
+      ? rawPhone
+      : rawPhone.length >= 8
+      ? rawPhone.slice(0, 4) + '****' + rawPhone.slice(-4)
+      : rawPhone.length >= 5
+      ? rawPhone.slice(0, 2) + '****' + rawPhone.slice(-2)
+      : '****';
 
-  const isMasked = !isRevealed && Boolean(
-    lead.is_masked ?? (lead as any).isMasked ?? lead.customer?.isMasked ?? (lead.customer as any)?.is_masked ?? displayedPhone.includes('****')
-  );
+  const displayedPhone = isRevealed && unmaskedPhone ? unmaskedPhone : maskedPhone;
 
-  const formatCurrency = (val?: number | string | null) => {
-    if (!val) return '-';
-    const num = Number(val);
+  const formatPrice = (price?: number | string | null) => {
+    if (!price) return '-';
+    const num = Number(price);
     if (isNaN(num) || num === 0) return '-';
-    if (language === 'id') {
-      return `Rp ${(num / 1_000_000).toLocaleString('id-ID')} Jt`;
+    if (num >= 1_000_000_000) {
+      return `Rp ${(num / 1_000_000_000).toFixed(1)} M`;
     }
-    return `$${(num / 1_000).toLocaleString('en-US')}k`;
+    return `Rp ${(num / 1_000_000).toLocaleString('id-ID')} Jt`;
   };
 
-  const formatDate = (dateStr: string) => {
+  const formatDate = (dateStr?: string) => {
+    if (!dateStr) return '-';
     try {
       const d = new Date(dateStr);
-      return d.toLocaleDateString(language === 'id' ? 'id-ID' : 'en-US', {
+      return d.toLocaleDateString('id-ID', {
         month: 'short',
         day: 'numeric',
       });
@@ -108,40 +99,73 @@ export const ProspectCard: React.FC<ProspectCardProps> = ({
     }
   };
 
-  const getSourceIcon = (source: LeadSource) => {
-    switch (source) {
-      case 'WALK_IN':
-        return <UserPlus className="h-3 w-3 text-emerald-600" />;
-      case 'WEBSITE_CATALOG':
-        return <Globe className="h-3 w-3 text-blue-500" />;
-      case 'AI_ASSISTANT':
-        return <Bot className="h-3 w-3 text-purple-500" />;
-      case 'WHATSAPP_INQUIRY':
-        return <Share2 className="h-3 w-3 text-emerald-500" />;
-      case 'PHONE_INQUIRY':
-        return <Phone className="h-3 w-3 text-amber-500" />;
-      case 'REFERRAL':
-        return <UserCheck className="h-3 w-3 text-indigo-500" />;
-      default:
-        return <UserPlus className="h-3 w-3" />;
-    }
-  };
-
-  const handleRevealContact = async (e: React.MouseEvent) => {
+  // Toggle buka / tutup kontak (UU PDP compliance)
+  const handleToggleContact = async (e: React.MouseEvent) => {
     e.stopPropagation();
+    if (isRevealed) {
+      setIsRevealed(false);
+      return;
+    }
+    if (unmaskedPhone) {
+      setIsRevealed(true);
+      return;
+    }
     setIsRevealingPhone(true);
     try {
       const res = await crmApi.revealContact(lead.id);
-      if (res.data?.phone) {
-        setDisplayedPhone(res.data.phone);
+      const unmasked = res.data?.unmaskedPhone || res.data?.phone;
+      if (unmasked) {
+        setUnmaskedPhone(unmasked);
         setIsRevealed(true);
-        toast.success(t('crm.card.revealContactSuccess'));
+        toast.success('Nomor kontak konsumen berhasil dibuka.');
       }
-    } catch {
-      toast.error(t('crm.card.revealContactError'));
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || 'Anda tidak memiliki otorisasi untuk membuka sensor kontak.');
     } finally {
       setIsRevealingPhone(false);
     }
+  };
+
+  // WhatsApp 1-click bridge with auto-unmasking
+  const handleWhatsAppClick = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    let phoneToUse = unmaskedPhone || rawPhone;
+
+    if (!isRevealed || !unmaskedPhone) {
+      setIsRevealingPhone(true);
+      try {
+        const res = await crmApi.revealContact(lead.id);
+        const unmasked = res.data?.unmaskedPhone || res.data?.phone;
+        if (unmasked) {
+          phoneToUse = unmasked;
+          setUnmaskedPhone(unmasked);
+          setIsRevealed(true);
+          toast.success('Nomor kontak konsumen berhasil dibuka.');
+        } else {
+          toast.error('Gagal mendapatkan nomor kontak.');
+          return;
+        }
+      } catch (err: any) {
+        toast.error(err.response?.data?.message || 'Anda tidak memiliki otorisasi untuk membuka sensor kontak.');
+        return;
+      } finally {
+        setIsRevealingPhone(false);
+      }
+    }
+
+    if (!phoneToUse || phoneToUse.includes('****') || phoneToUse === '-') {
+      toast.error('Nomor telepon tidak valid.');
+      return;
+    }
+
+    const guestName = lead.customer?.fullName || 'Bapak/Ibu';
+    const salesName = lead.assignedSales?.fullName || 'Sales AutoDealer';
+    const vehicleTitle = lead.interestedVehicle
+      ? `${lead.interestedVehicle.variant?.model?.brand?.name || ''} ${lead.interestedVehicle.variant?.model?.name || ''} ${lead.interestedVehicle.manufactureYear || ''}`.trim()
+      : undefined;
+
+    const waUrl = generateShowroomGuestWaLink(phoneToUse, guestName, salesName, vehicleTitle);
+    window.open(waUrl, '_blank', 'noopener,noreferrer');
   };
 
   const handleDragStart = (e: React.DragEvent) => {
@@ -153,259 +177,196 @@ export const ProspectCard: React.FC<ProspectCardProps> = ({
   };
 
   const vehicle = lead.interestedVehicle;
-  const isOnline =
-    lead.source === 'WEBSITE_CATALOG' ||
-    lead.source === 'AI_ASSISTANT' ||
-    lead.source === 'WHATSAPP_INQUIRY' ||
-    lead.source === 'SOCIAL_MEDIA';
+  const vehicleTitle = vehicle
+    ? `${vehicle.variant?.model?.brand?.name || ''} ${vehicle.variant?.model?.name || ''} ${vehicle.variant?.name || ''}`.trim()
+    : null;
 
   return (
-    <>
-      <div
-        draggable
-        onDragStart={handleDragStart}
-        onClick={() => onSelect(lead)}
-        className={`group relative rounded-[16px] bg-card/95 border border-border/70 p-3.5 shadow-sm hover:shadow-md transition-all duration-200 cursor-pointer select-none space-y-2.5 hover:border-primary/50 active:scale-[0.99] ${
-          isDragging ? 'opacity-40 border-dashed border-primary' : ''
-        }`}
-      >
-        {/* Top Badges Row: Lead Code, Source Channel, Priority Score */}
-        <div className="flex items-center justify-between gap-1 text-[10px]">
-          <div className="flex items-center gap-1.5 min-w-0">
-            <span className="font-mono text-[10px] font-bold text-muted-foreground bg-muted/50 px-1.5 py-0.5 rounded-[6px] border border-border/40">
-              {lead.leadCode || `#LEAD-${lead.id}`}
-            </span>
-
-            <Badge
-              variant="outline"
-              className={`text-[9px] px-1.5 py-0.2 rounded-[6px] border flex items-center gap-1 font-medium ${
-                isOnline
-                  ? 'border-blue-500/30 bg-blue-500/5 text-blue-600'
-                  : 'border-emerald-500/30 bg-emerald-500/5 text-emerald-600'
-              }`}
-            >
-              {getSourceIcon(lead.source)}
-              <span className="truncate max-w-[80px]">{t(`crm.source.${lead.source}`)}</span>
-            </Badge>
-          </div>
-
-          <div className="flex items-center gap-1">
-            {lead.priorityScore && lead.priorityScore >= 3 && (
-              <Badge className="bg-rose-500/10 text-rose-600 hover:bg-rose-500/15 border-rose-500/20 text-[9px] px-1.5 py-0 rounded-[6px] font-mono flex items-center gap-0.5">
-                <Flame className="h-2.5 w-2.5 fill-rose-500" /> Hot Deal
-              </Badge>
-            )}
-
-            {/* Quick Stage Move Dropdown */}
-            <div onClick={(e) => e.stopPropagation()}>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="h-6 w-6 p-0 rounded-[6px] text-muted-foreground hover:text-foreground opacity-60 group-hover:opacity-100 transition-opacity"
-                    aria-label={t('crm.card.moveStage')}
-                  >
-                    <MoreVertical className="h-3 w-3" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-52 rounded-[14px] p-1.5 shadow-lg">
-                  <DropdownMenuLabel className="text-[10px] font-mono uppercase text-muted-foreground px-2 py-1">
-                    {t('crm.card.moveStage')}
-                  </DropdownMenuLabel>
-                  <DropdownMenuSeparator className="my-1" />
-                  {ALL_STAGES.map((st) => (
-                    <DropdownMenuItem
-                      key={st}
-                      disabled={st === lead.status}
-                      onClick={() => onMoveStage(lead.id, st)}
-                      className={`text-xs rounded-[8px] py-1.5 cursor-pointer flex items-center justify-between ${
-                        st === lead.status ? 'bg-muted/60 font-semibold' : ''
-                      }`}
-                    >
-                      <span>{t(`crm.stage.${st}`)}</span>
-                      {st === lead.status && (
-                        <span className="h-1.5 w-1.5 rounded-full bg-primary" />
-                      )}
-                    </DropdownMenuItem>
-                  ))}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-          </div>
-        </div>
-
-        {/* Customer Identity Row */}
-        <div>
-          <h4 className="text-sm font-bold text-foreground truncate group-hover:text-primary transition-colors leading-tight">
+    <div
+      draggable
+      onDragStart={handleDragStart}
+      onClick={() => onSelect(lead)}
+      className={`group relative rounded-xl border border-border bg-card p-3 space-y-2.5 cursor-pointer transition-all duration-150 hover:shadow-md hover:border-primary/50 ${
+        isDragging ? 'opacity-40 border-dashed border-primary' : ''
+      }`}
+    >
+      {/* Baris Atas: Nama Customer, Badge Sumber, Penanda Prioritas */}
+      <div className="flex items-center justify-between gap-1.5">
+        <div className="flex items-center gap-1.5 min-w-0">
+          <span className="font-semibold text-xs text-foreground truncate group-hover:text-primary transition-colors">
             {lead.customer?.fullName || 'Tamu Showroom'}
-          </h4>
-          <div className="flex items-center justify-between text-[11px] text-muted-foreground mt-0.5">
-            <span className="font-mono flex items-center gap-1 truncate max-w-[170px]">
-              <Phone className="h-3 w-3 shrink-0 text-muted-foreground/70" />
-              {displayedPhone}
-            </span>
-            {isMasked && (
-              <button
-                type="button"
-                onClick={handleRevealContact}
-                disabled={isRevealingPhone}
-                className="text-[10px] text-primary hover:underline flex items-center gap-0.5 ml-1 font-medium"
-                title={t('crm.card.revealContact')}
-              >
-                <Eye className="h-2.5 w-2.5" /> {t('crm.card.revealContact')}
-              </button>
-            )}
-          </div>
+          </span>
+          <Badge
+            variant={lead.source === 'WALK_IN' ? 'outline' : 'info'}
+            className="shrink-0"
+          >
+            {lead.source === 'WALK_IN' ? 'Walk-in' : 'Online'}
+          </Badge>
         </div>
 
-        {/* Interested Vehicle Card (From Modul 01) */}
-        {vehicle ? (
-          <div className="rounded-[10px] bg-muted/30 border border-border/50 p-2 flex items-center gap-2.5">
-            {vehicle.photos && vehicle.photos.length > 0 ? (
-              <img
-                src={vehicle.photos[0].photoUrl}
-                alt="Car"
-                className="h-10 w-14 object-cover rounded-[6px] shrink-0 border border-border/40"
-              />
-            ) : (
-              <div className="h-10 w-14 bg-muted/60 rounded-[6px] flex items-center justify-center shrink-0 border border-border/40">
-                <Car className="h-4 w-4 text-muted-foreground" />
-              </div>
-            )}
-            <div className="text-[11px] min-w-0 flex-1">
-              <p className="font-semibold text-foreground truncate leading-tight">
-                {vehicle.variant?.model?.brand?.name} {vehicle.variant?.model?.name} {vehicle.variant?.name}
-              </p>
-              <div className="flex items-center justify-between text-muted-foreground mt-0.5 font-mono text-[10px]">
-                <span>{vehicle.manufactureYear}</span>
-                <span className="font-bold text-foreground">
-                  Rp {(Number(vehicle.price) / 1_000_000).toLocaleString('id-ID')} Jt
-                </span>
-              </div>
-            </div>
-          </div>
-        ) : (
-          lead.budgetRange && (
-            <div className="flex items-center gap-1.5 text-foreground/90 font-mono text-xs font-semibold py-0.5">
-              <DollarSign className="h-3.5 w-3.5 text-muted-foreground" />
-              <span>Budget: {formatCurrency(lead.budgetRange)}</span>
-            </div>
-          )
-        )}
+        <div className="flex items-center gap-1 shrink-0">
+          {lead.priorityScore === 3 ? (
+            <Badge variant="danger" className="flex items-center gap-1">
+              <Flame className="h-3 w-3" strokeWidth={1.75} /> Panas
+            </Badge>
+          ) : lead.priorityScore === 2 ? (
+            <Badge variant="warning">Hangat</Badge>
+          ) : (
+            <Badge variant="secondary">Dingin</Badge>
+          )}
 
-        {/* Sales Enablement Action Pills (1-Click WA, Loan Calc, Spec Sheet) */}
-        <div className="flex items-center gap-1 pt-1" onClick={(e) => e.stopPropagation()}>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setWaModalOpen(true)}
-            className="h-7 px-2 rounded-[8px] text-[10px] border-emerald-500/30 text-emerald-700 bg-emerald-500/5 hover:bg-emerald-500/10 flex items-center gap-1 flex-1 justify-center"
-            title="Bagikan rincian unit via WhatsApp"
-          >
-            <Share2 className="h-3 w-3" />
-            <span>WA Share</span>
-          </Button>
-
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setLoanModalOpen(true)}
-            className="h-7 px-2 rounded-[8px] text-[10px] border-primary/30 text-primary bg-primary/5 hover:bg-primary/10 flex items-center gap-1 flex-1 justify-center"
-            title="Hitung simulasi cicilan kredit"
-          >
-            <Calculator className="h-3 w-3" />
-            <span>Kredit</span>
-          </Button>
-
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setSpecModalOpen(true)}
-            className="h-7 px-2 rounded-[8px] text-[10px] border-border/80 text-foreground/80 hover:bg-muted/50 flex items-center gap-1 flex-1 justify-center"
-            title="Cetak lembar spek kaca mobil"
-          >
-            <Printer className="h-3 w-3" />
-            <span>Kaca</span>
-          </Button>
-        </div>
-
-        {/* Footer: Sales Rep + Round-robin + Counters */}
-        <div className="pt-2 border-t border-border/40 flex items-center justify-between text-[11px] text-muted-foreground">
-          {/* Assigned Sales Rep */}
-          <div className="flex items-center gap-1.5 truncate max-w-[130px]">
-            {lead.assignedSales ? (
-              <>
-                <Avatar className="h-5 w-5 rounded-[6px] shrink-0 border border-border/50">
-                  <AvatarFallback className="text-[9px] font-bold bg-muted text-foreground">
-                    {lead.assignedSales.fullName.slice(0, 2).toUpperCase()}
-                  </AvatarFallback>
-                </Avatar>
-                <span className="truncate text-[11px] font-medium text-foreground/80">
-                  {lead.assignedSales.fullName}
-                </span>
-              </>
-            ) : (
-              <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
-                <span className="text-[10px] font-mono text-amber-600 bg-amber-500/10 px-1 py-0.2 rounded italic">
-                  Belum Ada Sales
-                </span>
-                {onRoundRobinAssign && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => onRoundRobinAssign(lead.id)}
-                    className="h-5 px-1 text-[9px] text-primary hover:bg-primary/10 rounded-[4px]"
-                    title="Auto-Assign Round-Robin"
-                  >
-                    <RefreshCw className="h-2.5 w-2.5" />
-                  </Button>
-                )}
-              </div>
-            )}
-          </div>
-
-          {/* Activity Badges */}
-          <div className="flex items-center gap-2 font-mono text-[10px]">
-            {lead._count && lead._count.followUps > 0 && (
-              <span className="flex items-center gap-0.5 text-muted-foreground" title="Follow-ups">
-                <Clock className="h-3 w-3" />
-                <span>{lead._count.followUps}</span>
-              </span>
-            )}
-            {lead._count && lead._count.quotations > 0 && (
-              <span className="flex items-center gap-0.5 text-muted-foreground" title="Quotations">
-                <FileText className="h-3 w-3" />
-                <span>{lead._count.quotations}</span>
-              </span>
-            )}
-            <span className="text-muted-foreground/60 text-[10px]">
-              {formatDate(lead.createdAt)}
-            </span>
+          {/* Action Dropdown Menu */}
+          <div onClick={(e) => e.stopPropagation()}>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" aria-label="Menu aksi">
+                  <MoreHorizontal className="h-4 w-4 text-muted-foreground" strokeWidth={1.75} />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-52">
+                <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">
+                  Aksi Penjualan
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  onClick={() => (onOpenTestDrive ? onOpenTestDrive(lead) : onSelect(lead))}
+                  className="flex items-center justify-between gap-4 cursor-pointer"
+                >
+                  <span>Jadwal Test Drive</span>
+                  <Calendar className="h-3.5 w-3.5 text-muted-foreground" strokeWidth={1.75} />
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={() => (onOpenQuotation ? onOpenQuotation(lead) : onSelect(lead))}
+                  className="flex items-center justify-between gap-4 cursor-pointer"
+                >
+                  <span>Buat Penawaran</span>
+                  <FileText className="h-3.5 w-3.5 text-muted-foreground" strokeWidth={1.75} />
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={() => (onOpenBooking ? onOpenBooking(lead) : onSelect(lead))}
+                  className="flex items-center justify-between gap-4 cursor-pointer"
+                >
+                  <span className="font-medium text-emerald-700">Buat Booking Fee</span>
+                  <BookmarkCheck className="h-3.5 w-3.5 text-emerald-600" strokeWidth={1.75} />
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={() => (onOpenSalesOrder ? onOpenSalesOrder(lead) : onSelect(lead))}
+                  className="flex items-center justify-between gap-4 cursor-pointer"
+                >
+                  <span>Terbitkan SPK</span>
+                  <ClipboardList className="h-3.5 w-3.5 text-blue-600" strokeWidth={1.75} />
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  onClick={() => onMoveStage(lead.id, 'LOST')}
+                  className="flex items-center justify-between gap-4 text-destructive cursor-pointer"
+                >
+                  <span>Tandai Batal</span>
+                  <Ban className="h-3.5 w-3.5" strokeWidth={1.75} />
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </div>
       </div>
 
-      {/* Sales Enablement Modals */}
-      <WhatsAppShareModal
-        lead={lead}
-        isOpen={waModalOpen}
-        onClose={() => setWaModalOpen(false)}
-      />
-      <InstantLoanCalculatorModal
-        lead={lead}
-        isOpen={loanModalOpen}
-        onClose={() => setLoanModalOpen(false)}
-      />
-      <WindowSpecSheetModal
-        lead={lead}
-        isOpen={specModalOpen}
-        onClose={() => setSpecModalOpen(false)}
-      />
-    </>
+      {/* Baris Tengah: Informasi Mobil yang Diminati */}
+      {vehicle ? (
+        <div className="flex items-center gap-2 bg-stone-50 rounded-lg p-2 border border-border">
+          {vehicle.photos && vehicle.photos.length > 0 ? (
+            <img
+              src={vehicle.photos[0].photoUrl}
+              alt="Car Thumbnail"
+              className="h-9 w-12 object-cover rounded-lg shrink-0 border border-border"
+            />
+          ) : (
+            <div className="h-9 w-12 bg-stone-100 rounded-lg flex items-center justify-center shrink-0 border border-border">
+              <Car className="h-4 w-4 text-muted-foreground" strokeWidth={1.75} />
+            </div>
+          )}
+          <div className="text-xs min-w-0 flex-1">
+            <p className="font-medium text-foreground truncate leading-tight">
+              {vehicleTitle || 'Unit Pilihan'}
+            </p>
+            <div className="flex items-center justify-between text-muted-foreground mt-0.5 tabular-nums">
+              <span>{vehicle.manufactureYear || '-'}</span>
+              <span className="font-semibold text-foreground">
+                {formatPrice(vehicle.price)}
+              </span>
+            </div>
+          </div>
+        </div>
+      ) : lead.budgetRange ? (
+        <div className="text-xs bg-stone-50 rounded-lg p-2 border border-border flex items-center justify-between">
+          <span className="text-muted-foreground">Anggaran:</span>
+          <span className="font-semibold tabular-nums text-foreground">{formatPrice(lead.budgetRange)}</span>
+        </div>
+      ) : null}
+
+      {/* Kontak & Unmasking */}
+      <div className="flex items-center justify-between text-xs text-muted-foreground pt-0.5">
+        <span className="font-mono tabular-nums flex items-center gap-1.5 truncate">
+          <Phone className="h-3.5 w-3.5 text-muted-foreground shrink-0" strokeWidth={1.75} />
+          {displayedPhone}
+        </span>
+        {rawPhone !== '-' && (
+          <button
+            type="button"
+            onClick={handleToggleContact}
+            disabled={isRevealingPhone}
+            className="text-xs text-primary hover:underline flex items-center gap-1 font-medium ml-1 shrink-0"
+            title={isRevealed ? 'Tutup Sensor Kontak' : 'Buka Sensor Kontak'}
+          >
+            {isRevealed ? (
+              <>
+                <EyeOff className="h-3 w-3" strokeWidth={1.75} /> Tutup
+              </>
+            ) : (
+              <>
+                <Eye className="h-3 w-3" strokeWidth={1.75} /> Buka Kontak
+              </>
+            )}
+          </button>
+        )}
+      </div>
+
+      {/* Baris Bawah: Sales Penangan, Waktu Kunjungan, Tombol WhatsApp */}
+      <div className="flex items-center justify-between pt-2 border-t border-border gap-2">
+        <div className="flex items-center gap-1.5 min-w-0">
+          {lead.assignedSales ? (
+            <>
+              <Avatar className="h-5 w-5 rounded-lg shrink-0">
+                <AvatarFallback className="text-xs font-medium bg-stone-100 text-foreground">
+                  {lead.assignedSales.fullName.slice(0, 2).toUpperCase()}
+                </AvatarFallback>
+              </Avatar>
+              <span className="truncate text-xs text-muted-foreground">
+                {lead.assignedSales.fullName}
+              </span>
+            </>
+          ) : (
+            <span className="text-xs italic text-muted-foreground">Belum ditugaskan</span>
+          )}
+        </div>
+
+        <div className="flex items-center gap-1.5 shrink-0">
+          <span className="text-xs text-muted-foreground tabular-nums">
+            {formatDate(lead.createdAt)}
+          </span>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={handleWhatsAppClick}
+            disabled={isRevealingPhone}
+            className="text-emerald-700 hover:text-emerald-800 border-emerald-200 bg-emerald-50/50"
+            title="Kirim pesan WhatsApp"
+          >
+            <MessageCircle className="h-3.5 w-3.5 text-emerald-600 mr-1" strokeWidth={1.75} />
+            <span>WA</span>
+          </Button>
+        </div>
+      </div>
+    </div>
   );
 };

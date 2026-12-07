@@ -73,10 +73,10 @@ Alamat: Jl. Otomotif Raya No. 1, Jakarta`;
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-lg rounded-[24px] p-6 border-border/80 shadow-2xl">
+      <DialogContent className="max-w-lg">
         <DialogHeader>
           <div className="flex items-center gap-2.5">
-            <div className="h-10 w-10 rounded-[12px] bg-emerald-500/10 text-emerald-600 flex items-center justify-center">
+            <div className="h-10 w-10 rounded-md bg-emerald-500/10 text-emerald-600 flex items-center justify-center">
               <MessageSquare className="h-5 w-5" />
             </div>
             <div>
@@ -91,7 +91,7 @@ Alamat: Jl. Otomotif Raya No. 1, Jakarta`;
         </DialogHeader>
 
         {/* Highlight Banner */}
-        <div className="rounded-[14px] bg-muted/40 border border-border/60 p-3 flex items-center gap-3">
+        <div className="rounded-lg bg-muted/40 border border-border/60 p-3 flex items-center gap-3">
           <Car className="h-6 w-6 text-primary shrink-0" />
           <div className="text-xs min-w-0 flex-1">
             <p className="font-semibold text-foreground truncate">{vehicleName}</p>
@@ -114,7 +114,7 @@ Alamat: Jl. Otomotif Raya No. 1, Jakarta`;
             rows={8}
             value={messageText}
             onChange={(e) => setMessageText(e.target.value)}
-            className="rounded-[12px] font-sans text-xs leading-relaxed border-border/70"
+            className="rounded-md font-sans text-xs leading-relaxed border-border/70"
           />
         </div>
 
@@ -124,7 +124,7 @@ Alamat: Jl. Otomotif Raya No. 1, Jakarta`;
             variant="outline"
             size="sm"
             onClick={handleCopy}
-            className="rounded-[12px] text-xs flex items-center gap-1.5"
+            className="flex items-center gap-1.5"
           >
             {copied ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
             <span>{copied ? 'Tersalin' : 'Salin Teks'}</span>
@@ -136,7 +136,7 @@ Alamat: Jl. Otomotif Raya No. 1, Jakarta`;
               variant="ghost"
               size="sm"
               onClick={onClose}
-              className="rounded-[12px] text-xs"
+
             >
               Batal
             </Button>
@@ -144,7 +144,7 @@ Alamat: Jl. Otomotif Raya No. 1, Jakarta`;
               type="button"
               size="sm"
               onClick={handleOpenWhatsApp}
-              className="rounded-[12px] text-xs bg-emerald-600 hover:bg-emerald-700 text-white flex items-center gap-1.5 shadow-sm"
+              className="bg-emerald-600 hover:bg-emerald-700 text-white flex items-center gap-1.5 shadow-sm"
             >
               <ExternalLink className="h-3.5 w-3.5" />
               <span>Buka WhatsApp</span>

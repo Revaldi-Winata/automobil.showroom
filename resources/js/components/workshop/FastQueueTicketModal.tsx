@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { workshopApi } from '../../services/api';
+import { useToast } from '../../context/ToastContext';
 import { WorkOrderServiceType } from '../../types/workshop';
 import {
   Dialog,
@@ -36,6 +37,7 @@ export const FastQueueTicketModal: React.FC<FastQueueTicketModalProps> = ({
   onSuccess,
 }) => {
   const queryClient = useQueryClient();
+  const { toast } = useToast();
 
   // Form states - Fast, minimal input as requested
   const [licensePlate, setLicensePlate] = useState('');
@@ -85,7 +87,7 @@ export const FastQueueTicketModal: React.FC<FastQueueTicketModalProps> = ({
       }
     },
     onError: (err: any) => {
-      alert(err.response?.data?.message || 'Gagal menerbitkan nomor antrean. Periksa input data.');
+      toast.error(err.response?.data?.message || 'Gagal menerbitkan nomor antrean. Periksa input data.');
     },
   });
 
@@ -94,7 +96,7 @@ export const FastQueueTicketModal: React.FC<FastQueueTicketModalProps> = ({
 
     const cleanPlate = licensePlate.toUpperCase().trim();
     if (!cleanPlate) {
-      alert('Silakan masukkan nomor polisi (nopol) kendaraan.');
+      toast.error('Silakan masukkan nomor polisi (nopol) kendaraan.');
       return;
     }
 
@@ -127,7 +129,7 @@ export const FastQueueTicketModal: React.FC<FastQueueTicketModalProps> = ({
 
   return (
     <Dialog open={isOpen} onOpenChange={handleModalClose}>
-      <DialogContent className="max-w-md max-h-[82vh] overflow-y-auto rounded-[14px] p-5 font-sans">
+      <DialogContent className="max-w-md max-h-[82vh] overflow-y-auto font-sans">
         {issuedTicket ? (
           // ================= SUCCESS VIEW (TICKET ISSUED) =================
           <div className="py-2 text-center space-y-3">
@@ -147,7 +149,7 @@ export const FastQueueTicketModal: React.FC<FastQueueTicketModalProps> = ({
               </div>
             </div>
 
-            <div className="bg-muted/40 rounded-[10px] p-2.5 border border-border/80 text-left space-y-1 text-xs">
+            <div className="bg-muted/40 p-2.5 border border-border/80 text-left space-y-1 text-xs">
               <div className="flex justify-between">
                 <span className="text-muted-foreground">No. Polisi:</span>
                 <span className="font-mono font-bold text-foreground">{issuedTicket.licensePlate}</span>
@@ -171,7 +173,7 @@ export const FastQueueTicketModal: React.FC<FastQueueTicketModalProps> = ({
                 variant="outline"
                 size="sm"
                 onClick={printTicketSlip}
-                className="rounded-[8px] text-xs h-8"
+
               >
                 <Printer className="w-3.5 h-3.5 mr-1.5" />
                 Cetak Struk Antrean
@@ -179,7 +181,7 @@ export const FastQueueTicketModal: React.FC<FastQueueTicketModalProps> = ({
               <Button
                 size="sm"
                 onClick={handleModalClose}
-                className="rounded-[8px] text-xs h-8 bg-primary text-primary-foreground font-semibold"
+                className="bg-primary text-primary-foreground font-semibold"
               >
                 Selesai & Tutup
               </Button>
@@ -214,7 +216,7 @@ export const FastQueueTicketModal: React.FC<FastQueueTicketModalProps> = ({
                     value={licensePlate}
                     onChange={(e) => setLicensePlate(e.target.value.toUpperCase())}
                     placeholder="Contoh: B 1234 ABC"
-                    className="pl-8 h-8 rounded-[8px] text-xs font-mono font-bold tracking-wider uppercase"
+                    className="pl-8 h-8 text-xs font-mono font-bold tracking-wider uppercase"
                   />
                 </div>
               </div>
@@ -230,7 +232,7 @@ export const FastQueueTicketModal: React.FC<FastQueueTicketModalProps> = ({
                     value={customerName}
                     onChange={(e) => setCustomerName(e.target.value)}
                     placeholder="Nama pemilik (misal: Pak Budi)"
-                    className="pl-8 h-8 rounded-[8px] text-xs"
+                    className="pl-8 h-8 text-xs"
                   />
                 </div>
               </div>
@@ -244,7 +246,7 @@ export const FastQueueTicketModal: React.FC<FastQueueTicketModalProps> = ({
                   <button
                     type="button"
                     onClick={() => setServiceType('GENERAL_SERVICE_EXTERNAL')}
-                    className={`flex items-center justify-between p-2 rounded-[8px] border text-left transition-all ${
+                    className={`flex items-center justify-between p-2 border text-left transition-all ${
                       serviceType === 'GENERAL_SERVICE_EXTERNAL'
                         ? 'border-primary bg-primary/5 text-primary font-semibold ring-1 ring-primary'
                         : 'border-border/80 bg-background hover:bg-muted/40 text-foreground'
@@ -262,7 +264,7 @@ export const FastQueueTicketModal: React.FC<FastQueueTicketModalProps> = ({
                   <button
                     type="button"
                     onClick={() => setServiceType('AFTERSALES_SHOWROOM')}
-                    className={`flex items-center justify-between p-2 rounded-[8px] border text-left transition-all ${
+                    className={`flex items-center justify-between p-2 border text-left transition-all ${
                       serviceType === 'AFTERSALES_SHOWROOM'
                         ? 'border-emerald-600 bg-emerald-50 text-emerald-800 font-semibold ring-1 ring-emerald-600'
                         : 'border-border/80 bg-background hover:bg-muted/40 text-foreground'
@@ -280,7 +282,7 @@ export const FastQueueTicketModal: React.FC<FastQueueTicketModalProps> = ({
                   <button
                     type="button"
                     onClick={() => setServiceType('INTERNAL_RECONDITION')}
-                    className={`flex items-center justify-between p-2 rounded-[8px] border text-left transition-all ${
+                    className={`flex items-center justify-between p-2 border text-left transition-all ${
                       serviceType === 'INTERNAL_RECONDITION'
                         ? 'border-amber-600 bg-amber-50 text-amber-800 font-semibold ring-1 ring-amber-600'
                         : 'border-border/80 bg-background hover:bg-muted/40 text-foreground'
@@ -307,7 +309,7 @@ export const FastQueueTicketModal: React.FC<FastQueueTicketModalProps> = ({
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   placeholder="Contoh: ganti oli mesin 10W-40, bunyi decit di rem..."
-                  className="rounded-[8px] text-xs resize-none h-14"
+                  className="text-xs resize-none h-14"
                 />
               </div>
             </div>
@@ -318,7 +320,7 @@ export const FastQueueTicketModal: React.FC<FastQueueTicketModalProps> = ({
                 variant="outline"
                 size="sm"
                 onClick={handleModalClose}
-                className="rounded-[8px] text-xs h-8"
+
               >
                 Batal
               </Button>
@@ -326,7 +328,7 @@ export const FastQueueTicketModal: React.FC<FastQueueTicketModalProps> = ({
                 type="submit"
                 size="sm"
                 disabled={createMutation.isPending || !licensePlate.trim()}
-                className="rounded-[8px] text-xs font-semibold h-8 bg-primary text-primary-foreground shadow-xs"
+                className="font-semibold bg-primary text-primary-foreground shadow-xs"
               >
                 <Ticket className="w-3.5 h-3.5 mr-1" />
                 {createMutation.isPending ? 'Menerbitkan...' : 'Ambil Nomor Antrean'}

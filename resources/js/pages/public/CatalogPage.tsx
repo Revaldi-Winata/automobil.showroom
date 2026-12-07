@@ -1,556 +1,573 @@
-import React, { useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
-import { publicShowroomApi } from '../../services/api';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { ArrowLeft, ArrowRight, ArrowUpRight, Search, RotateCcw, ShieldCheck, FileCheck2, Sparkles, Scale } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
-import { Badge } from '../../components/ui/badge';
-import { TestDriveDialog } from '../../components/public/TestDriveDialog';
 import {
-  Car,
-  Search,
-  Fuel,
-  Gauge,
-  RotateCcw,
-  LayoutGrid,
-  List,
-  ChevronRight,
-  ShieldCheck,
-  Calendar,
-  Filter,
-  X,
-  CreditCard,
-  Scale,
-  Check,
-  SlidersHorizontal,
-} from 'lucide-react';
-import { useCompare } from '../../context/CompareContext';
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '../../components/ui/select';
+import { usePublicVehicles } from '../../hooks/usePublicVehicles';
+
+export interface CatalogVehicle {
+  id: string;
+  name: string;
+  brand: string;
+  category: 'SUV' | 'MPV' | 'EV' | 'City Car';
+  year: number;
+  price: number;
+  priceFormatted: string;
+  mileage: string;
+  transmission: string;
+  fuel: 'Bensin' | 'Diesel' | 'Hybrid' | 'Listrik';
+  engineCapacity: string;
+  seatCapacity: number;
+  color: string;
+  bpkbStatus: string;
+  stnkStatus: string;
+  badge: string;
+  image: string;
+  features: string[];
+}
+
+export const catalogVehicles: CatalogVehicle[] = [
+  {
+    id: '1',
+    name: 'Hyundai Ioniq 5 Signature',
+    brand: 'Hyundai',
+    category: 'EV',
+    year: 2023,
+    price: 645000000,
+    priceFormatted: 'Rp 645.000.000',
+    mileage: '11.000 km',
+    transmission: 'EV Single Speed',
+    fuel: 'Listrik',
+    engineCapacity: '72.6 kWh',
+    seatCapacity: 5,
+    color: 'Gravity Gold Matte',
+    bpkbStatus: 'BPKB Ready (In Hand)',
+    stnkStatus: 'STNK Aktif',
+    badge: 'Low KM',
+    image: '/images/showroom/hyundai-ioniq5.jpg',
+    features: ['Vision Roof', 'Bose 8-Speaker', 'V2L (Vehicle-to-Load)', '360° Camera', 'ADAS SmartSense'],
+  },
+  {
+    id: '2',
+    name: 'Toyota Innova Zenix Hybrid',
+    brand: 'Toyota',
+    category: 'MPV',
+    year: 2024,
+    price: 568000000,
+    priceFormatted: 'Rp 568.000.000',
+    mileage: '8.500 km',
+    transmission: 'e-CVT',
+    fuel: 'Hybrid',
+    engineCapacity: '1.987 cc',
+    seatCapacity: 7,
+    color: 'Platinum White Pearl',
+    bpkbStatus: 'BPKB Ready (In Hand)',
+    stnkStatus: 'STNK Aktif',
+    badge: 'Ready Stock',
+    image: '/images/showroom/toyota-innova-zenix.jpg',
+    features: ['Toyota Safety Sense 3.0', 'Captain Seat + Ottoman', 'Panoramic Sunroof', 'Power Backdoor', 'Wireless Charger'],
+  },
+  {
+    id: '3',
+    name: 'Honda HR-V SE',
+    brand: 'Honda',
+    category: 'SUV',
+    year: 2024,
+    price: 395000000,
+    priceFormatted: 'Rp 395.000.000',
+    mileage: '9.200 km',
+    transmission: 'CVT',
+    fuel: 'Bensin',
+    engineCapacity: '1.498 cc',
+    seatCapacity: 5,
+    color: 'Sand Khaki Pearl',
+    bpkbStatus: 'BPKB Ready (In Hand)',
+    stnkStatus: 'STNK Aktif',
+    badge: 'Certified',
+    image: '/images/showroom/honda-hrv.jpg',
+    features: ['Panoramic Glass Roof', 'Honda Sensing', 'LaneWatch', 'Walk-Away Auto Lock', 'LED Sequential'],
+  },
+  {
+    id: '4',
+    name: 'Toyota Fortuner 2.8 VRZ',
+    brand: 'Toyota',
+    category: 'SUV',
+    year: 2023,
+    price: 585000000,
+    priceFormatted: 'Rp 585.000.000',
+    mileage: '15.400 km',
+    transmission: '6-Speed AT',
+    fuel: 'Diesel',
+    engineCapacity: '2.755 cc',
+    seatCapacity: 7,
+    color: 'Attitude Black',
+    bpkbStatus: 'BPKB Ready (In Hand)',
+    stnkStatus: 'STNK Aktif',
+    badge: 'Certified',
+    image: '/images/showroom/toyota-fortuner.jpg',
+    features: ['360° Camera', 'Kick Sensor Power Backdoor', 'Wireless Charger', 'Paddle Shift', 'Cruise Control'],
+  },
+  {
+    id: '5',
+    name: 'Mitsubishi Xpander Ultimate',
+    brand: 'Mitsubishi',
+    category: 'MPV',
+    year: 2023,
+    price: 278000000,
+    priceFormatted: 'Rp 278.000.000',
+    mileage: '18.100 km',
+    transmission: 'CVT',
+    fuel: 'Bensin',
+    engineCapacity: '1.499 cc',
+    seatCapacity: 7,
+    color: 'Quartz White Pearl',
+    bpkbStatus: 'BPKB Ready (In Hand)',
+    stnkStatus: 'STNK Aktif',
+    badge: 'Ready Stock',
+    image: '/images/showroom/mitsubishi-xpander.jpg',
+    features: ['Electric Parking Brake', 'Cruise Control', '9" Head Unit', 'Keyless Entry', 'Dual SRS Airbags'],
+  },
+  {
+    id: '6',
+    name: 'Wuling Air EV Long Range',
+    brand: 'Wuling',
+    category: 'EV',
+    year: 2024,
+    price: 215000000,
+    priceFormatted: 'Rp 215.000.000',
+    mileage: '4.300 km',
+    transmission: 'EV Single Speed',
+    fuel: 'Listrik',
+    engineCapacity: '26.7 kWh',
+    seatCapacity: 4,
+    color: 'Pristine White',
+    bpkbStatus: 'BPKB Ready (In Hand)',
+    stnkStatus: 'STNK Aktif',
+    badge: 'Low KM',
+    image: '/images/showroom/wuling-air-ev.jpg',
+    features: ['Dual 10.25" Screen', 'WIND Voice Command', 'IoV Remote Control', 'Electronic Parking Brake', 'IP67 Battery'],
+  },
+  {
+    id: '7',
+    name: 'Toyota Avanza 1.5 G',
+    brand: 'Toyota',
+    category: 'MPV',
+    year: 2023,
+    price: 238000000,
+    priceFormatted: 'Rp 238.000.000',
+    mileage: '21.000 km',
+    transmission: 'CVT',
+    fuel: 'Bensin',
+    engineCapacity: '1.496 cc',
+    seatCapacity: 7,
+    color: 'Silver Metallic',
+    bpkbStatus: 'BPKB Ready (In Hand)',
+    stnkStatus: 'STNK Aktif',
+    badge: 'Ready Stock',
+    image: '/images/showroom/toyota-avanza.jpg',
+    features: ['New Front-Wheel Drive', '9" Audio Display', 'Start/Stop Button', 'Digital AC', 'Hill Start Assist'],
+  },
+  {
+    id: '8',
+    name: 'Honda Brio RS',
+    brand: 'Honda',
+    category: 'City Car',
+    year: 2024,
+    price: 212000000,
+    priceFormatted: 'Rp 212.000.000',
+    mileage: '6.800 km',
+    transmission: 'CVT',
+    fuel: 'Bensin',
+    engineCapacity: '1.199 cc',
+    seatCapacity: 5,
+    color: 'Phoenix Orange Pearl',
+    bpkbStatus: 'BPKB Ready (In Hand)',
+    stnkStatus: 'STNK Aktif',
+    badge: 'Low KM',
+    image: '/images/showroom/honda-brio.jpg',
+    features: ['RS Aero Kit', 'LED Headlights', '7" Touchscreen', 'Smart Entry', 'ABS + EBD'],
+  },
+];
+
+const categories = ['Semua', 'SUV', 'MPV', 'EV', 'City Car'] as const;
+const fuels = ['Semua', 'Bensin', 'Hybrid', 'Listrik', 'Diesel'] as const;
+const PAGE_SIZE = 5; // 1 Spotlight + 4 Grid per halaman
+
+const formatMonthly = (price: number) => {
+  const est = Math.round(((price * 0.8) * (1 + 0.065 * 5)) / 60 / 100000) / 10;
+  return `Cicilan mulai Rp ${est.toFixed(1).replace('.', ',')} jt/bln`;
+};
 
 export const CatalogPage: React.FC = () => {
-  const [searchParams, setSearchParams] = useSearchParams();
-  const { addToCompare, removeFromCompare, isInCompare } = useCompare();
+  const { data: vehicles = catalogVehicles } = usePublicVehicles();
+  const [search, setSearch] = useState('');
+  const [category, setCategory] = useState<(typeof categories)[number]>('Semua');
+  const [fuelFilter, setFuelFilter] = useState<(typeof fuels)[number]>('Semua');
+  const [sortBy, setSortBy] = useState<'default' | 'price-asc' | 'price-desc'>('default');
+  const [page, setPage] = useState(1);
 
-  // Search & filter states
-  const [search, setSearch] = useState(searchParams.get('q') || '');
-  const [selectedBrand, setSelectedBrand] = useState(searchParams.get('brand') || '');
-  const [selectedCategory, setSelectedCategory] = useState(searchParams.get('category') || '');
-  const [selectedCondition, setSelectedCondition] = useState(searchParams.get('condition_type') || '');
-  const [selectedPlate, setSelectedPlate] = useState(searchParams.get('plate_policy') || '');
-  const [selectedSort, setSelectedSort] = useState('latest');
-  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
-  const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const list = vehicles.filter((car) => {
+      const matchSearch =
+        !q ||
+        car.name.toLowerCase().includes(q) ||
+        car.brand.toLowerCase().includes(q) ||
+        car.fuel.toLowerCase().includes(q);
+      const matchCategory = category === 'Semua' || car.category === category;
+      const matchFuel = fuelFilter === 'Semua' || car.fuel === fuelFilter;
+      return matchSearch && matchCategory && matchFuel;
+    });
 
-  // Test Drive Modal Dialog state
-  const [testDriveOpen, setTestDriveOpen] = useState(false);
-  const [selectedVehicleForDrive, setSelectedVehicleForDrive] = useState<any>(null);
+    if (sortBy === 'price-asc') {
+      return [...list].sort((a, b) => a.price - b.price);
+    }
+    if (sortBy === 'price-desc') {
+      return [...list].sort((a, b) => b.price - a.price);
+    }
+    return list;
+  }, [vehicles, search, category, fuelFilter, sortBy]);
 
-  // Fetch filter metadata
-  const { data: filterMetaData } = useQuery({
-    queryKey: ['public-filter-metadata'],
-    queryFn: () => publicShowroomApi.getFilterMetadata(),
-  });
+  useEffect(() => {
+    setPage(1);
+  }, [search, category, fuelFilter, sortBy]);
 
-  // Fetch public vehicles
-  const { data: catalogData, isLoading } = useQuery({
-    queryKey: [
-      'public-catalog',
-      search,
-      selectedBrand,
-      selectedCategory,
-      selectedCondition,
-      selectedPlate,
-      selectedSort,
-    ],
-    queryFn: () =>
-      publicShowroomApi.getCatalog({
-        q: search || undefined,
-        brand: selectedBrand || undefined,
-        category: selectedCategory || undefined,
-        condition_type: selectedCondition || undefined,
-        plate_policy: selectedPlate || undefined,
-        sort: selectedSort,
-        limit: 24,
-      }),
-  });
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const paginated = useMemo(
+    () => filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
+    [filtered, page]
+  );
 
-  const filterMeta = filterMetaData?.data || {};
-  const brands = filterMeta.brands || [];
-  const categories = filterMeta.categories || ['SUV', 'MPV', 'Sedan', 'Hatchback', 'EV / Hybrid'];
-  const vehicles = catalogData?.data?.items || [];
-  const meta = catalogData?.data?.meta || { total: 0 };
-
-  const handleResetFilters = () => {
+  const resetFilters = () => {
     setSearch('');
-    setSelectedBrand('');
-    setSelectedCategory('');
-    setSelectedCondition('');
-    setSelectedPlate('');
-    setSelectedSort('latest');
-    setSearchParams({});
-  };
-
-  const handleOpenTestDrive = (car: any) => {
-    setSelectedVehicleForDrive(car);
-    setTestDriveOpen(true);
+    setCategory('Semua');
+    setFuelFilter('Semua');
+    setSortBy('default');
+    setPage(1);
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-6 sm:space-y-8">
-      {/* Header Section */}
-      <div className="border-b border-slate-200 dark:border-slate-800 pb-6 flex flex-col md:flex-row md:items-end justify-between gap-6">
-        <div>
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-50 dark:bg-orange-950/60 text-orange-700 dark:text-orange-400 text-xs font-bold border border-orange-200 dark:border-orange-800 mb-2">
-            <ShieldCheck className="h-3.5 w-3.5 text-orange-600" />
-            <span>Katalog Resmi Showroom AutoMobil</span>
-          </div>
-          <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-slate-900 dark:text-white font-heading">
-            Daftar Inventaris Kendaraan
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-2xl">
-            Seluruh unit telah melalui uji inspeksi kelayakan 160-titik, siap uji kendara, dan dilengkapi simulasi cicilan pembiayaan transparan.
-          </p>
-        </div>
-
-        {/* Total Count, Mobile Filter Trigger & View Toggle */}
-        <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
-          <button
-            type="button"
-            onClick={() => setMobileFilterOpen(!mobileFilterOpen)}
-            className="lg:hidden px-3.5 py-2 rounded-[12px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5 shadow-xs"
-          >
-            <Filter className="h-4 w-4 text-orange-600" />
-            <span>Filter ({mobileFilterOpen ? 'Tutup' : 'Buka'})</span>
-          </button>
-
-          <div className="text-xs font-mono text-slate-500 bg-slate-100 dark:bg-slate-800 px-3 py-2 rounded-[12px]">
-            Total: <span className="font-bold text-slate-900 dark:text-white">{meta.total} Unit Tersedia</span>
-          </div>
-
-          <div className="flex items-center border border-slate-200 dark:border-slate-800 rounded-[12px] p-1 bg-white dark:bg-slate-900">
-            <button
-              onClick={() => setViewMode('grid')}
-              className={`p-1.5 rounded-[8px] transition-colors ${
-                viewMode === 'grid'
-                  ? 'bg-orange-600 text-white shadow-xs'
-                  : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
-              }`}
-              title="Tampilan Grid"
-            >
-              <LayoutGrid className="h-4 w-4" />
-            </button>
-            <button
-              onClick={() => setViewMode('list')}
-              className={`p-1.5 rounded-[8px] transition-colors ${
-                viewMode === 'list'
-                  ? 'bg-orange-600 text-white shadow-xs'
-                  : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
-              }`}
-              title="Tampilan List"
-            >
-              <List className="h-4 w-4" />
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* Main Catalog Layout (Sidebar + Vehicle Cards) */}
-      <div className="grid grid-cols-1 lg:grid-cols-4 gap-8 items-start">
-        {/* Filter Sidebar - Responsive: Collapsible on < 1024px, Always Visible on Desktop */}
+    <div className="bg-[#FAFAF9] pb-16">
+      {/* HALF-SCREEN HERO (identik dengan WorkshopPage) */}
+      <section className="relative h-[50vh] min-h-[420px] pt-28 pb-12 px-4 sm:px-6 flex items-end bg-[#141210] text-white overflow-hidden">
+        <img
+          src="/images/showroom/honda-hrv.jpg"
+          alt="Katalog AutoMobil"
+          fetchPriority="high"
+          decoding="async"
+          className="absolute inset-0 h-full w-full object-cover object-center"
+        />
         <div
-          className={`lg:col-span-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-[20px] p-5 shadow-xs space-y-6 lg:sticky lg:top-28 ${
-            mobileFilterOpen ? 'block' : 'hidden lg:block'
-          }`}
-        >
-          <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
-            <div className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
-              <SlidersHorizontal className="h-4 w-4 text-orange-600" />
-              <span>Filter Showroom</span>
-            </div>
-            <button
-              onClick={handleResetFilters}
-              className="text-xs text-orange-600 hover:text-orange-700 font-semibold flex items-center gap-1 transition-colors"
-            >
-              <RotateCcw className="h-3 w-3" />
-              Reset
-            </button>
+          aria-hidden="true"
+          className="absolute inset-0 bg-gradient-to-t from-[#141210] via-[#141210]/65 to-[#141210]/35"
+        />
+
+        <div className="relative z-10 mx-auto max-w-6xl w-full flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+          <div className="max-w-xl space-y-3">
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-flush-orange-400">
+              Koleksi Showroom
+            </p>
+            <h1 className="text-4xl sm:text-6xl font-bold tracking-[-0.04em] leading-[1.02] text-white">
+              Katalog Unit <span className="text-flush-orange-500">Pilihan.</span>
+            </h1>
+            <p className="text-sm text-stone-300 leading-relaxed">
+              Temukan unit pilihan yang telah lulus inspeksi 150+ titik, lengkap dengan
+              riwayat servis dan simulasi cicilan transparan.
+            </p>
           </div>
 
-          {/* Keyword Search */}
-          <div className="space-y-1.5">
-            <label className="text-xs font-bold text-slate-700 dark:text-slate-300">Cari Cepat</label>
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
-              <Input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Model, varian, warna..."
-                className="pl-9 h-10 text-xs rounded-[10px] border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 focus-visible:ring-orange-500"
-              />
-            </div>
+          <div className="flex flex-wrap items-center gap-3 text-xs text-stone-200">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 border border-white/15 px-3.5 py-1.5">
+              <ShieldCheck className="h-3.5 w-3.5 text-flush-orange-400" />
+              Inspeksi 150+ Titik
+            </span>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 border border-white/15 px-3.5 py-1.5">
+              <FileCheck2 className="h-3.5 w-3.5 text-flush-orange-400" />
+              BPKB &amp; STNK Terverifikasi
+            </span>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-flush-orange-600 text-white px-3.5 py-1.5 tabular-nums font-semibold">
+              <Sparkles className="h-3.5 w-3.5" />
+              {filtered.length} Unit Tersedia
+            </span>
           </div>
+        </div>
+      </section>
 
-          {/* Merek Kendaraan */}
-          <div className="space-y-1.5">
-            <label className="text-xs font-bold text-slate-700 dark:text-slate-300">Pabrikan / Merek</label>
-            <select
-              value={selectedBrand}
-              onChange={(e) => setSelectedBrand(e.target.value)}
-              className="w-full h-10 px-3 rounded-[10px] border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-orange-500 text-slate-700 dark:text-slate-300"
-            >
-              <option value="">Semua Pabrikan</option>
-              {brands.map((b: any) => (
-                <option key={b.id} value={b.name}>
-                  {b.name} ({b.available_vehicles_count})
-                </option>
-              ))}
-            </select>
-          </div>
+      <div className="relative pt-12 px-4 sm:px-6 overflow-hidden">
+        {/* Geometric Background Decorations */}
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
+          <div
+            className="absolute inset-0 opacity-60"
+            style={{
+              backgroundImage: 'radial-gradient(#d6d3d1 1.25px, transparent 1.25px)',
+              backgroundSize: '22px 22px',
+            }}
+          />
+          <div className="absolute -top-20 -right-20 h-72 w-72 rounded-full border-[18px] border-flush-orange-500/15" />
+          <div className="absolute top-[42%] -left-16 h-56 w-56 rounded-full bg-flush-orange-400/12" />
+          <div className="absolute bottom-20 right-[12%] h-28 w-28 rounded-3xl border-2 border-dashed border-stone-400/45 rotate-12" />
+        </div>
 
-          {/* Kategori Bodi */}
-          <div className="space-y-1.5">
-            <label className="text-xs font-bold text-slate-700 dark:text-slate-300">Tipe Bodi Kendaraan</label>
-            <div className="flex flex-wrap gap-1.5 pt-1">
-              {['', ...categories].map((cat, idx) => (
+        <div className="relative z-10 mx-auto max-w-6xl space-y-10">
+
+        {/* Filter Bar */}
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-6 border-b border-stone-200">
+          <div className="flex flex-wrap items-center gap-2">
+            {categories.map((cat) => {
+              const active = category === cat;
+              return (
                 <button
-                  key={idx}
-                  onClick={() => setSelectedCategory(cat)}
-                  className={`px-2.5 py-1 rounded-[8px] text-[11px] font-semibold border transition-all ${
-                    selectedCategory === cat
-                      ? 'bg-orange-600 text-white border-orange-600 shadow-xs'
-                      : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-orange-300'
+                  key={cat}
+                  type="button"
+                  onClick={() => setCategory(cat)}
+                  className={`px-4 py-2 rounded-full text-xs font-medium transition-colors ${
+                    active
+                      ? 'bg-[#141210] text-white'
+                      : 'bg-white border border-stone-200 text-stone-600 hover:text-stone-900 hover:border-stone-300'
                   }`}
                 >
-                  {cat || 'Semua'}
+                  {cat}
                 </button>
-              ))}
-            </div>
+              );
+            })}
           </div>
 
-          {/* Kondisi Mobil */}
-          <div className="space-y-1.5">
-            <label className="text-xs font-bold text-slate-700 dark:text-slate-300">Kondisi Unit</label>
-            <div className="grid grid-cols-2 gap-1.5">
-              <button
-                onClick={() => setSelectedCondition(selectedCondition === 'BRAND_NEW' ? '' : 'BRAND_NEW')}
-                className={`py-1.5 px-2 rounded-[8px] text-[11px] font-semibold border text-center transition-all ${
-                  selectedCondition === 'BRAND_NEW'
-                    ? 'bg-orange-600 text-white border-orange-600'
-                    : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'
-                }`}
-              >
-                Baru (ATPM)
-              </button>
-              <button
-                onClick={() => setSelectedCondition(selectedCondition === 'CERTIFIED_PRE_OWNED' ? '' : 'CERTIFIED_PRE_OWNED')}
-                className={`py-1.5 px-2 rounded-[8px] text-[11px] font-semibold border text-center transition-all ${
-                  selectedCondition === 'CERTIFIED_PRE_OWNED'
-                    ? 'bg-orange-600 text-white border-orange-600'
-                    : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'
-                }`}
-              >
-                Bekas 160-Titik
-              </button>
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+            <div className="relative sm:w-64">
+              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-stone-400" />
+              <Input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Cari merek atau model..."
+                className="pl-10 h-10 rounded-full bg-white border-stone-200 text-xs"
+              />
             </div>
-          </div>
 
-          {/* Kebijakan Plat DKI Ganjil / Genap */}
-          <div className="space-y-1.5">
-            <label className="text-xs font-bold text-slate-700 dark:text-slate-300">Plat Ganjil / Genap (Jabodetabek)</label>
-            <div className="grid grid-cols-2 gap-1.5">
-              <button
-                onClick={() => setSelectedPlate(selectedPlate === 'ODD' ? '' : 'ODD')}
-                className={`py-1.5 px-2 rounded-[8px] text-[11px] font-semibold border text-center transition-all ${
-                  selectedPlate === 'ODD'
-                    ? 'bg-orange-600 text-white border-orange-600'
-                    : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'
-                }`}
-              >
-                Plat Ganjil
-              </button>
-              <button
-                onClick={() => setSelectedPlate(selectedPlate === 'EVEN' ? '' : 'EVEN')}
-                className={`py-1.5 px-2 rounded-[8px] text-[11px] font-semibold border text-center transition-all ${
-                  selectedPlate === 'EVEN'
-                    ? 'bg-orange-600 text-white border-orange-600'
-                    : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'
-                }`}
-              >
-                Plat Genap
-              </button>
-            </div>
-          </div>
+            <Select value={fuelFilter} onValueChange={(v) => setFuelFilter(v as typeof fuelFilter)}>
+              <SelectTrigger className="h-10 sm:w-36 rounded-full bg-white border-stone-200 text-xs">
+                <SelectValue placeholder="Bahan Bakar" />
+              </SelectTrigger>
+              <SelectContent>
+                {fuels.map((f) => (
+                  <SelectItem key={f} value={f}>
+                    {f === 'Semua' ? 'Semua BBM' : f}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
 
-          {/* Sorting Dropdown */}
-          <div className="space-y-1.5">
-            <label className="text-xs font-bold text-slate-700 dark:text-slate-300">Urutkan Berdasarkan</label>
-            <select
-              value={selectedSort}
-              onChange={(e) => setSelectedSort(e.target.value)}
-              className="w-full h-10 px-3 rounded-[10px] border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-orange-500 text-slate-700 dark:text-slate-300"
-            >
-              <option value="latest">Terbaru Ditambahkan</option>
-              <option value="price_asc">Harga Terendah &rarr; Tertinggi</option>
-              <option value="price_desc">Harga Tertinggi &rarr; Terendah</option>
-              <option value="year_desc">Tahun Pembuatan Terbaru</option>
-              <option value="odometer_asc">Kilometer Terendah</option>
-            </select>
+            <Select value={sortBy} onValueChange={(v) => setSortBy(v as typeof sortBy)}>
+              <SelectTrigger className="h-10 sm:w-44 rounded-full bg-white border-stone-200 text-xs">
+                <SelectValue placeholder="Urutkan" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="default">Urutan Default</SelectItem>
+                <SelectItem value="price-asc">Harga Terendah</SelectItem>
+                <SelectItem value="price-desc">Harga Tertinggi</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
         </div>
 
-        {/* Vehicles List / Grid Area */}
-        <div className="lg:col-span-3">
-          {isLoading ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {[1, 2, 3, 4, 5, 6].map((i) => (
-                <div key={i} className="h-96 rounded-[20px] bg-slate-200 dark:bg-slate-800 animate-pulse" />
-              ))}
-            </div>
-          ) : vehicles.length === 0 ? (
-            <div className="text-center py-20 bg-white dark:bg-slate-900 rounded-[20px] border border-slate-200 dark:border-slate-800 p-8">
-              <Car className="h-14 w-14 text-slate-400 mx-auto mb-4" />
-              <h3 className="text-lg font-bold text-slate-900 dark:text-white">Tidak Ada Kendaraan Ditemukan</h3>
-              <p className="text-sm text-slate-500 mt-1 max-w-md mx-auto">
-                Silakan sesuaikan kata kunci pencarian atau ubah kriteria filter untuk menemukan unit yang Anda cari.
-              </p>
-              <Button onClick={handleResetFilters} className="mt-5 rounded-[12px] bg-orange-600 hover:bg-orange-700 text-white text-xs">
-                Reset Semua Filter
-              </Button>
-            </div>
-          ) : viewMode === 'grid' ? (
-            /* Grid View */
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {vehicles.map((car: any) => {
-                const estimatedMonthly = Math.round((Number(car.price) * 0.7 * 1.4) / 60);
-                const inCompare = isInCompare(car.id);
+        {/* 2026 Editorial Bento Grid */}
+        {filtered.length === 0 ? (
+          <div className="rounded-3xl bg-white border border-stone-200 p-12 text-center space-y-4">
+            <p className="text-base font-semibold text-stone-900">
+              Unit tidak ditemukan
+            </p>
+            <p className="text-xs text-stone-500">
+              Coba ubah kata kunci pencarian atau pilih kategori lain.
+            </p>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={resetFilters}
+              className="rounded-full"
+            >
+              <RotateCcw className="h-3.5 w-3.5 mr-1.5" />
+              Reset Filter
+            </Button>
+          </div>
+        ) : (
+          <div className="space-y-8">
+            {/* Featured Spotlight Card (Unit Pertama di Halaman) */}
+            {paginated[0] && (
+              <Link
+                to={`/catalog/${paginated[0].id}`}
+                className="group grid grid-cols-1 lg:grid-cols-12 rounded-[32px] bg-[#141210] text-white overflow-hidden transition-colors hover:bg-[#1c1917]"
+              >
+                <div className="lg:col-span-7 relative aspect-[16/10] lg:aspect-auto lg:min-h-[380px] bg-stone-900 overflow-hidden">
+                  <img
+                    src={paginated[0].image}
+                    alt={paginated[0].name}
+                    decoding="async"
+                    onError={(e) => {
+                      e.currentTarget.style.display = 'none';
+                    }}
+                    className="h-full w-full object-cover object-center"
+                  />
+                  <span className="absolute top-5 left-5 inline-flex items-center rounded-full bg-flush-orange-600 px-3.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-white">
+                    Spotlight · {paginated[0].badge}
+                  </span>
+                </div>
 
-                return (
-                  <div
-                    key={car.id}
-                    className="group bg-white dark:bg-slate-900 rounded-[20px] border border-slate-200 dark:border-slate-800 shadow-sm hover:shadow-md hover:border-orange-300 dark:hover:border-orange-800 transition-all duration-200 flex flex-col overflow-hidden"
-                  >
-                    {/* Clean 16:10 Photo Aspect without gradient overlays */}
-                    <div className="relative aspect-[16/10] overflow-hidden bg-slate-100 dark:bg-slate-800">
-                      <img
-                        src={car.primaryPhoto}
-                        alt={car.title}
-                        className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
-                        loading="lazy"
-                      />
-
-                      {/* Top Badges */}
-                      <div className="absolute top-3 left-3 flex flex-wrap gap-1.5">
-                        <span className="bg-emerald-600 text-white text-[10px] font-bold px-2.5 py-1 rounded-full shadow-xs">
-                          Tersedia
+                <div className="lg:col-span-5 p-7 sm:p-10 flex flex-col justify-between gap-8">
+                  <div className="space-y-3">
+                    <p className="text-xs font-semibold uppercase tracking-[0.18em] text-flush-orange-400">
+                      {paginated[0].category} · {paginated[0].brand} · {paginated[0].year}
+                    </p>
+                    <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight text-white leading-tight">
+                      {paginated[0].name}
+                    </h2>
+                    <p className="text-2xl font-semibold text-flush-orange-400 tabular-nums">
+                      {paginated[0].priceFormatted}
+                    </p>
+                    <div className="flex flex-wrap gap-2 pt-2">
+                      {paginated[0].features.slice(0, 3).map((f) => (
+                        <span
+                          key={f}
+                          className="rounded-full bg-white/10 px-3 py-1 text-[11px] text-stone-200"
+                        >
+                          {f}
                         </span>
-                        {car.conditionType === 'BRAND_NEW' ? (
-                          <span className="bg-orange-600 text-white text-[10px] font-bold px-2.5 py-1 rounded-full shadow-xs">
-                            Baru (ATPM)
-                          </span>
-                        ) : (
-                          <span className="bg-slate-800 text-white text-[10px] font-bold px-2.5 py-1 rounded-full shadow-xs">
-                            160-Titik
-                          </span>
-                        )}
-                      </div>
-
-                      <div className="absolute top-3 right-3">
-                        <span className="bg-slate-900/90 text-white text-[11px] font-mono font-bold px-2.5 py-1 rounded-full">
-                          {car.manufactureYear}
-                        </span>
-                      </div>
-
-                      {/* Bottom Image Solid Badges */}
-                      <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between text-xs">
-                        <span className="px-2 py-1 rounded-[6px] bg-slate-900/80 text-white text-[11px] font-medium flex items-center gap-1">
-                          <Fuel className="h-3 w-3 text-orange-400" />
-                          {car.fuelType}
-                        </span>
-                        <span className="px-2 py-1 rounded-[6px] bg-slate-900/80 text-white text-[11px] font-medium flex items-center gap-1 font-mono">
-                          <Gauge className="h-3 w-3 text-orange-400" />
-                          {car.odometer ? `${car.odometer.toLocaleString('id-ID')} km` : 'Unit Baru'}
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Content */}
-                    <div className="p-5 flex-1 flex flex-col justify-between">
-                      <div>
-                        <span className="text-[11px] font-bold tracking-wider text-orange-600 dark:text-orange-400 uppercase font-mono">
-                          {car.brand?.name || 'AutoMobil'} &bull; {car.category}
-                        </span>
-                        <h3 className="text-base font-bold text-slate-900 dark:text-white mt-1 group-hover:text-orange-600 transition-colors line-clamp-1">
-                          {car.title}
-                        </h3>
-                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 line-clamp-1">
-                          {car.variant || car.model} &bull; {car.transmission}
-                        </p>
-                      </div>
-
-                      {/* Price & Actions */}
-                      <div className="pt-4 mt-3 border-t border-slate-100 dark:border-slate-800 space-y-3">
-                        <div>
-                          <p className="text-[10px] text-slate-400 uppercase font-semibold">Harga Tunai OTR</p>
-                          <p className="text-base font-black font-mono text-slate-900 dark:text-white">
-                            Rp {Number(car.price).toLocaleString('id-ID')}
-                          </p>
-                          <p className="text-[10px] text-orange-600 dark:text-orange-400 font-semibold mt-0.5">
-                            Cicilan mulai Rp {estimatedMonthly.toLocaleString('id-ID')}/bln
-                          </p>
-                        </div>
-
-                        <div className="grid grid-cols-3 gap-1.5 pt-1">
-                          <Link
-                            to={`/showroom/${car.id}`}
-                            className="h-9 px-2 rounded-[10px] bg-orange-600 hover:bg-orange-700 active:bg-orange-800 text-white text-xs font-bold transition-all shadow-xs flex items-center justify-center gap-1 col-span-1"
-                          >
-                            <span>Detail</span>
-                            <ChevronRight className="h-3 w-3" />
-                          </Link>
-
-                          <button
-                            type="button"
-                            onClick={() => {
-                              if (inCompare) {
-                                removeFromCompare(car.id);
-                              } else {
-                                addToCompare({ ...car, brand: typeof car.brand === 'object' ? car.brand?.name || 'AutoMobil' : car.brand });
-                              }
-                            }}
-                            className={`h-9 px-2 rounded-[10px] border text-xs font-bold transition-all flex items-center justify-center gap-1 col-span-1 ${
-                              inCompare
-                                ? 'bg-orange-50 dark:bg-orange-950/60 border-orange-500 text-orange-600 dark:text-orange-400'
-                                : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-orange-500 hover:text-orange-600'
-                            }`}
-                          >
-                            {inCompare ? <Check className="h-3 w-3" /> : <Scale className="h-3 w-3" />}
-                            <span>{inCompare ? 'Banding' : 'Banding'}</span>
-                          </button>
-
-                          <button
-                            onClick={() => handleOpenTestDrive(car)}
-                            className="h-9 px-2 rounded-[10px] border border-slate-200 dark:border-slate-700 hover:border-orange-500 text-slate-700 dark:text-slate-300 hover:text-orange-600 text-xs font-bold transition-all flex items-center justify-center col-span-1"
-                          >
-                            Drive
-                          </button>
-                        </div>
-                      </div>
+                      ))}
                     </div>
                   </div>
-                );
-              })}
-            </div>
-          ) : (
-            /* List View */
-            <div className="space-y-4">
-              {vehicles.map((car: any) => {
-                const estimatedMonthly = Math.round((Number(car.price) * 0.7 * 1.4) / 60);
-                const inCompare = isInCompare(car.id);
 
-                return (
-                  <div
+                  <div className="pt-6 border-t border-white/10 flex items-center justify-between text-xs text-stone-300 tabular-nums">
+                    <span>
+                      {paginated[0].mileage} · {paginated[0].transmission} · {paginated[0].fuel}
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-white text-stone-900 px-4 py-2 font-semibold group-hover:bg-flush-orange-600 group-hover:text-white transition-colors">
+                      Lihat Unit
+                      <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
+                    </span>
+                  </div>
+                </div>
+              </Link>
+            )}
+
+            {/* 2-Column Editorial Magazine Grid */}
+            {paginated.length > 1 && (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {paginated.slice(1).map((car) => (
+                  <Link
                     key={car.id}
-                    className="group bg-white dark:bg-slate-900 rounded-[20px] border border-slate-200 dark:border-slate-800 p-4 shadow-sm hover:shadow-md hover:border-orange-300 dark:hover:border-orange-800 transition-all flex flex-col md:flex-row items-center gap-6"
+                    to={`/catalog/${car.id}`}
+                    className="group block rounded-[28px] bg-white border border-stone-200/80 overflow-hidden transition-colors duration-200 hover:border-stone-900"
                   >
-                    <div className="w-full md:w-64 aspect-[16/10] rounded-[14px] overflow-hidden bg-slate-100 dark:bg-slate-800 shrink-0 relative">
+                    <div className="relative aspect-[16/9] bg-stone-100 overflow-hidden">
                       <img
-                        src={car.primaryPhoto}
-                        alt={car.title}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                        src={car.image}
+                        alt={car.name}
+                        loading="lazy"
+                        decoding="async"
+                        onError={(e) => {
+                          e.currentTarget.style.display = 'none';
+                        }}
+                        className="h-full w-full object-cover object-center"
                       />
-                      <span className="absolute top-2 left-2 bg-emerald-600 text-white text-[9px] font-bold px-2 py-0.5 rounded-full">
-                        Ready
+                      <span className="absolute top-4 left-4 inline-flex items-center rounded-full bg-[#141210]/85 px-3 py-1 text-[11px] font-medium text-white">
+                        {car.badge}
+                      </span>
+                      <span className="absolute top-4 right-4 inline-flex items-center rounded-full bg-white/95 px-3 py-1 text-[11px] font-semibold text-stone-900 tabular-nums">
+                        {car.year}
                       </span>
                     </div>
 
-                    <div className="flex-1 space-y-2 w-full">
-                      <div className="flex items-center gap-2">
-                        <span className="text-[10px] font-bold tracking-wider text-orange-600 dark:text-orange-400 uppercase font-mono">
-                          {car.brand?.name} &bull; {car.category}
-                        </span>
-                        <span className="text-slate-300 dark:text-slate-700">&bull;</span>
-                        <span className="text-xs text-slate-500 font-mono">{car.manufactureYear}</span>
-                      </div>
-                      <h3 className="text-base font-bold text-slate-900 dark:text-white group-hover:text-orange-600 transition-colors">
-                        {car.title}
-                      </h3>
-                      <p className="text-xs text-slate-500 line-clamp-1">{car.description}</p>
-                      <div className="flex flex-wrap items-center gap-4 text-xs text-slate-600 dark:text-slate-400 pt-1">
-                        <span className="flex items-center gap-1 font-mono">
-                          <Gauge className="h-3.5 w-3.5 text-orange-600" />
-                          {car.odometer ? `${car.odometer.toLocaleString('id-ID')} km` : 'Unit Baru'}
-                        </span>
-                        <span className="flex items-center gap-1">
-                          <Fuel className="h-3.5 w-3.5 text-orange-600" />
-                          {car.fuelType}
-                        </span>
-                        <span className="flex items-center gap-1 font-mono">
-                          <Car className="h-3.5 w-3.5 text-orange-600" />
-                          {car.transmission}
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="w-full md:w-56 flex flex-col items-start md:items-end justify-between border-t md:border-t-0 md:border-l border-slate-100 dark:border-slate-800 pt-4 md:pt-0 md:pl-6 shrink-0">
-                      <div>
-                        <p className="text-[10px] text-slate-400 uppercase font-semibold">Harga OTR</p>
-                        <p className="text-lg font-black font-mono text-slate-900 dark:text-white">
-                          Rp {Number(car.price).toLocaleString('id-ID')}
+                    <div className="p-6 flex items-end justify-between gap-4">
+                      <div className="space-y-1.5">
+                        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-stone-400">
+                          {car.category} · {car.brand}
                         </p>
-                        <p className="text-[10px] text-orange-600 dark:text-orange-400 font-semibold mt-0.5">
-                          Cicilan Rp {estimatedMonthly.toLocaleString('id-ID')}/bln
+                        <h2 className="text-xl font-semibold tracking-tight text-stone-900 group-hover:text-flush-orange-600 transition-colors">
+                          {car.name}
+                        </h2>
+                        <div className="flex flex-wrap items-center gap-3 pt-1">
+                          <span className="text-base font-semibold text-flush-orange-600 tabular-nums">
+                            {car.priceFormatted}
+                          </span>
+                          <span className="text-xs text-stone-400 tabular-nums">
+                            {car.mileage} · {car.fuel}
+                          </span>
+                        </div>
+                        <p className="text-[11px] font-medium text-stone-500 tabular-nums">
+                          {formatMonthly(car.price)}
                         </p>
                       </div>
 
-                      <div className="flex items-center gap-2 w-full mt-4">
+                      <div className="flex items-center gap-2 shrink-0">
                         <Link
-                          to={`/showroom/${car.id}`}
-                          className="flex-1 h-9 rounded-[10px] bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold flex items-center justify-center gap-1"
+                          to={`/compare?unit=${car.id}`}
+                          onClick={(e) => e.stopPropagation()}
+                          title="Bandingkan unit"
+                          className="flex h-10 w-10 items-center justify-center rounded-full border border-stone-200 text-stone-600 hover:border-flush-orange-400 hover:text-flush-orange-600 transition-colors"
                         >
-                          Detail
+                          <Scale className="h-4 w-4" />
                         </Link>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (inCompare) {
-                              removeFromCompare(car.id);
-                            } else {
-                              addToCompare({ ...car, brand: typeof car.brand === 'object' ? car.brand?.name || 'AutoMobil' : car.brand });
-                            }
-                          }}
-                          className={`h-9 px-2.5 rounded-[10px] border text-xs font-bold flex items-center justify-center ${
-                            inCompare
-                              ? 'bg-orange-50 dark:bg-orange-950/60 border-orange-500 text-orange-600'
-                              : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-orange-500'
-                          }`}
-                          title="Bandingkan"
-                        >
-                          {inCompare ? <Check className="h-3.5 w-3.5" /> : <Scale className="h-3.5 w-3.5" />}
-                        </button>
-                        <button
-                          onClick={() => handleOpenTestDrive(car)}
-                          className="h-9 px-3 rounded-[10px] border border-slate-200 dark:border-slate-700 hover:border-orange-500 text-xs font-bold"
-                        >
-                          Test Drive
-                        </button>
+                        <span className="flex h-11 w-11 items-center justify-center rounded-full bg-stone-100 text-stone-900 group-hover:bg-flush-orange-600 group-hover:text-white transition-colors">
+                          <ArrowUpRight className="h-5 w-5 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                        </span>
                       </div>
                     </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      </div>
+                  </Link>
+                ))}
+              </div>
+            )}
 
-      {/* Test Drive Modal Dialog */}
-      {selectedVehicleForDrive && (
-        <TestDriveDialog
-          open={testDriveOpen}
-          onOpenChange={setTestDriveOpen}
-          vehicle={selectedVehicleForDrive}
-        />
-      )}
+            {/* Pagination */}
+            {totalPages > 1 && (
+              <div className="pt-6 flex items-center justify-between border-t border-stone-200">
+                <p className="text-xs text-stone-500 tabular-nums">
+                  Halaman <span className="font-semibold text-stone-900">{page}</span> dari {totalPages}
+                </p>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={page === 1}
+                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                    className="inline-flex items-center gap-1 h-9 px-3.5 rounded-full bg-white border border-stone-200 text-xs font-medium text-stone-700 disabled:opacity-40 hover:border-stone-400 transition-colors"
+                  >
+                    <ArrowLeft className="h-3.5 w-3.5" />
+                    Prev
+                  </button>
+                  {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
+                    <button
+                      key={p}
+                      type="button"
+                      onClick={() => setPage(p)}
+                      className={`h-9 w-9 rounded-full text-xs font-semibold tabular-nums transition-colors ${
+                        page === p
+                          ? 'bg-[#141210] text-white'
+                          : 'bg-white border border-stone-200 text-stone-700 hover:border-stone-400'
+                      }`}
+                    >
+                      {p}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    disabled={page === totalPages}
+                    onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                    className="inline-flex items-center gap-1 h-9 px-3.5 rounded-full bg-white border border-stone-200 text-xs font-medium text-stone-700 disabled:opacity-40 hover:border-stone-400 transition-colors"
+                  >
+                    Next
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+      </div>
     </div>
   );
 };

@@ -110,7 +110,7 @@ class WorkshopSeparationAndEnhancementTest extends TestCase
         $response = $this->actingAs($this->workshopUser, 'sanctum')
             ->postJson('/api/mechanics', [
                 'name' => 'Teguh Prakoso',
-                'phone' => '+628123456789',
+                'phone' => '08123456789',
                 'specialization' => 'Kelistrikan & AC',
                 'status' => 'AVAILABLE',
                 'notes' => 'Teknisi scanner OBD-II',
@@ -153,7 +153,7 @@ class WorkshopSeparationAndEnhancementTest extends TestCase
             ->postJson('/api/workshop/work-orders', [
                 'serviceType' => 'GENERAL_SERVICE_EXTERNAL',
                 'customerName' => 'Pak Joko Santoso',
-                'customerPhone' => '+6281399887766',
+                'customerPhone' => '081399887766',
                 'externalVehicleName' => 'Honda Jazz RS 2017 CVT',
                 'externalLicensePlate' => 'B 9988 JZ',
                 'mechanicId' => $this->mechanic->id,
@@ -280,7 +280,7 @@ class WorkshopSeparationAndEnhancementTest extends TestCase
         $response = $this->actingAs($this->financeUser, 'sanctum')
             ->postJson('/api/spare-parts/direct-sale', [
                 'buyerName' => 'Bengkel Mobil Sentosa Jaya',
-                'buyerPhone' => '+6281211112222',
+                'buyerPhone' => '081211112222',
                 'paymentMethod' => 'CASH',
                 'paidAmount' => $expectedTotal + 25000,
                 'items' => [

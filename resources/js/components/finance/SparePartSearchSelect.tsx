@@ -52,7 +52,7 @@ export const SparePartSearchSelect: React.FC<SparePartSearchSelectProps> = ({
           role="combobox"
           aria-expanded={open}
           disabled={disabled}
-          className="w-full h-9 justify-between rounded-lg border-zinc-200/80 bg-white px-3 text-xs font-normal text-zinc-900 hover:bg-zinc-50 shadow-xs focus:ring-1 focus:ring-zinc-900"
+          className="w-full justify-between border-zinc-200/80 bg-white font-normal text-zinc-900 hover:bg-zinc-50 shadow-xs focus:ring-1 focus:ring-zinc-900"
         >
           {selectedPart ? (
             <div className="flex items-center gap-2 truncate">
@@ -74,7 +74,7 @@ export const SparePartSearchSelect: React.FC<SparePartSearchSelectProps> = ({
 
       <PopoverContent
         align="start"
-        className="w-[calc(100vw-2rem)] sm:w-[460px] p-2 rounded-[12px] bg-white border border-zinc-200/80 shadow-lg text-xs"
+        className="w-[calc(100vw-2rem)] sm:w-[460px] p-2 rounded-md bg-white border border-zinc-200/80 shadow-lg text-xs"
       >
         {/* Input Pencarian */}
         <div className="relative mb-2">
@@ -153,15 +153,15 @@ export const SparePartSearchSelect: React.FC<SparePartSearchSelectProps> = ({
                   {/* Stock Badge */}
                   <div className="shrink-0 text-right ml-2">
                     {isOutOfStock ? (
-                      <Badge variant="outline" className="bg-rose-50 text-rose-700 border-rose-200 text-[10px] select-text">
+                      <Badge variant="outline" className="bg-rose-50 text-rose-700 border-rose-200 select-text">
                         Habis (0)
                       </Badge>
                     ) : isLowStock ? (
-                      <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-200 text-[10px] select-text">
+                      <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-200 select-text">
                         Sisa {stock} {uom}
                       </Badge>
                     ) : (
-                      <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px] select-text">
+                      <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-200 select-text">
                         Stok {stock} {uom}
                       </Badge>
                     )}

@@ -134,7 +134,7 @@ export const SparePartsCheckboxPickerModal: React.FC<SparePartsCheckboxPickerMod
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-3xl rounded-[18px] p-6 max-h-[90vh] flex flex-col font-sans">
+      <DialogContent className="max-w-3xl max-h-[90vh] flex flex-col font-sans">
         <DialogHeader className="pb-3 border-b border-border/70">
           <div className="flex items-center gap-2 text-primary">
             <CheckSquare className="w-5 h-5 text-primary" />
@@ -155,7 +155,7 @@ export const SparePartsCheckboxPickerModal: React.FC<SparePartsCheckboxPickerMod
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Cari nama suku cadang, part number (cth: Busi Iridium, Filter Oli, Cleaner)..."
-              className="pl-9 rounded-[10px] text-xs h-9"
+              className="pl-9 text-xs h-9"
             />
           </div>
 
@@ -182,7 +182,7 @@ export const SparePartsCheckboxPickerModal: React.FC<SparePartsCheckboxPickerMod
         </div>
 
         {/* Scrollable Parts Checkbox List */}
-        <div className="flex-1 overflow-y-auto min-h-[300px] max-h-[420px] divide-y divide-border/60 border border-border/80 rounded-[12px] bg-muted/10">
+        <div className="flex-1 overflow-y-auto min-h-[300px] max-h-[420px] divide-y divide-border/60 border border-border/80 rounded-md bg-muted/10">
           {isLoading ? (
             <div className="p-8 text-center text-xs text-muted-foreground">
               Memuat katalog suku cadang gudang...
@@ -249,13 +249,13 @@ export const SparePartsCheckboxPickerModal: React.FC<SparePartsCheckboxPickerMod
                     </Badge>
 
                     {isChecked && (
-                      <div className="flex items-center border border-border rounded-[8px] bg-background p-0.5 shadow-sm">
+                      <div className="flex items-center border border-border bg-background p-0.5 shadow-sm">
                         <Button
                           type="button"
                           variant="ghost"
                           size="icon"
                           onClick={() => updateQuantity(part.id, -1)}
-                          className="h-6 w-6 rounded-[6px] text-muted-foreground hover:text-foreground"
+                          className="h-6 w-6 text-muted-foreground hover:text-foreground"
                         >
                           <Minus className="h-3 w-3" />
                         </Button>
@@ -268,7 +268,7 @@ export const SparePartsCheckboxPickerModal: React.FC<SparePartsCheckboxPickerMod
                           size="icon"
                           onClick={() => updateQuantity(part.id, 1)}
                           disabled={qty >= part.stockQuantity}
-                          className="h-6 w-6 rounded-[6px] text-muted-foreground hover:text-foreground"
+                          className="h-6 w-6 text-muted-foreground hover:text-foreground"
                         >
                           <Plus className="h-3 w-3" />
                         </Button>
@@ -299,7 +299,7 @@ export const SparePartsCheckboxPickerModal: React.FC<SparePartsCheckboxPickerMod
               variant="outline"
               size="sm"
               onClick={onClose}
-              className="rounded-[10px] text-xs h-9 flex-1 sm:flex-none"
+              className="flex-1 sm:flex-none"
             >
               Batal
             </Button>
@@ -307,7 +307,7 @@ export const SparePartsCheckboxPickerModal: React.FC<SparePartsCheckboxPickerMod
               type="button"
               size="sm"
               onClick={handleApply}
-              className="rounded-[12px] text-xs font-semibold h-9 bg-primary hover:bg-primary/90 text-primary-foreground shadow flex-1 sm:flex-none"
+              className="font-semibold bg-primary hover:bg-primary/90 text-primary-foreground shadow flex-1 sm:flex-none"
             >
               <PackageCheck className="w-4 h-4 mr-1.5" />
               Terapkan {selectedCount} Suku Cadang

@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { getSafeRedirectTarget } from '../../utils/redirect';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { Button } from '../../components/ui/button';
@@ -11,6 +12,9 @@ export const RegisterPage: React.FC = () => {
   const { register } = useAuth();
   const { t } = useLanguage();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const rawRedirect = searchParams.get('redirect');
+  const redirectTarget = getSafeRedirectTarget(rawRedirect);
 
   const [formData, setFormData] = useState({
     fullName: '',
@@ -111,7 +115,7 @@ export const RegisterPage: React.FC = () => {
 
     try {
       await register(formData);
-      navigate('/dashboard');
+      navigate(redirectTarget, { replace: true });
     } catch (err: any) {
       const msg = err.response?.data?.message || 'Registrasi gagal. Silakan periksa kembali data formulir.';
       setError(msg);
@@ -130,7 +134,7 @@ export const RegisterPage: React.FC = () => {
 
       {/* Error Alert Card */}
       {error && (
-        <div className="p-3 rounded-[12px] bg-destructive/10 border border-destructive/20 text-destructive text-xs flex items-center gap-2">
+        <div className="p-3 rounded-md bg-destructive/10 border border-destructive/20 text-destructive text-xs flex items-center gap-2">
           <AlertCircle className="h-4 w-4 shrink-0" />
           <span>{error}</span>
         </div>
@@ -158,7 +162,7 @@ export const RegisterPage: React.FC = () => {
         </div>
 
         {/* 2-Column Grid: Email & Phone Number */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 items-end">
           <div className="space-y-1.5">
             <Label
               htmlFor="email"
@@ -215,6 +219,7 @@ export const RegisterPage: React.FC = () => {
               id="password"
               name="password"
               type={showPassword ? 'text' : 'password'}
+              autoComplete="new-password"
               placeholder="Minimal 8 karakter..."
               value={formData.password}
               onChange={handleTextChange}
@@ -275,7 +280,7 @@ export const RegisterPage: React.FC = () => {
 
           {/* OWASP Password Checklist Requirements */}
           {formData.password.length > 0 && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-1.5 bg-muted/40 p-2.5 rounded-[10px] border border-border/60">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-1.5 bg-muted/40 p-2.5 rounded-sm border border-border/60">
               {passwordCriteria.map((c) => (
                 <div
                   key={c.id}
@@ -373,7 +378,10 @@ export const RegisterPage: React.FC = () => {
       {/* Link to Login */}
       <div className="text-center pt-2 text-xs text-muted-foreground">
         <span>{t('auth.haveAccount')}{' '}</span>
-        <Link to="/login" className="font-semibold text-foreground underline underline-offset-4 hover:opacity-80 transition-opacity">
+        <Link
+          to={rawRedirect ? `/login?redirect=${encodeURIComponent(rawRedirect)}` : '/login'}
+          className="font-semibold text-foreground underline underline-offset-4 hover:opacity-80 transition-opacity"
+        >
           {t('common.login')}
         </Link>
       </div>

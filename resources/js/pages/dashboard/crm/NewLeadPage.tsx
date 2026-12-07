@@ -8,6 +8,7 @@ import { LeadSource } from '../../../types/crm';
 import { Card, CardHeader, CardTitle, CardContent } from '../../../components/ui/card';
 import { Button } from '../../../components/ui/button';
 import { Input } from '../../../components/ui/input';
+import { NumericInput } from '../../../components/ui/numeric-input';
 import { Label } from '../../../components/ui/label';
 import { Textarea } from '../../../components/ui/textarea';
 import {
@@ -21,11 +22,7 @@ import {
   ArrowLeft,
   User,
   Car,
-  DollarSign,
   TrendingUp,
-  UserCheck,
-  Flame,
-  Plus,
 } from 'lucide-react';
 
 export const NewLeadPage: React.FC = () => {
@@ -96,6 +93,10 @@ export const NewLeadPage: React.FC = () => {
         finalCustomerId = Number(selectedCustomerId);
       }
 
+      if (!finalCustomerId) {
+        throw new Error('Pilih atau buat profil calon konsumen terlebih dahulu.');
+      }
+
       return crmApi.createLead({
         customerId: finalCustomerId,
         interestedVehicleId: interestedVehicleId !== 'NONE' ? Number(interestedVehicleId) : undefined,
@@ -133,47 +134,47 @@ export const NewLeadPage: React.FC = () => {
     createLeadMutation.mutate();
   };
 
+  const isSubmitDisabled =
+    createLeadMutation.isPending ||
+    (customerMode === 'EXISTING' ? !selectedCustomerId : !newCustName.trim() || !newCustPhone.trim());
+
   return (
     <div className="space-y-6 max-w-4xl mx-auto pb-12">
       {/* Header Bar */}
-      <div className="flex items-center justify-between gap-4 bg-card p-4 rounded-[20px] border border-border/80 shadow-sm">
-        <div className="flex items-center gap-3">
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={() => navigate('/dashboard/crm/pipeline')}
-            className="h-9 w-9 p-0 rounded-[10px] text-muted-foreground hover:text-foreground"
-            aria-label="Kembali"
-          >
-            <ArrowLeft className="h-4 w-4" />
-          </Button>
-          <div>
-            <h1 className="text-xl font-black tracking-tight text-foreground">
-              Pencatatan Prospek Baru
-            </h1>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              Registrasi alur peluang penjualan baru, unit yang diminati, dan delegasi sales rep
-            </p>
-          </div>
+      <div className="flex items-center gap-3">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          onClick={() => navigate('/dashboard/crm/pipeline')}
+          aria-label="Kembali"
+        >
+          <ArrowLeft className="h-4 w-4" strokeWidth={1.75} />
+        </Button>
+        <div className="space-y-1">
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+            Pencatatan Prospek Baru
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            Registrasi alur peluang penjualan baru, unit yang diminati, dan delegasi sales rep
+          </p>
         </div>
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-6">
         {/* Section 1: Calon Konsumen */}
-        <Card className="rounded-[20px] border border-border/80 shadow-sm">
-          <CardHeader className="pb-3 border-b border-border/50 flex flex-row items-center justify-between">
-            <CardTitle className="text-sm font-bold flex items-center gap-2">
-              <User className="h-4 w-4 text-primary" />
+        <Card>
+          <CardHeader className="pb-3 border-b border-border flex flex-row items-center justify-between gap-4">
+            <CardTitle className="text-base font-semibold tracking-tight flex items-center gap-2">
+              <User className="h-4 w-4 text-flush-orange-600" strokeWidth={1.75} />
               <span>Data Calon Konsumen</span>
             </CardTitle>
-            <div className="flex items-center gap-1 bg-muted/60 p-1 rounded-[10px]">
+            <div className="flex items-center gap-1 bg-stone-100 p-1 rounded-lg">
               <Button
                 type="button"
                 size="sm"
                 variant={customerMode === 'EXISTING' ? 'default' : 'ghost'}
                 onClick={() => setCustomerMode('EXISTING')}
-                className="h-6 px-2.5 rounded-[8px] text-[11px] font-semibold"
               >
                 Konsumen Terdaftar
               </Button>
@@ -182,7 +183,6 @@ export const NewLeadPage: React.FC = () => {
                 size="sm"
                 variant={customerMode === 'NEW' ? 'default' : 'ghost'}
                 onClick={() => setCustomerMode('NEW')}
-                className="h-6 px-2.5 rounded-[8px] text-[11px] font-semibold"
               >
                 Konsumen Baru
               </Button>
@@ -191,14 +191,16 @@ export const NewLeadPage: React.FC = () => {
           <CardContent className="pt-4 space-y-4">
             {customerMode === 'EXISTING' ? (
               <div className="space-y-1.5">
-                <Label className="text-xs font-semibold">Pilih Konsumen Terdaftar *</Label>
+                <Label>
+                  Pilih Konsumen Terdaftar <span className="text-destructive">*</span>
+                </Label>
                 <Select value={selectedCustomerId} onValueChange={setSelectedCustomerId}>
-                  <SelectTrigger className="rounded-[12px] text-xs h-9">
+                  <SelectTrigger>
                     <SelectValue placeholder="Ketik atau pilih nama konsumen..." />
                   </SelectTrigger>
-                  <SelectContent className="rounded-[14px]">
-                    {customers.map((c) => (
-                      <SelectItem key={c.id} value={String(c.id)} className="text-xs">
+                  <SelectContent>
+                    {customers.map((c: any) => (
+                      <SelectItem key={c.id} value={String(c.id)}>
                         {c.fullName} - {c.phone} ({c.classification || 'REGULAR'})
                       </SelectItem>
                     ))}
@@ -208,33 +210,37 @@ export const NewLeadPage: React.FC = () => {
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold">Nama Lengkap *</Label>
+                  <Label htmlFor="new-cust-name">
+                    Nama Lengkap <span className="text-destructive">*</span>
+                  </Label>
                   <Input
+                    id="new-cust-name"
                     required
                     placeholder="Contoh: Anton Wijaya"
                     value={newCustName}
                     onChange={(e) => setNewCustName(e.target.value)}
-                    className="rounded-[12px] text-xs h-9"
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold">Nomor WhatsApp *</Label>
-                  <Input
+                  <Label htmlFor="new-cust-phone">
+                    Nomor WhatsApp <span className="text-destructive">*</span>
+                  </Label>
+                  <NumericInput
+                    id="new-cust-phone"
                     required
-                    placeholder="Contoh: 0812xxxxxxxx"
+                    placeholder="081234567890"
                     value={newCustPhone}
-                    onChange={(e) => setNewCustPhone(e.target.value)}
-                    className="rounded-[12px] text-xs h-9 font-mono"
+                    onValueChange={setNewCustPhone}
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold">Alamat Email</Label>
+                  <Label htmlFor="new-cust-email">Alamat Email</Label>
                   <Input
+                    id="new-cust-email"
                     type="email"
                     placeholder="anton@example.com"
                     value={newCustEmail}
                     onChange={(e) => setNewCustEmail(e.target.value)}
-                    className="rounded-[12px] text-xs h-9 font-mono"
                   />
                 </div>
               </div>
@@ -243,103 +249,102 @@ export const NewLeadPage: React.FC = () => {
         </Card>
 
         {/* Section 2: Unit Kendaraan & Estimasi Nilai */}
-        <Card className="rounded-[20px] border border-border/80 shadow-sm">
-          <CardHeader className="pb-3 border-b border-border/50">
-            <CardTitle className="text-sm font-bold flex items-center gap-2">
-              <Car className="h-4 w-4 text-primary" />
-              <span>Unit Kendaraan Minat & Budget</span>
+        <Card>
+          <CardHeader className="pb-3 border-b border-border">
+            <CardTitle className="text-base font-semibold tracking-tight flex items-center gap-2">
+              <Car className="h-4 w-4 text-flush-orange-600" strokeWidth={1.75} />
+              <span>Unit Kendaraan Minat &amp; Budget</span>
             </CardTitle>
           </CardHeader>
           <CardContent className="pt-4 space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-1.5">
-                <Label className="text-xs font-semibold">Unit Showroom yang Diminati</Label>
+                <Label>Unit Showroom yang Diminati</Label>
                 <Select value={interestedVehicleId} onValueChange={setInterestedVehicleId}>
-                  <SelectTrigger className="rounded-[12px] text-xs h-9">
+                  <SelectTrigger>
                     <SelectValue placeholder="Pilih unit fisik..." />
                   </SelectTrigger>
-                  <SelectContent className="rounded-[14px]">
-                    <SelectItem value="NONE" className="text-xs font-italic">
+                  <SelectContent>
+                    <SelectItem value="NONE">
                       Belum Memilih Unit Spesifik (Tanya Umum)
                     </SelectItem>
-                    {vehicles.map((v) => (
-                      <SelectItem key={v.id} value={String(v.id)} className="text-xs">
-                        {v.variant?.model?.brand?.name} {v.variant?.model?.name} {v.variant?.name} ({v.manufactureYear}) - Rp {(Number(v.price) / 1_000_000).toLocaleString('id-ID')} Jt
-                      </SelectItem>
-                    ))}
+                    {vehicles.map((v: any) => {
+                      const vehicleName = `${v.brand?.name || v.brand || ''} ${v.model?.name || v.model || ''} ${v.variant?.name || v.variant || ''}`.trim() || 'Unit Kendaraan';
+                      return (
+                        <SelectItem key={v.id} value={String(v.id)}>
+                          {vehicleName} ({v.manufactureYear}) - Rp {(Number(v.price) / 1_000_000).toLocaleString('id-ID')} Jt
+                        </SelectItem>
+                      );
+                    })}
                   </SelectContent>
                 </Select>
               </div>
 
               <div className="space-y-1.5">
-                <Label className="text-xs font-semibold">Estimasi Rentang Budget Konsumen (IDR)</Label>
-                <div className="relative">
-                  <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-                  <Input
-                    type="number"
-                    placeholder="500000000"
-                    value={budgetRange}
-                    onChange={(e) => setBudgetRange(e.target.value)}
-                    className="pl-9 rounded-[12px] text-xs h-9 font-mono"
-                  />
-                </div>
+                <Label htmlFor="lead-budget">Estimasi Rentang Budget Konsumen (IDR)</Label>
+                <NumericInput
+                  id="lead-budget"
+                  placeholder="500000000"
+                  value={budgetRange}
+                  onValueChange={setBudgetRange}
+                />
               </div>
             </div>
           </CardContent>
         </Card>
 
         {/* Section 3: Saluran Masuk & Delegasi Sales Rep */}
-        <Card className="rounded-[20px] border border-border/80 shadow-sm">
-          <CardHeader className="pb-3 border-b border-border/50">
-            <CardTitle className="text-sm font-bold flex items-center gap-2">
-              <TrendingUp className="h-4 w-4 text-primary" />
-              <span>Sumber Saluran, Penugasan & Prioritas</span>
+        <Card>
+          <CardHeader className="pb-3 border-b border-border">
+            <CardTitle className="text-base font-semibold tracking-tight flex items-center gap-2">
+              <TrendingUp className="h-4 w-4 text-flush-orange-600" strokeWidth={1.75} />
+              <span>Sumber Saluran, Penugasan &amp; Prioritas</span>
             </CardTitle>
           </CardHeader>
           <CardContent className="pt-4 space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div className="space-y-1.5">
-                <Label className="text-xs font-semibold">Saluran Masuk (Source Channel)</Label>
+                <Label>Saluran Masuk</Label>
                 <Select value={source} onValueChange={(val) => setSource(val as LeadSource)}>
-                  <SelectTrigger className="rounded-[12px] text-xs h-9">
+                  <SelectTrigger>
                     <SelectValue />
                   </SelectTrigger>
-                  <SelectContent className="rounded-[14px]">
-                    <SelectItem value="WALK_IN" className="text-xs">Tamu Showroom (Walk-In)</SelectItem>
-                    <SelectItem value="WEBSITE_CATALOG" className="text-xs">Katalog Web Showroom</SelectItem>
-                    <SelectItem value="WHATSAPP_INQUIRY" className="text-xs">WhatsApp Gateway</SelectItem>
-                    <SelectItem value="AI_ASSISTANT" className="text-xs">Konsultasi AI Gemini</SelectItem>
-                    <SelectItem value="PHONE_INQUIRY" className="text-xs">Panggilan Telepon</SelectItem>
-                    <SelectItem value="REFERRAL" className="text-xs">Rekomendasi (Referral)</SelectItem>
+                  <SelectContent>
+                    <SelectItem value="WALK_IN">Tamu Showroom (Walk-In)</SelectItem>
+                    <SelectItem value="WEBSITE_CATALOG">Katalog Web Showroom</SelectItem>
+                    <SelectItem value="WHATSAPP_INQUIRY">WhatsApp Gateway</SelectItem>
+                    <SelectItem value="AI_ASSISTANT">Konsultasi AI Gemini</SelectItem>
+                    <SelectItem value="PHONE_INQUIRY">Panggilan Telepon</SelectItem>
+                    <SelectItem value="REFERRAL">Rekomendasi (Referral)</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
 
               <div className="space-y-1.5">
-                <Label className="text-xs font-semibold">Tugaskan ke Sales Rep</Label>
+                <Label>Tugaskan ke Sales Rep</Label>
                 {canAssign ? (
                   <Select value={assignedSalesId} onValueChange={setAssignedSalesId}>
-                    <SelectTrigger className="rounded-[12px] text-xs h-9">
+                    <SelectTrigger>
                       <SelectValue placeholder="Pilih Sales Rep..." />
                     </SelectTrigger>
-                    <SelectContent className="rounded-[14px]">
+                    <SelectContent>
                       {salesReps.map((sr: any) => (
-                        <SelectItem key={sr.id} value={String(sr.id)} className="text-xs">
+                        <SelectItem key={sr.id} value={String(sr.id)}>
                           {sr.fullName} ({sr.role})
                         </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
                 ) : (
-                  <div className="h-9 px-3 rounded-[12px] bg-muted/40 border border-border/60 flex items-center text-xs text-muted-foreground font-mono">
+                  <div className="h-10 px-3 rounded-lg bg-stone-100 border border-border flex items-center text-xs text-muted-foreground font-mono">
                     Penugasan Otomatis (Round-Robin)
                   </div>
                 )}
               </div>
 
               <div className="space-y-1.5">
-                <Label className="text-xs font-semibold">Skala Prioritas Minat</Label>
-                <div className="grid grid-cols-3 gap-1 pt-0.5">
+                <Label>Skala Prioritas Minat</Label>
+                <div className="grid grid-cols-3 gap-1.5 pt-0.5">
                   {[
                     { val: 1, label: 'Biasa' },
                     { val: 2, label: 'Potensial' },
@@ -351,7 +356,6 @@ export const NewLeadPage: React.FC = () => {
                       size="sm"
                       variant={priorityScore === p.val ? 'default' : 'outline'}
                       onClick={() => setPriorityScore(p.val)}
-                      className="h-8 rounded-[8px] text-[11px] p-0"
                     >
                       {p.label}
                     </Button>
@@ -360,13 +364,13 @@ export const NewLeadPage: React.FC = () => {
               </div>
 
               <div className="space-y-1.5 md:col-span-3">
-                <Label className="text-xs font-semibold">Catatan Kebutuhan / Preferensi Tambahan</Label>
+                <Label htmlFor="lead-notes">Catatan Kebutuhan / Preferensi Tambahan</Label>
                 <Textarea
+                  id="lead-notes"
                   rows={3}
                   placeholder="Contoh: Konsumen minta informasi tukar tambah mobil lama Avanza 2018..."
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
-                  className="rounded-[12px] text-xs"
                 />
               </div>
             </div>
@@ -379,14 +383,12 @@ export const NewLeadPage: React.FC = () => {
             type="button"
             variant="outline"
             onClick={() => navigate('/dashboard/crm/pipeline')}
-            className="rounded-[12px] text-xs h-9 px-4"
           >
             Batal
           </Button>
           <Button
             type="submit"
-            disabled={createLeadMutation.isPending}
-            className="rounded-[12px] text-xs h-9 px-6 bg-primary text-primary-foreground font-semibold shadow-xs"
+            disabled={isSubmitDisabled}
           >
             {createLeadMutation.isPending ? 'Menyimpan...' : 'Simpan'}
           </Button>

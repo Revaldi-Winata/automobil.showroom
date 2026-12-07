@@ -1,661 +1,701 @@
-import React, { useEffect, useState } from 'react';
-import { Outlet, Link, useNavigate, useLocation } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
-import { Button } from '../components/ui/button';
-import { Badge } from '../components/ui/badge';
+import React, { useState, useEffect } from 'react';
+import { Link, Outlet, useLocation } from 'react-router-dom';
+import axios from 'axios';
 import {
-  Car,
-  LogIn,
-  LayoutDashboard,
-  LogOut,
-  ChevronDown,
-  PhoneCall,
-  MessageCircle,
-  MapPin,
-  ShieldCheck,
-  Clock,
-  Zap,
-  ArrowRight,
   Menu,
   X,
-  ExternalLink,
+  Car,
+  ArrowUpRight,
+  ArrowUp,
+  Instagram,
+  Youtube,
+  MapPin,
+  ChevronDown,
+  Scale,
+  ShieldCheck,
+  Calculator,
+  CalendarCheck,
   RefreshCw,
-  PackageCheck,
+  MessageCircle,
+  Send,
+  Lock,
+  Clock,
   Wrench,
 } from 'lucide-react';
-import {
-  DropdownMenu,
-  DropdownMenuTrigger,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuLabel,
-} from '../components/ui/dropdown-menu';
-import { Avatar, AvatarFallback } from '../components/ui/avatar';
-import { AiAssistantDrawer } from '../components/public/AiAssistantDrawer';
-import { OjkPartnerMarquee } from '../components/public/OjkPartnerMarquee';
-import { CompareDock } from '../components/public/CompareDock';
-import { useCompare } from '../context/CompareContext';
+import { Button } from '../components/ui/button';
+import { Input } from '../components/ui/input';
+import { NumericInput } from '../components/ui/numeric-input';
+import { Textarea } from '../components/ui/textarea';
+import { useAuth } from '../context/AuthContext';
+
+const serviceMegaItems = [
+  {
+    icon: Scale,
+    title: 'Komparasi Harga & Unit',
+    desc: 'Bandingkan spesifikasi dan harga antar unit.',
+    to: '/compare',
+  },
+  {
+    icon: CalendarCheck,
+    title: 'Jadwal Test Drive',
+    desc: 'Uji berkendara langsung di showroom kami.',
+    to: '/test-drive',
+  },
+  {
+    icon: RefreshCw,
+    title: 'Trade-In Mobil Lama',
+    desc: 'Tukar tambah unit lama dengan penaksiran transparan.',
+    to: '/trade-in',
+  },
+  {
+    icon: ShieldCheck,
+    title: 'Garansi & After-Sales',
+    desc: 'Garansi mesin 1 tahun & dukungan darurat.',
+    to: '/warranty',
+  },
+  {
+    icon: Calculator,
+    title: 'Simulasi Kredit & Pembiayaan',
+    desc: 'Hitung estimasi cicilan dengan rekanan leasing resmi.',
+    to: '/financing',
+    fullWidth: true,
+  },
+];
+
+const navLinks = [
+  { label: 'Beranda', to: '/' },
+  { label: 'Katalog', to: '/catalog' },
+  { label: 'Workshop', to: '/workshop' },
+];
+
+interface GuestChatMessage {
+  id: string;
+  sender: 'guest' | 'admin';
+  text: string;
+  time: string;
+}
+
+interface GuestChatSession {
+  sessionId: string;
+  phone: string;
+  name?: string;
+  status: 'WAITING' | 'ACTIVE' | 'CLOSED';
+  messages: GuestChatMessage[];
+}
+
+const CHAT_STORAGE_KEY = 'automobil_guest_chat_session_v1';
 
 export const PublicLayout: React.FC = () => {
-  const { user, isAuthenticated, logout } = useAuth();
-  const { compareVehicles } = useCompare();
-  const navigate = useNavigate();
+  const { isAuthenticated } = useAuth();
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
   const location = useLocation();
+  const isHome =
+    location.pathname === '/' ||
+    location.pathname === '/catalog' ||
+    location.pathname === '/workshop' ||
+    location.pathname === '/compare' ||
+    location.pathname === '/test-drive' ||
+    location.pathname === '/trade-in' ||
+    location.pathname === '/warranty' ||
+    location.pathname === '/financing' ||
+    location.pathname === '/partner';
 
-  const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
-
-  // Selalu pastikan public showroom menggunakan mode terang elegan (non-glare clean canvas)
   useEffect(() => {
-    document.documentElement.classList.remove('dark');
+    if (!location.hash) {
+      window.scrollTo(0, 0);
+    }
+  }, [location.pathname, location.hash]);
+
+  useEffect(() => {
+    const onScroll = () => {
+      const next = window.scrollY > 40;
+      setScrolled((prev) => (prev === next ? prev : next));
+    };
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  // Close mobile drawer on route change
-  useEffect(() => {
-    setMobileMenuOpen(false);
-  }, [location.pathname]);
-
-  const navLinks = [
-    { href: '/', label: 'Beranda' },
-    { href: '/showroom', label: 'Katalog Mobil' },
-    { href: '/compare', label: 'Komparasi', badge: compareVehicles.length > 0 ? `${compareVehicles.length}` : undefined },
-    { href: '/simulasi-kredit', label: 'Simulasi Kredit' },
-    { href: '/lokasi', label: 'Lokasi Showroom' },
-    { href: '/kontak', label: 'Kontak' },
-  ];
-
-  const showroomServices = [
-    {
-      href: '/test-drive',
-      label: 'Reservasi Test Drive',
-      description: 'Uji kendara rute khusus kampus UNPAM Viktor',
-      icon: Car,
-    },
-    {
-      href: '/reservasi-servis',
-      label: 'Reservasi Servis Bengkel',
-      description: 'Booking jadwal servis umum maupun garansi showroom',
-      icon: Wrench,
-    },
-    {
-      href: '/tukar-tambah',
-      label: 'Kalkulator Tukar Tambah',
-      description: 'Estimasi taksiran mobil lama & potongan DP',
-      icon: RefreshCw,
-    },
-    {
-      href: '/lacak-pesanan',
-      label: 'Lacak Pesanan SPK',
-      description: 'Pantau 5 tahapan progres alokasi & pengiriman unit',
-      icon: PackageCheck,
-    },
-  ];
-
-  const isLayananActive = showroomServices.some(
-    (service) => location.pathname === service.href || location.pathname.startsWith(`${service.href}/`)
-  );
-
-  const handleOpenWhatsApp = () => {
-    window.open('https://wa.me/6281200000000?text=Halo%20AutoMobil,%20saya%20tertarik%20dengan%20katalog%20kendaraan%20Anda', '_blank');
-  };
+  // Di atas hero: pill transparan; saat scroll: pill flat putih solid (tanpa glass)
+  const overHero = isHome && !scrolled;
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col font-sans transition-colors selection:bg-orange-500 selection:text-white overflow-x-hidden">
-      {/* 1. Top Announcement Ticker Bar */}
-      <div className="bg-slate-900 text-slate-100 border-b border-slate-800 text-[11px] px-4 py-1.5 flex flex-wrap items-center justify-between gap-2 z-50">
-        <div className="flex items-center gap-2 min-w-0 max-w-2xl">
-          <span className="bg-orange-600 text-white text-[9px] font-bold px-2 py-0.5 rounded uppercase tracking-wider shrink-0">
-            Resmi Terverifikasi
-          </span>
-          <span className="text-slate-300 truncate">
-            Bunga Ringan Mulai 2.4% &bull; Gratis Asuransi All-Risk 1 Tahun &bull; Sertifikasi Inspeksi 160 Titik
-          </span>
-        </div>
-        <div className="hidden sm:flex items-center gap-2 text-slate-300 text-[11px] ml-auto">
-          <a
-            href="https://maps.google.com/?q=Universitas+Pamulang+Kampus+Viktor"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="hover:text-orange-400 flex items-center gap-1.5 transition-colors group"
-            title="Buka lokasi showroom di Google Maps"
+    <div className="min-h-screen bg-[#FAFAF9] text-[#1C1917] flex flex-col">
+      {/* Floating Pill Topbar (Transparent over Hero, Flat White on Scroll) */}
+      <header className="fixed top-4 left-0 right-0 z-50 px-4 sm:px-6">
+        <div
+          className={`mx-auto max-w-6xl rounded-full px-3 sm:px-4 h-14 flex items-center justify-between gap-4 transition-all duration-200 ${
+            overHero
+              ? 'bg-transparent text-white border border-transparent shadow-none'
+              : 'bg-white text-stone-900 border border-stone-200 shadow-[0_10px_30px_rgba(28,25,23,0.08)]'
+          }`}
+        >
+          {/* Brand */}
+          <Link
+            to="/"
+            className={`flex items-center gap-2.5 pl-1.5 font-semibold tracking-tight shrink-0 ${
+              overHero ? 'text-white' : 'text-stone-900'
+            }`}
           >
-            <MapPin className="h-3.5 w-3.5 text-orange-400 shrink-0 group-hover:scale-110 transition-transform" />
-            <span className="text-slate-200">Showroom Utama: Kampus UNPAM Viktor, Jl. Raya Puspitek No. 46, Serpong</span>
-          </a>
-        </div>
-      </div>
-
-      {/* 2. Sticky Header (Clean, Spacious & Refined h-16) */}
-      <header className="sticky top-0 z-40 w-full backdrop-blur-md bg-white/95 border-b border-slate-200/80 shadow-[0_1px_3px_0_rgba(15,23,42,0.03)]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3 lg:gap-6">
-          {/* Brand Logo */}
-          <Link to="/" className="flex items-center gap-2.5 group shrink-0 py-1">
-            <div className="h-9 w-9 rounded-xl bg-orange-600 flex items-center justify-center text-white shadow-xs transition-transform duration-200 group-hover:scale-105 group-hover:bg-orange-700">
-              <Car className="h-5 w-5" />
-            </div>
-            <div className="flex flex-col">
-              <span className="text-base font-extrabold tracking-tight text-slate-900 leading-none font-heading group-hover:text-orange-600 transition-colors">
-                AutoMobil
-              </span>
-              <span className="text-[9px] font-semibold text-slate-400 uppercase tracking-wider mt-1 leading-none">
-                Showroom Resmi
-              </span>
-            </div>
+            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-flush-orange-600 text-white">
+              <Car className="h-4 w-4" strokeWidth={2} />
+            </span>
+            <span className="text-sm sm:text-base tracking-tight">
+              Auto<span className="text-flush-orange-500">Mobil</span>
+            </span>
           </Link>
 
-          {/* Desktop Navigation Links (Airy, Single-line text-[13px]) */}
-          <nav className="hidden lg:flex items-center gap-1 xl:gap-2">
-            <Link
-              to="/"
-              className={`px-3 py-1.5 text-[13px] font-medium rounded-lg transition-colors whitespace-nowrap ${
-                location.pathname === '/'
-                  ? 'bg-orange-50 text-orange-600 font-semibold'
-                  : 'text-slate-600 hover:text-orange-600 hover:bg-slate-50'
-              }`}
-            >
-              Beranda
-            </Link>
+          {/* Center Nav (Stone Segmented Pill Track) */}
+          <nav
+            className={`hidden md:flex items-center gap-0.5 rounded-full p-1 transition-colors duration-200 ${
+              overHero ? 'bg-stone-900/75' : 'bg-stone-100'
+            }`}
+          >
+            {navLinks.map((item) => {
+              const active =
+                item.to === '/'
+                  ? location.pathname === '/'
+                  : !item.to.includes('#') && location.pathname.startsWith(item.to);
+              const isHash = item.to.includes('#');
+
+              const cls = `px-4 py-1.5 rounded-full text-[13px] font-medium tracking-tight transition-all duration-200 ${
+                active
+                  ? 'bg-flush-orange-600 text-white shadow-sm'
+                  : overHero
+                    ? 'text-stone-300 hover:text-white'
+                    : 'text-stone-600 hover:text-stone-900'
+              }`;
+
+              return isHash ? (
+                <a key={item.to} href={item.to} className={cls}>
+                  {item.label}
+                </a>
+              ) : (
+                <Link key={item.to} to={item.to} className={cls}>
+                  {item.label}
+                </Link>
+              );
+            })}
+
+            {/* Wide Layanan Mega-Dropdown */}
+            <div className="relative group">
+              {(() => {
+                const isServiceActive = serviceMegaItems.some((s) =>
+                  location.pathname.startsWith(s.to)
+                );
+                return (
+                  <button
+                    type="button"
+                    className={`inline-flex items-center gap-1 px-4 py-1.5 rounded-full text-[13px] font-medium tracking-tight transition-all duration-200 ${
+                      isServiceActive
+                        ? 'bg-flush-orange-600 text-white shadow-sm'
+                        : overHero
+                          ? 'text-stone-300 hover:text-white'
+                          : 'text-stone-600 hover:text-stone-900'
+                    }`}
+                  >
+                    Layanan
+                    <ChevronDown className="h-3.5 w-3.5 transition-transform duration-200 group-hover:rotate-180" />
+                  </button>
+                );
+              })()}
+
+              <div className="pointer-events-none opacity-0 translate-y-2 group-hover:pointer-events-auto group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-200 absolute left-1/2 -translate-x-1/2 top-full pt-3 w-[540px]">
+                <div className="rounded-3xl bg-white border border-stone-200 shadow-xl p-4 grid grid-cols-2 gap-2 text-left">
+                  {serviceMegaItems.map((srv) => {
+                    const subActive = location.pathname.startsWith(srv.to);
+                    return (
+                      <Link
+                        key={srv.title}
+                        to={srv.to}
+                        className={`flex items-start gap-3 rounded-2xl p-3 border-b border-dashed border-stone-200 transition-colors ${
+                          subActive
+                            ? 'bg-flush-orange-50/90'
+                            : srv.fullWidth
+                              ? 'col-span-2 bg-stone-50/70 border-b-0 hover:bg-stone-100/70'
+                              : 'hover:bg-stone-50'
+                        } ${srv.fullWidth ? 'col-span-2 border-b-0' : ''}`}
+                      >
+                        <span
+                          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+                            subActive
+                              ? 'bg-flush-orange-600 text-white'
+                              : 'bg-flush-orange-50 text-flush-orange-600'
+                          }`}
+                        >
+                          <srv.icon className="h-4 w-4" strokeWidth={1.75} />
+                        </span>
+                        <div>
+                          <p
+                            className={`text-xs font-semibold ${
+                              subActive ? 'text-flush-orange-700' : 'text-stone-900'
+                            }`}
+                          >
+                            {srv.title}
+                          </p>
+                          <p className="text-[11px] text-stone-500 mt-0.5 leading-snug">{srv.desc}</p>
+                        </div>
+                      </Link>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
 
             <Link
-              to="/showroom"
-              className={`px-3 py-1.5 text-[13px] font-medium rounded-lg transition-colors whitespace-nowrap ${
-                location.pathname.startsWith('/showroom')
-                  ? 'bg-orange-50 text-orange-600 font-semibold'
-                  : 'text-slate-600 hover:text-orange-600 hover:bg-slate-50'
+              to="/partner"
+              className={`px-4 py-1.5 rounded-full text-[13px] font-medium tracking-tight transition-colors duration-200 ${
+                location.pathname === '/partner'
+                  ? 'bg-flush-orange-600 text-white shadow-sm'
+                  : overHero
+                    ? 'text-stone-300 hover:text-white'
+                    : 'text-stone-600 hover:text-stone-900'
               }`}
             >
-              Katalog Mobil
-            </Link>
-
-            {/* "Layanan" Dropdown Menu */}
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button
-                  type="button"
-                  className={`px-3 py-1.5 text-[13px] font-medium rounded-lg transition-colors flex items-center gap-1 cursor-pointer outline-none whitespace-nowrap ${
-                    isLayananActive
-                      ? 'bg-orange-50 text-orange-600 font-semibold'
-                      : 'text-slate-600 hover:text-orange-600 hover:bg-slate-50'
-                  }`}
-                >
-                  <span>Layanan</span>
-                  <ChevronDown className="h-3.5 w-3.5 opacity-60" />
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="w-80 p-2 shadow-xl border-slate-200 rounded-xl bg-white">
-                <DropdownMenuLabel className="text-[11px] font-mono uppercase tracking-wider text-slate-400 px-2 py-1">
-                  Layanan Showroom
-                </DropdownMenuLabel>
-                <DropdownMenuSeparator className="my-1 border-slate-100" />
-                {showroomServices.map((service) => {
-                  const Icon = service.icon;
-                  const isActive =
-                    location.pathname === service.href ||
-                    location.pathname.startsWith(`${service.href}/`);
-                  return (
-                    <DropdownMenuItem
-                      key={service.href}
-                      onClick={() => navigate(service.href)}
-                      className={`cursor-pointer rounded-lg p-2.5 transition-colors flex items-start gap-3 my-0.5 ${
-                        isActive
-                          ? 'bg-orange-50 text-orange-600'
-                          : 'hover:bg-slate-50 text-slate-800'
-                      }`}
-                    >
-                      <div className={`mt-0.5 p-2 rounded-lg shrink-0 ${
-                        isActive
-                          ? 'bg-orange-600 text-white'
-                          : 'bg-orange-100 text-orange-600'
-                      }`}>
-                        <Icon className="h-4 w-4" />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="text-xs font-bold leading-tight">{service.label}</div>
-                        <p className="text-[11px] text-slate-500 leading-snug mt-0.5">
-                          {service.description}
-                        </p>
-                      </div>
-                    </DropdownMenuItem>
-                  );
-                })}
-              </DropdownMenuContent>
-            </DropdownMenu>
-
-            <Link
-              to="/compare"
-              className={`px-3 py-1.5 text-[13px] font-medium rounded-lg transition-colors flex items-center gap-1.5 whitespace-nowrap ${
-                location.pathname.startsWith('/compare')
-                  ? 'bg-orange-50 text-orange-600 font-semibold'
-                  : 'text-slate-600 hover:text-orange-600 hover:bg-slate-50'
-              }`}
-            >
-              <span>Komparasi</span>
-              {compareVehicles.length > 0 && (
-                <span className="h-4 min-w-[16px] px-1 rounded-full bg-orange-600 text-white font-mono text-[10px] font-bold flex items-center justify-center">
-                  {compareVehicles.length}
-                </span>
-              )}
-            </Link>
-
-            <Link
-              to="/simulasi-kredit"
-              className={`px-3 py-1.5 text-[13px] font-medium rounded-lg transition-colors whitespace-nowrap ${
-                location.pathname.startsWith('/simulasi-kredit')
-                  ? 'bg-orange-50 text-orange-600 font-semibold'
-                  : 'text-slate-600 hover:text-orange-600 hover:bg-slate-50'
-              }`}
-            >
-              Simulasi Kredit
-            </Link>
-
-            <Link
-              to="/lokasi"
-              className={`px-3 py-1.5 text-[13px] font-medium rounded-lg transition-colors whitespace-nowrap ${
-                location.pathname.startsWith('/lokasi')
-                  ? 'bg-orange-50 text-orange-600 font-semibold'
-                  : 'text-slate-600 hover:text-orange-600 hover:bg-slate-50'
-              }`}
-            >
-              Lokasi Showroom
-            </Link>
-
-            <Link
-              to="/kontak"
-              className={`px-3 py-1.5 text-[13px] font-medium rounded-lg transition-colors whitespace-nowrap ${
-                location.pathname.startsWith('/kontak')
-                  ? 'bg-orange-50 text-orange-600 font-semibold'
-                  : 'text-slate-600 hover:text-orange-600 hover:bg-slate-50'
-              }`}
-            >
-              Kontak
+              Partner
             </Link>
           </nav>
 
-          {/* Right Action Utilities (Clean & Simplified) */}
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-            {/* Authenticated Staff or Login Link */}
-            {isAuthenticated && user ? (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" className="hidden sm:flex h-9 px-2 rounded-xl items-center gap-2 hover:bg-slate-100">
-                    <Avatar className="h-7 w-7 rounded-lg bg-orange-100 text-orange-800">
-                      <AvatarFallback className="text-[10px] font-bold">
-                        {user.fullName.slice(0, 2).toUpperCase()}
-                      </AvatarFallback>
-                    </Avatar>
-                    <span className="text-xs font-semibold text-slate-700 max-w-[100px] truncate">{user.fullName}</span>
-                    <ChevronDown className="h-3.5 w-3.5 opacity-50" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-56">
-                  <DropdownMenuLabel>
-                    <p className="font-bold text-xs truncate">{user.fullName}</p>
-                    <Badge variant="secondary" className="mt-1 font-mono text-[9px] px-1.5 py-0 bg-orange-100 text-orange-800">
-                      {user.role}
-                    </Badge>
-                  </DropdownMenuLabel>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={() => navigate('/dashboard')}>
-                    <LayoutDashboard className="h-4 w-4 mr-2 text-orange-600" />
-                    <span>Dasbor Internal</span>
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={logout} className="text-destructive focus:text-destructive">
-                    <LogOut className="h-4 w-4 mr-2" />
-                    <span>Keluar Akun</span>
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            ) : (
-              <Link
-                to="/login"
-                className="hidden sm:inline-flex text-[13px] font-semibold text-slate-600 hover:text-orange-600 px-3 py-1.5 rounded-lg hover:bg-slate-50 transition-colors items-center gap-1.5"
-                title="Akses Staf Dealer"
-              >
-                <LogIn className="h-3.5 w-3.5 text-orange-600" />
-                <span>Login</span>
-              </Link>
-            )}
-
-            {/* Hubungi Sales CTA Button */}
+          {/* Right Actions */}
+          <div className="hidden md:flex items-center gap-2 shrink-0">
+            <Link
+              to={
+                isAuthenticated
+                  ? '/dashboard'
+                  : `/login?redirect=${encodeURIComponent(location.pathname + location.search)}`
+              }
+              className={`px-3.5 py-1.5 rounded-full text-[13px] font-medium transition-colors duration-200 ${
+                overHero
+                  ? 'text-stone-200 hover:text-white hover:bg-black/20'
+                  : 'text-stone-600 hover:text-stone-900 hover:bg-stone-100'
+              }`}
+            >
+              {isAuthenticated ? 'Dashboard' : 'Masuk'}
+            </Link>
+            <span
+              className={`h-4 w-px ${overHero ? 'bg-white/20' : 'bg-stone-200'}`}
+              aria-hidden="true"
+            />
             <Button
+              asChild
               size="sm"
-              onClick={handleOpenWhatsApp}
-              className="h-9 px-4 rounded-full bg-orange-600 hover:bg-orange-700 text-white font-semibold text-xs shadow-xs inline-flex items-center gap-1.5 transition-all cursor-pointer"
+              className="group rounded-full bg-flush-orange-600 hover:bg-flush-orange-700 text-white h-9 px-4 text-[13px] font-medium transition-colors duration-200"
             >
-              <MessageCircle className="h-3.5 w-3.5" />
-              <span>Hubungi Sales</span>
+              <Link to="/test-drive" className="flex items-center gap-1.5">
+                Test Drive
+                <ArrowUpRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+              </Link>
             </Button>
-
-            {/* Mobile Hamburger Drawer Trigger (< 1024px) */}
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen(true)}
-              aria-label="Buka Menu Navigasi"
-              className="lg:hidden h-9 w-9 rounded-xl bg-slate-100 flex items-center justify-center text-slate-700 hover:bg-slate-200 transition-colors"
-            >
-              <Menu className="h-5 w-5" />
-            </button>
           </div>
+
+          {/* Mobile Hamburger */}
+          <button
+            type="button"
+            aria-label={mobileOpen ? 'Tutup menu' : 'Buka menu'}
+            onClick={() => setMobileOpen((prev) => !prev)}
+            className={`md:hidden flex h-9 w-9 items-center justify-center rounded-full transition-colors ${
+              overHero
+                ? 'bg-white/10 text-white hover:bg-white/20'
+                : 'bg-stone-100 text-stone-800 hover:bg-stone-200'
+            }`}
+          >
+            {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+          </button>
         </div>
+
+        {/* Mobile Flat Drawer */}
+        {mobileOpen && (
+          <div
+            className={`md:hidden mx-auto max-w-6xl mt-2 rounded-3xl border p-4 space-y-2 shadow-lg ${
+              overHero
+                ? 'bg-[#141210] border-white/15 text-white'
+                : 'bg-white border-stone-200 text-stone-900'
+            }`}
+          >
+            {navLinks.map((item) => (
+              <a
+                key={item.to}
+                href={item.to}
+                onClick={() => setMobileOpen(false)}
+                className={`block px-4 py-2.5 rounded-2xl text-sm font-medium transition-colors ${
+                  overHero
+                    ? 'text-stone-200 hover:bg-white/10'
+                    : 'text-stone-700 hover:bg-stone-100'
+                }`}
+              >
+                {item.label}
+              </a>
+            ))}
+            <div className="pt-2 border-t border-stone-200/20 flex flex-col gap-2">
+              <Button
+                asChild
+                variant="outline"
+                className={`w-full h-10 rounded-full ${
+                  overHero
+                    ? 'border-white/20 bg-transparent text-white hover:bg-white/10'
+                    : 'border-stone-200 bg-white text-stone-800'
+                }`}
+              >
+                <Link
+                  to={
+                    isAuthenticated
+                      ? '/dashboard'
+                      : `/login?redirect=${encodeURIComponent(location.pathname + location.search)}`
+                  }
+                  onClick={() => setMobileOpen(false)}
+                >
+                  {isAuthenticated ? 'Dashboard' : 'Masuk'}
+                </Link>
+              </Button>
+              <Button
+                asChild
+                className="w-full h-10 rounded-full bg-flush-orange-600 hover:bg-flush-orange-700 text-white"
+              >
+                <Link to="/test-drive" onClick={() => setMobileOpen(false)}>
+                  Booking Test Drive
+                </Link>
+              </Button>
+            </div>
+          </div>
+        )}
       </header>
 
-      {/* Slide-out Mobile Navigation Drawer (< 1024px) */}
-      {mobileMenuOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden">
-          {/* Backdrop */}
-          <div
-            className="fixed inset-0 bg-black/60 backdrop-blur-xs transition-opacity"
-            onClick={() => setMobileMenuOpen(false)}
-          />
-
-          {/* Drawer Menu Panel */}
-          <div className="fixed inset-y-0 right-0 w-full max-w-xs bg-white dark:bg-slate-900 shadow-2xl flex flex-col z-50 p-6 border-l border-slate-200 dark:border-slate-800 animate-in slide-in-from-right duration-200">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-slate-800">
-              <div className="flex items-center gap-2">
-                <div className="h-8 w-8 rounded-[10px] bg-orange-600 flex items-center justify-center text-white">
-                  <Car className="h-4 w-4" />
-                </div>
-                <span className="font-extrabold text-base text-slate-900 dark:text-white font-heading">
-                  AutoMobil
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setMobileMenuOpen(false)}
-                aria-label="Tutup Menu"
-                className="h-8 w-8 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-500 hover:text-slate-900 dark:hover:text-white"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            <nav className="flex-1 py-4 space-y-4 overflow-y-auto">
-              {/* Primary Links */}
-              <div className="space-y-1">
-                <p className="px-4 text-[10px] font-mono uppercase tracking-wider text-slate-400 dark:text-slate-500 font-bold mb-1">
-                  Menu Utama
-                </p>
-                {navLinks.map((link) => {
-                  const isActive =
-                    location.pathname === link.href ||
-                    (link.href !== '/' && location.pathname.startsWith(link.href));
-                  return (
-                    <Link
-                      key={link.href}
-                      to={link.href}
-                      onClick={() => setMobileMenuOpen(false)}
-                      className={`flex items-center justify-between px-4 py-2.5 rounded-[12px] text-sm font-semibold transition-colors min-h-[44px] ${
-                        isActive
-                          ? 'bg-orange-50 dark:bg-orange-950/60 text-orange-600 dark:text-orange-400 font-bold'
-                          : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
-                      }`}
-                    >
-                      <span>{link.label}</span>
-                      {link.badge && (
-                        <span className="h-5 min-w-[20px] px-1.5 rounded-full bg-orange-600 text-white font-mono text-xs font-bold flex items-center justify-center">
-                          {link.badge}
-                        </span>
-                      )}
-                    </Link>
-                  );
-                })}
-              </div>
-
-              {/* Layanan Showroom Group */}
-              <div className="space-y-1 pt-3 border-t border-slate-200 dark:border-slate-800">
-                <p className="px-4 text-[10px] font-mono uppercase tracking-wider text-slate-400 dark:text-slate-500 font-bold mb-1">
-                  Layanan Showroom
-                </p>
-                {showroomServices.map((service) => {
-                  const Icon = service.icon;
-                  const isActive =
-                    location.pathname === service.href ||
-                    location.pathname.startsWith(`${service.href}/`);
-                  return (
-                    <Link
-                      key={service.href}
-                      to={service.href}
-                      onClick={() => setMobileMenuOpen(false)}
-                      className={`flex items-center gap-3 px-4 py-2.5 rounded-[12px] text-sm font-semibold transition-colors min-h-[44px] ${
-                        isActive
-                          ? 'bg-orange-50 dark:bg-orange-950/60 text-orange-600 dark:text-orange-400 font-bold'
-                          : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
-                      }`}
-                    >
-                      <div className={`p-1.5 rounded-lg shrink-0 ${
-                        isActive
-                          ? 'bg-orange-600 text-white'
-                          : 'bg-orange-100 dark:bg-orange-950/80 text-orange-600 dark:text-orange-400'
-                      }`}>
-                        <Icon className="h-4 w-4" />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <span className="block leading-tight">{service.label}</span>
-                        <span className="block text-[10px] font-normal text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                          {service.description}
-                        </span>
-                      </div>
-                    </Link>
-                  );
-                })}
-              </div>
-            </nav>
-
-            <div className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-2.5">
-              <Button
-                onClick={handleOpenWhatsApp}
-                className="w-full bg-orange-600 hover:bg-orange-700 text-white rounded-xl text-xs font-semibold h-10 flex items-center justify-center gap-2 shadow-xs cursor-pointer"
-              >
-                <MessageCircle className="h-4 w-4" />
-                <span>Hubungi Sales (WhatsApp)</span>
-              </Button>
-              <a
-                href="https://maps.google.com/?q=Universitas+Pamulang+Kampus+Viktor"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full py-2.5 px-3 rounded-xl bg-slate-100 text-slate-800 text-xs font-medium flex items-center justify-center gap-2 text-center hover:bg-slate-200 transition-colors"
-              >
-                <MapPin className="h-3.5 w-3.5 text-orange-600 shrink-0" />
-                <span className="truncate">Kampus UNPAM Viktor, Serpong</span>
-              </a>
-              <Link
-                to="/login"
-                onClick={() => setMobileMenuOpen(false)}
-                className="w-full py-2.5 rounded-xl border border-slate-200 text-slate-700 text-xs font-semibold flex items-center justify-center gap-2 hover:bg-slate-50 transition-colors"
-              >
-                <LogIn className="h-3.5 w-3.5 text-orange-600" />
-                <span>Login Staf Internal</span>
-              </Link>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* 4. Main Page Dynamic Body */}
-      <main className="flex-1 min-w-0">
+      {/* Main Content */}
+      <main className="flex-1">
         <Outlet />
       </main>
 
-      {/* Continuous OJK Partner Marquee (Mounted above footer) */}
-      <OjkPartnerMarquee />
-
-      {/* 5. Company Showroom Footer - Solid Primary Warm Orange */}
-      <footer className="bg-orange-600 dark:bg-orange-700 text-white pt-16 pb-20 sm:pb-8 transition-colors border-t border-orange-500">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-10 pb-12 border-b border-orange-500/50">
-            {/* Column 1: Brand & Credibility */}
-            <div>
-              <div className="flex items-center gap-3 mb-4">
-                <div className="h-10 w-10 rounded-[12px] bg-white flex items-center justify-center text-orange-600 font-bold shadow-sm">
-                  <Car className="h-5 w-5" />
-                </div>
-                <div>
-                  <span className="text-xl font-extrabold text-white font-heading tracking-tight block">
-                    AutoMobil
-                  </span>
-                  <span className="text-[10px] text-orange-100 font-mono block font-medium uppercase tracking-wider">
-                    Authorized Dealership
-                  </span>
-                </div>
-              </div>
-              <p className="text-xs leading-relaxed text-orange-50 mb-4">
-                Penyedia kendaraan baru ATPM resmi dan unit bekas berkualitas standar inspeksi 160-titik. Pelayanan profesional, transparan, dan terpercaya untuk seluruh kebutuhan otomotif Anda.
+      {/* Minimalist Contrasting Dark Footer with Full-Width Submerged AUTOMOBIL */}
+      <footer className="mt-24 min-h-[70vh] bg-[#141210] text-stone-400 pt-16 flex flex-col justify-between overflow-hidden">
+        <div className="mx-auto max-w-6xl w-full px-4 sm:px-6 space-y-12">
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-start">
+            <div className="md:col-span-5 space-y-3">
+              <p className="text-xl sm:text-2xl font-semibold tracking-tight text-white">
+                Auto<span className="text-flush-orange-500">Mobil</span> Showroom
               </p>
-              <div className="flex items-center gap-2 text-xs font-semibold text-white bg-orange-700/80 border border-orange-400/50 px-3 py-1.5 rounded-[10px] w-fit shadow-xs">
-                <ShieldCheck className="h-4 w-4 text-emerald-300" />
-                <span>Sertifikasi Mutu ISO 9001:2015</span>
-              </div>
+              <p className="text-sm text-stone-400 max-w-sm leading-relaxed">
+                Showroom mobil pilihan dengan inspeksi 150+ titik, riwayat servis
+                transparan, dan layanan bengkel resmi.
+              </p>
             </div>
 
-            {/* Column 2: Showroom Catalog */}
-            <div>
-              <h4 className="text-sm font-bold text-white mb-4 uppercase tracking-wider font-heading">
-                Katalog &amp; Layanan
-              </h4>
-              <ul className="space-y-2.5 text-xs text-orange-100">
-                <li>
-                  <Link to="/showroom" className="hover:text-white transition-colors flex items-center gap-1.5">
-                    <ArrowRight className="h-3 w-3 opacity-60" />
-                    <span>Mobil Baru ATPM Resmi</span>
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/showroom?condition_type=CERTIFIED_PRE_OWNED" className="hover:text-white transition-colors flex items-center gap-1.5">
-                    <ArrowRight className="h-3 w-3 opacity-60" />
-                    <span>Mobil Bekas Bersertifikat 160 Titik</span>
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/test-drive" className="hover:text-white transition-colors flex items-center gap-1.5">
-                    <ArrowRight className="h-3 w-3 opacity-60" />
-                    <span>Reservasi Test Drive</span>
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/tukar-tambah" className="hover:text-white transition-colors flex items-center gap-1.5">
-                    <ArrowRight className="h-3 w-3 opacity-60" />
-                    <span>Kalkulator Tukar Tambah</span>
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/lacak-pesanan" className="hover:text-white transition-colors flex items-center gap-1.5">
-                    <ArrowRight className="h-3 w-3 opacity-60" />
-                    <span>Lacak Pesanan SPK</span>
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/simulasi-kredit" className="hover:text-white transition-colors flex items-center gap-1.5">
-                    <ArrowRight className="h-3 w-3 opacity-60" />
-                    <span>Simulasi Kredit &amp; Angsuran</span>
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/compare" className="hover:text-white transition-colors flex items-center gap-1.5">
-                    <ArrowRight className="h-3 w-3 opacity-60" />
-                    <span>Komparasi Spesifikasi Unit</span>
-                  </Link>
-                </li>
-              </ul>
-            </div>
+            <div className="md:col-span-7 flex md:justify-end">
+              <div className="space-y-3 text-xs text-stone-400 text-justify max-w-md">
+                <a
+                  href="https://maps.google.com/?q=Universitas+Pamulang+Kampus+2+Viktor+Jl.+Raya+Puspitek+Buaran+Pamulang+Tangerang+Selatan"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-start gap-2 text-stone-200 hover:text-flush-orange-400 transition-colors"
+                >
+                  <MapPin className="h-4 w-4 text-flush-orange-500 shrink-0 mt-0.5" />
+                  <span>
+                    Jl. Raya Puspitek, Buaran, Kec. Pamulang, Kota Tangerang Selatan, Banten 15310
+                  </span>
+                </a>
 
-            {/* Column 3: Showroom Location (Kampus UNPAM Viktor) */}
-            <div>
-              <h4 className="text-sm font-bold text-white mb-4 uppercase tracking-wider font-heading">
-                Lokasi Showroom
-              </h4>
-              <ul className="space-y-3 text-xs text-orange-100">
-                <li>
+                <div className="flex flex-col items-start gap-1.5">
+                  <p className="inline-flex items-center gap-2 text-stone-300">
+                    <Clock className="h-3.5 w-3.5 text-flush-orange-500 shrink-0" />
+                    <span>Showroom: Buka Setiap Hari · 09.00 – 18.00 WIB</span>
+                  </p>
+                  <p className="inline-flex items-center gap-2 text-stone-300">
+                    <Wrench className="h-3.5 w-3.5 text-flush-orange-500 shrink-0" />
+                    <span>Bengkel &amp; Workshop: Buka Setiap Hari · 09.00 – 17.00 WIB</span>
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-3 pt-1">
                   <a
-                    href="https://maps.google.com/?q=Universitas+Pamulang+Kampus+Viktor"
+                    href="https://instagram.com/automobil.official"
                     target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-start gap-2 hover:text-white transition-colors group"
-                    title="Buka rute di Google Maps"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-2 h-8 px-3.5 rounded-full border border-white/15 text-stone-300 hover:text-white hover:border-white/40 transition-colors"
                   >
-                    <MapPin className="h-4 w-4 text-white shrink-0 mt-0.5 group-hover:scale-110 transition-transform" />
-                    <div>
-                      <span className="font-bold text-white block">Kampus UNPAM Viktor</span>
-                      <span className="leading-relaxed">Jl. Raya Puspitek No. 46, Buaran, Kec. Serpong, Kota Tangerang Selatan, Banten 15310</span>
-                    </div>
+                    <Instagram className="h-3.5 w-3.5 text-flush-orange-400" />
+                    <span>@automobil.official</span>
                   </a>
-                </li>
-                <li className="flex items-center gap-2">
-                  <Clock className="h-4 w-4 text-white shrink-0" />
-                  <span>Buka Setiap Hari: 08.30 – 20.00 WIB</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <Zap className="h-4 w-4 text-amber-300 shrink-0" />
-                  <span>Stasiun Pengisian Daya EV 150kW Ultra-Fast</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <ShieldCheck className="h-4 w-4 text-emerald-300 shrink-0" />
-                  <span>Garansi Resmi ATPM &amp; Bengkel Rekanan SPK</span>
-                </li>
-              </ul>
-            </div>
-
-            {/* Column 4: Hotline & Assistance */}
-            <div>
-              <h4 className="text-sm font-bold text-white mb-4 uppercase tracking-wider font-heading">
-                Bantuan &amp; Konsultasi
-              </h4>
-              <p className="text-xs text-orange-100 mb-3 leading-relaxed">
-                Layanan informasi unit, simulasi kredit OTR, dan bantuan darurat jalan raya:
-              </p>
-              <div className="bg-orange-700/90 border border-orange-400/50 p-3 rounded-[12px] mb-3">
-                <span className="text-[10px] text-orange-200 font-bold uppercase tracking-wider block font-mono">
-                  Hotline Bebas Pulsa:
-                </span>
-                <span className="text-xl font-black text-white font-mono">
-                  1500-888
-                </span>
+                  <a
+                    href="https://youtube.com/@automobil.official"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-2 h-8 px-3.5 rounded-full border border-white/15 text-stone-300 hover:text-white hover:border-white/40 transition-colors"
+                  >
+                    <Youtube className="h-3.5 w-3.5 text-flush-orange-400" />
+                    <span>automobil.official</span>
+                  </a>
+                </div>
               </div>
-              <Button
-                size="sm"
-                onClick={handleOpenWhatsApp}
-                className="w-full bg-white hover:bg-orange-50 active:bg-orange-100 text-orange-700 font-bold rounded-[12px] text-xs h-10 flex items-center justify-center gap-2 shadow-sm transition-transform active:scale-95"
+            </div>
+          </div>
+
+          <div className="pt-8 border-t border-white/10 grid grid-cols-1 sm:grid-cols-3 items-center gap-4 text-xs">
+            <span className="text-stone-300">
+              © {new Date().getFullYear()} AutoMobil. All rights reserved.
+            </span>
+
+            <div className="flex sm:justify-center">
+              <button
+                type="button"
+                aria-label="Back to Top"
+                onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+                className="group flex h-9 w-9 items-center justify-center rounded-full border border-white/15 text-stone-200 hover:text-white hover:bg-white/10 transition-colors"
               >
-                <MessageCircle className="h-4 w-4 text-emerald-600" />
-                <span>Konsultasi via WhatsApp</span>
-              </Button>
-            </div>
-          </div>
-
-          {/* Bottom Copyright & Legal Links */}
-          <div className="pt-6 flex flex-col lg:flex-row items-center justify-between gap-4 text-xs text-orange-100">
-            <div className="flex flex-col sm:flex-row items-center gap-2 sm:gap-6 text-center sm:text-left">
-              <p>
-                &copy; {new Date().getFullYear()} AutoMobil Dealership Systems. Seluruh Hak Cipta Dilindungi.
-              </p>
-              <div className="flex items-center gap-3 sm:gap-4 text-orange-200">
-                <span className="hidden sm:inline" aria-hidden="true">&bull;</span>
-                <Link to="/terms" className="hover:text-white underline underline-offset-4">
-                  Syarat &amp; Ketentuan
-                </Link>
-                <span aria-hidden="true">&bull;</span>
-                <Link to="/privacy" className="hover:text-white underline underline-offset-4">
-                  Kebijakan Privasi
-                </Link>
-                <span aria-hidden="true">&bull;</span>
-                <Link to="/login" className="hover:text-white flex items-center gap-1 font-semibold">
-                  <LogIn className="h-3 w-3" />
-                  <span>Login</span>
-                </Link>
-              </div>
+                <ArrowUp className="h-4 w-4 transition-transform duration-200 group-hover:-translate-y-0.5" />
+              </button>
             </div>
 
-            {/* Explicit safe clearance buffer for floating AutoChat CTA and drawer */}
-            <div className="hidden lg:block w-36 shrink-0" aria-hidden="true" />
+            <div className="flex items-center sm:justify-end gap-2.5 text-stone-400">
+              <Link to="/privacy" className="hover:text-white transition-colors">
+                Kebijakan Privasi
+              </Link>
+              <span className="text-stone-600">/</span>
+              <Link to="/terms" className="hover:text-white transition-colors">
+                Syarat &amp; Ketentuan
+              </Link>
+            </div>
           </div>
+        </div>
+
+        {/* Giant Edge-to-Edge Half-Submerged Wordmark (40% Opacity) */}
+        <div
+          aria-hidden="true"
+          className="mt-10 w-full select-none overflow-hidden flex justify-between font-bold uppercase text-white/40 leading-[0.74] text-[13.5vw] translate-y-[22%]"
+        >
+          {'AUTOMOBIL'.split('').map((char, idx) => (
+            <span key={idx}>{char}</span>
+          ))}
         </div>
       </footer>
 
-      {/* Floating Compare Dock (When >= 1 vehicle selected) */}
-      <CompareDock />
+      {/* Guest Sales Chat Pop-up Widget (No Login Required, Immutable History) */}
+      <GuestSalesChatWidget />
+    </div>
+  );
+};
 
-      {/* Floating AI Vehicle Assistant Drawer (Modul 12) */}
-      <AiAssistantDrawer />
+const GuestSalesChatWidget: React.FC = () => {
+  const [open, setOpen] = useState(false);
+  const [phone, setPhone] = useState('');
+  const [name, setName] = useState('');
+  const [message, setMessage] = useState('');
+  const [replyText, setReplyText] = useState('');
+  const [session, setSession] = useState<GuestChatSession | null>(() => {
+    try {
+      const raw = localStorage.getItem(CHAT_STORAGE_KEY);
+      return raw ? (JSON.parse(raw) as GuestChatSession) : null;
+    } catch {
+      return null;
+    }
+  });
+
+  useEffect(() => {
+    if (!location.hash) {
+      window.scrollTo(0, 0);
+    }
+  }, [location.pathname, location.hash]);
+
+  useEffect(() => {
+    if (session) {
+      localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(session));
+    }
+  }, [session]);
+
+  const startChat = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!phone.trim() || !message.trim()) return;
+
+    const now = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+    const newSession: GuestChatSession = {
+      sessionId: `guest-${Date.now()}`,
+      phone: phone.trim(),
+      name: name.trim() || undefined,
+      status: 'WAITING',
+      messages: [
+        {
+          id: `msg-${Date.now()}`,
+          sender: 'guest',
+          text: message.trim(),
+          time: now,
+        },
+      ],
+    };
+    setSession(newSession);
+    // Kirim inquiry ke CRM backend secara non-blocking
+    axios
+      .post('/api/crm/inquiries', {
+        name: name.trim() || 'Pengunjung Portal',
+        phone: phone.trim(),
+        message: message.trim(),
+        source: 'WEB_CHAT',
+      })
+      .catch(() => {});
+    setMessage('');
+  };
+
+  const sendFollowUp = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!session || session.status === 'CLOSED' || !replyText.trim()) return;
+    const now = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+    setSession({
+      ...session,
+      messages: [
+        ...session.messages,
+        {
+          id: `msg-${Date.now()}`,
+          sender: 'guest',
+          text: replyText.trim(),
+          time: now,
+        },
+      ],
+    });
+    setReplyText('');
+  };
+
+  return (
+    <div className="fixed bottom-5 right-5 z-50">
+      {open && (
+        <div className="mb-3 w-[340px] sm:w-[370px] rounded-3xl bg-white border border-stone-200 shadow-2xl overflow-hidden flex flex-col">
+          {/* Header */}
+          <div className="bg-[#141210] text-white px-5 py-4 flex items-center justify-between">
+            <div>
+              <p className="text-sm font-semibold">Chat Sales AutoMobil</p>
+              <p className="text-[11px] text-stone-400">
+                {session
+                  ? session.status === 'CLOSED'
+                    ? 'Sesi ditutup oleh admin'
+                    : session.status === 'ACTIVE'
+                      ? 'Terhubung dengan Sales'
+                      : 'Menunggu balasan admin...'
+                  : 'Tanya unit, kredit, atau test drive'}
+              </p>
+            </div>
+            <button
+              type="button"
+              aria-label="Tutup chat"
+              onClick={() => setOpen(false)}
+              className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+
+          {/* Body */}
+          {!session ? (
+            <form onSubmit={startChat} className="p-5 space-y-3.5">
+              <div className="space-y-1">
+                <label className="text-xs font-medium text-stone-700">
+                  No. HP / WhatsApp <span className="text-flush-orange-600">*</span>
+                </label>
+                <NumericInput
+                  required
+                  value={phone}
+                  onValueChange={setPhone}
+                  placeholder="Contoh: 081234567890"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-medium text-stone-700">
+                  Nama <span className="text-stone-400">(Opsional)</span>
+                </label>
+                <Input
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="Nama Anda"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-medium text-stone-700">
+                  Pesan <span className="text-flush-orange-600">*</span>
+                </label>
+                <Textarea
+                  required
+                  rows={3}
+                  value={message}
+                  onChange={(e) => setMessage(e.target.value)}
+                  placeholder="Tulis pertanyaan Anda..."
+                />
+              </div>
+
+              <Button
+                type="submit"
+                className="w-full rounded-full bg-flush-orange-600 hover:bg-flush-orange-700 text-white h-10"
+              >
+                Mulai Chat
+                <Send className="h-3.5 w-3.5 ml-1.5" />
+              </Button>
+            </form>
+          ) : (
+            <div className="flex flex-col h-80">
+              {/* Progressing & Immutable Chat History */}
+              <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-stone-50">
+                <div className="text-center text-[10px] text-stone-400 flex items-center justify-center gap-1">
+                  <Lock className="h-3 w-3" />
+                  Riwayat chat tersimpan permanen
+                </div>
+                {session.messages.map((m) => (
+                  <div
+                    key={m.id}
+                    className={`flex flex-col ${
+                      m.sender === 'guest' ? 'items-end' : 'items-start'
+                    }`}
+                  >
+                    <div
+                      className={`max-w-[82%] rounded-2xl px-3.5 py-2 text-xs leading-relaxed ${
+                        m.sender === 'guest'
+                          ? 'bg-flush-orange-600 text-white'
+                          : 'bg-white border border-stone-200 text-stone-800'
+                      }`}
+                    >
+                      {m.text}
+                    </div>
+                    <span className="text-[10px] text-stone-400 mt-1 tabular-nums">{m.time}</span>
+                  </div>
+                ))}
+              </div>
+
+              {session.status === 'CLOSED' ? (
+                <div className="p-3 bg-stone-100 border-t border-stone-200 text-center text-[11px] text-stone-600">
+                  Sesi chat telah ditutup oleh admin. Riwayat tetap tersimpan.
+                </div>
+              ) : (
+                <form
+                  onSubmit={sendFollowUp}
+                  className="p-3 bg-white border-t border-stone-200 flex items-center gap-2"
+                >
+                  <Input
+                    value={replyText}
+                    onChange={(e) => setReplyText(e.target.value)}
+                    placeholder="Ketik pesan lanjutan..."
+                    className="h-9 rounded-full text-xs"
+                  />
+                  <Button
+                    type="submit"
+                    size="icon"
+                    className="h-9 w-9 shrink-0 rounded-full bg-flush-orange-600 hover:bg-flush-orange-700 text-white"
+                  >
+                    <Send className="h-3.5 w-3.5" />
+                  </Button>
+                </form>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Floating Toggle Button (hilang saat pop-up terbuka) */}
+      {!open && (
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          className="inline-flex items-center gap-2 h-12 px-5 rounded-full bg-flush-orange-600 hover:bg-flush-orange-700 text-white text-xs font-semibold shadow-lg transition-colors"
+        >
+          <MessageCircle className="h-4 w-4" />
+          Chat Sales
+        </button>
+      )}
     </div>
   );
 };

@@ -23,7 +23,7 @@ import {
   AlertCircle,
   Calendar,
 } from 'lucide-react';
-import { CreateTestDriveModal } from '../../../components/test-drives/CreateTestDriveModal';
+import { TestDriveScheduleModal as CreateTestDriveModal } from '../../../components/test-drives/TestDriveScheduleModal';
 
 export const InquiriesPage: React.FC = () => {
   const { language } = useLanguage();
@@ -131,7 +131,7 @@ export const InquiriesPage: React.FC = () => {
 
         <div className="flex items-center gap-2">
           <Tabs value={activeFilter} onValueChange={(v: any) => setActiveFilter(v)}>
-            <TabsList className="h-9 rounded-[10px] bg-muted/60 p-1 border border-border/80">
+            <TabsList className="h-9 rounded-sm bg-muted/60 p-1 border border-border/80">
               <TabsTrigger
                 value="UNANSWERED"
                 className="text-xs rounded-md h-7 px-3 font-semibold data-[state=active]:bg-white data-[state=active]:text-foreground data-[state=active]:shadow-xs"
@@ -156,7 +156,7 @@ export const InquiriesPage: React.FC = () => {
       </div>
 
       {/* Sleek Horizontal Metric Strip */}
-      <div className="flex items-center gap-3 bg-card px-4 py-2.5 rounded-[10px] border border-border/80 overflow-x-auto text-xs shadow-xs">
+      <div className="flex items-center gap-3 bg-card px-4 py-2.5 rounded-sm border border-border/80 overflow-x-auto text-xs shadow-xs">
         <div className="flex items-center gap-2 pr-3 border-r border-border/50 shrink-0">
           <span className="text-muted-foreground">Total Pesan:</span>
           <span className="font-mono font-bold text-foreground text-sm select-text">{totalCount}</span>
@@ -177,7 +177,7 @@ export const InquiriesPage: React.FC = () => {
           Memuat pesan masuk...
         </div>
       ) : inquiries.length === 0 ? (
-        <Card className="rounded-[14px] border border-dashed border-border/80 p-12 text-center text-muted-foreground space-y-2 bg-card">
+        <Card className="rounded-lg border border-dashed border-border/80 p-12 text-center text-muted-foreground space-y-2 bg-card">
           <CheckCircle2 className="h-10 w-10 text-emerald-500/60 mx-auto" />
           <p className="text-sm font-semibold text-foreground">Tidak Ada Pesan Tertunda</p>
           <p className="text-xs max-w-sm mx-auto">
@@ -197,7 +197,7 @@ export const InquiriesPage: React.FC = () => {
             return (
               <Card
                 key={inq.id}
-                className="rounded-[14px] border border-border/80 p-4 shadow-xs hover:border-border transition-all space-y-3 bg-card"
+                className="rounded-lg border border-border/80 p-4 shadow-xs hover:border-border transition-all space-y-3 bg-card"
               >
                 {/* Header: Customer Name, Time, Source Badge */}
                 <div className="flex items-start justify-between gap-2">

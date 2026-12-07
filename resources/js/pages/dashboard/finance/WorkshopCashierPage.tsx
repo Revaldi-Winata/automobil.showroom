@@ -1,44 +1,30 @@
-import React, { useState, useMemo } from 'react';
-import { Link } from 'react-router-dom';
+import React, { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { Copy, Landmark } from 'lucide-react';
 import { paymentsApi } from '../../../services/api';
 import { useAuth } from '../../../context/AuthContext';
-import { Card, CardContent } from '../../../components/ui/card';
+import { useToast } from '../../../context/ToastContext';
 import { Button } from '../../../components/ui/button';
-import { Input } from '../../../components/ui/input';
-import { Badge } from '../../../components/ui/badge';
-import {
-  Table,
-  TableHeader,
-  TableRow,
-  TableHead,
-  TableBody,
-  TableCell,
-} from '../../../components/ui/table';
-import {
-  DropdownMenu,
-  DropdownMenuTrigger,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-} from '../../../components/ui/dropdown-menu';
-import {
-  Wrench,
-  Search,
-  CheckCircle2,
-  Clock,
-  ShieldCheck,
-  Printer,
-  FileText,
-  Landmark,
-  MoreHorizontal,
-} from 'lucide-react';
-import { VerifyPaymentModal } from '../../../components/finance/VerifyPaymentModal';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../../components/ui/tabs';
+import { WorkshopCashierKpiCards } from '../../../components/finance/WorkshopCashierKpiCards';
+import { WorkshopCashierFilterBar } from '../../../components/finance/WorkshopCashierFilterBar';
+import { WorkshopCashierTable } from '../../../components/finance/WorkshopCashierTable';
+import { WorkshopOtcPanel } from '../../../components/finance/WorkshopOtcPanel';
+import { VerifyWorkshopPaymentModal } from '../../../components/finance/VerifyWorkshopPaymentModal';
+
+const PAGE_SIZE = 15;
+const OFFICIAL_BANK_TEXT = 'BANK BCA 888-091-2345 a/n PT AutoMobil';
 
 export const WorkshopCashierPage: React.FC = () => {
   const { user } = useAuth();
+  const { toast } = useToast();
+
+  const [activeTab, setActiveTab] = useState<'service' | 'otc'>('service');
   const [search, setSearch] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
   const [selectedVerifyPayment, setSelectedVerifyPayment] = useState<any>(null);
+
+  const canWrite = user?.role === 'FINANCE_STAFF' || user?.role === 'ADMIN';
 
   const { data: summaryRes } = useQuery({
     queryKey: ['financial-summary'],
@@ -48,6 +34,8 @@ export const WorkshopCashierPage: React.FC = () => {
   const {
     data: paymentsRes,
     isLoading,
+    isError,
+    refetch,
   } = useQuery({
     queryKey: ['workshop-payments-list'],
     queryFn: () =>
@@ -62,6 +50,9 @@ export const WorkshopCashierPage: React.FC = () => {
     totalReceived: 0,
     pendingCount: 0,
     outstanding: 0,
+  };
+  const sparePartsSummary = summaryRes?.data?.byCategory?.SPARE_PARTS || {
+    totalReceived: 0,
   };
 
   const filtered = useMemo(() => {
@@ -79,246 +70,129 @@ export const WorkshopCashierPage: React.FC = () => {
     });
   }, [items, search]);
 
-  const isFinanceOrAdmin =
-    user?.role === 'FINANCE_STAFF' ||
-    user?.role === 'ADMIN' ||
-    user?.role === 'MANAGEMENT';
+  const totalItems = filtered.length;
+  const lastPage = Math.max(1, Math.ceil(totalItems / PAGE_SIZE));
+  const safePage = Math.min(currentPage, lastPage);
+  const paginatedItems = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
-  const formatRupiah = (val?: number | string | null) =>
-    `Rp ${(Number(val) || 0).toLocaleString('id-ID')}`;
+  const handleSearchChange = (val: string) => {
+    setSearch(val);
+    setCurrentPage(1);
+  };
+
+  const handleResetFilter = () => {
+    setSearch('');
+    setCurrentPage(1);
+  };
+
+  const handleCopyAccount = async () => {
+    try {
+      await navigator.clipboard.writeText(OFFICIAL_BANK_TEXT);
+      toast.success('Nomor rekening resmi berhasil disalin.');
+    } catch {
+      toast.error('Gagal menyalin nomor rekening.');
+    }
+  };
 
   return (
-    <div className="space-y-5 font-sans">
-      <div>
-        <h1 className="text-xl md:text-2xl font-heading font-bold tracking-tight text-zinc-900">
-          Kasir Bengkel
+    <div className="space-y-5">
+      {/* Header Halaman */}
+      <div className="space-y-1">
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+          Kasir Workshop
         </h1>
-        <p className="text-xs text-zinc-500 mt-0.5 max-w-2xl leading-relaxed">
-          Loket kasir servis bengkel terpusat. Cocokkan kertas fisik estimasi/invoice yang dibawa pelanggan dengan data sistem, terima pembayaran, lalu verifikasi lunas & terbitkan kuitansi resmi.
+        <p className="text-sm text-muted-foreground max-w-2xl">
+          Loket pembayaran terpusat untuk pelunasan tagihan servis SPK bengkel dan pencatatan nota suku cadang OTC dari Kasir-Front.
         </p>
       </div>
 
-      {/* Banner Rekening Resmi Showroom */}
-      <Card className="rounded-[12px] bg-emerald-50/50 border border-emerald-200/80 shadow-xs">
-        <CardContent className="p-3.5 flex items-center gap-3 text-xs">
-          <div className="h-9 w-9 rounded-lg bg-emerald-100 flex items-center justify-center text-emerald-700 shrink-0">
-            <Landmark className="h-4 w-4" />
+      {/* Banner Rekening Resmi */}
+      <div className="rounded-xl border border-flush-orange-200 bg-flush-orange-50/60 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <div className="h-9 w-9 rounded-lg bg-flush-orange-100 text-flush-orange-700 border border-flush-orange-200 flex items-center justify-center shrink-0">
+            <Landmark className="h-4 w-4" strokeWidth={1.75} />
           </div>
           <div>
-            <span className="text-[10px] font-mono font-bold text-emerald-700 uppercase block select-text">
-              Rekening Giro Resmi Showroom (Terpusat)
-            </span>
-            <span className="font-mono font-bold text-zinc-900 select-text">
-              BANK BCA 888-091-2345 a/n PT AutoMobil
-            </span>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Metrics */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-        <Card className="rounded-[14px] bg-white border border-zinc-200/80 shadow-xs">
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between text-zinc-500">
-              <span className="text-[11px] font-medium uppercase">Pemasukan Bengkel Lunas</span>
-              <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-            </div>
-            <div className="text-2xl font-bold font-mono text-emerald-700 mt-1.5 select-text">
-              {formatRupiah(workshopSummary.totalReceived)}
-            </div>
-            <p className="text-[11px] text-zinc-500 mt-0.5">Pembukuan khusus jasa teknisi & suku cadang</p>
-          </CardContent>
-        </Card>
-
-        <Card className="rounded-[14px] bg-white border border-zinc-200/80 shadow-xs">
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between text-zinc-500">
-              <span className="text-[11px] font-medium uppercase">Tagihan Menunggu Bayar</span>
-              <Clock className="h-4 w-4 text-amber-600" />
-            </div>
-            <div className="text-2xl font-bold font-mono text-amber-700 mt-1.5 select-text">
-              {workshopSummary.pendingCount} SPK
-            </div>
-            <p className="text-[11px] text-zinc-500 mt-0.5">
-              Nilai tertunda: <span className="font-mono font-semibold select-text">{formatRupiah(workshopSummary.outstanding)}</span>
+            <p className="text-xs font-medium text-flush-orange-800">
+              Rekening Giro Resmi Showroom (Transfer Bank)
             </p>
-          </CardContent>
-        </Card>
+            <p className="text-sm font-mono font-semibold text-foreground select-text">
+              {OFFICIAL_BANK_TEXT}
+            </p>
+          </div>
+        </div>
 
-        <Card className="rounded-[14px] bg-white border border-zinc-200/80 shadow-xs">
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between text-zinc-500">
-              <span className="text-[11px] font-medium uppercase">Antrean Loket Kasir</span>
-              <Wrench className="h-4 w-4 text-primary" />
-            </div>
-            <div className="text-2xl font-bold font-mono text-zinc-900 mt-1.5 select-text">
-              {items.length} Tagihan
-            </div>
-            <p className="text-[11px] text-zinc-500 mt-0.5">Pos terpisah dari Kasir Showroom & OTC</p>
-          </CardContent>
-        </Card>
+        <Button type="button" variant="outline" size="sm" onClick={handleCopyAccount}>
+          <Copy className="h-4 w-4 mr-1.5" strokeWidth={1.75} />
+          Salin Rekening
+        </Button>
       </div>
 
-      {/* Filter */}
-      <Card className="rounded-[14px] bg-white border border-zinc-200/80 shadow-xs">
-        <CardContent className="p-3">
-          <div className="relative w-full">
-            <Search className="w-4 h-4 absolute left-3 top-2.5 text-zinc-400" />
-            <Input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Cari No. Pembayaran, No. SPK, No. Faktur, Plat Nomor, atau Nama Pelanggan..."
-              className="pl-9 h-9 text-xs rounded-lg border-zinc-200/80"
-            />
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Table */}
-      <Card className="rounded-[14px] bg-white border border-zinc-200/80 shadow-xs overflow-hidden">
-        <Table>
-          <TableHeader className="bg-zinc-50/75">
-            <TableRow>
-              <TableHead className="text-xs font-semibold text-zinc-600">No. Pembayaran / Faktur</TableHead>
-              <TableHead className="text-xs font-semibold text-zinc-600">SPK & Kendaraan</TableHead>
-              <TableHead className="text-xs font-semibold text-zinc-600">Rincian Biaya</TableHead>
-              <TableHead className="text-xs font-semibold text-zinc-600">Nominal</TableHead>
-              <TableHead className="text-xs font-semibold text-zinc-600">Status</TableHead>
-              <TableHead className="text-xs font-semibold text-zinc-600 text-right">Aksi Kasir</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {isLoading ? (
-              <TableRow>
-                <TableCell colSpan={6} className="p-8 text-center text-xs text-zinc-500">
-                  Memuat antrean tagihan servis bengkel...
-                </TableCell>
-              </TableRow>
-            ) : filtered.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={6} className="p-8 text-center text-xs text-zinc-500">
-                  Tidak ada antrean tagihan servis bengkel yang menunggu pembayaran.
-                </TableCell>
-              </TableRow>
-            ) : (
-              filtered.map((p: any) => {
-                const wo = p.work_order || p.workOrder;
-                const payNum = p.payment_number || p.paymentNumber;
-                const payMethod = p.payment_method || p.paymentMethod;
-                const partsCount = (wo?.parts_used || wo?.partsUsed || []).length;
-                return (
-                  <TableRow key={p.id} className="hover:bg-zinc-50/70 transition-colors">
-                    <TableCell className="text-xs align-top">
-                      <div className="font-mono font-bold text-zinc-900 select-text">{payNum}</div>
-                      <div className="text-[11px] font-mono text-zinc-500 select-text">{wo?.invoice_number || '-'}</div>
-                    </TableCell>
-                    <TableCell className="text-xs align-top">
-                      <div className="font-bold text-zinc-900 select-text">
-                        {wo?.order_number || '-'} &bull; <span className="font-mono">{wo?.display_license_plate || '-'}</span>
-                      </div>
-                      <div className="text-[11px] text-zinc-500 select-text">
-                        {wo?.customer?.fullName || wo?.customer?.full_name || 'Pelanggan Umum'}
-                      </div>
-                    </TableCell>
-                    <TableCell className="text-xs align-top text-zinc-600">
-                      <div>Jasa: <span className="font-mono select-text">{formatRupiah(wo?.labor_cost)}</span></div>
-                      <div className="text-[11px]">
-                        Sparepart ({partsCount} item): <span className="font-mono select-text">{formatRupiah(wo?.parts_cost)}</span>
-                      </div>
-                      {Number(wo?.warranty_discount_amount) > 0 && (
-                        <div className="text-[10px] text-emerald-600 font-medium">
-                          Garansi: -{formatRupiah(wo?.warranty_discount_amount)}
-                        </div>
-                      )}
-                    </TableCell>
-                    <TableCell className="text-xs align-top font-mono font-bold text-zinc-900">
-                      <div className="select-text">{formatRupiah(p.amount)}</div>
-                      {payMethod && payMethod !== 'PENDING' && (
-                        <div className="text-[10px] font-normal text-zinc-500 select-text">{payMethod}</div>
-                      )}
-                    </TableCell>
-                    <TableCell className="text-xs align-top">
-                      {p.status === 'VERIFIED' ? (
-                        <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px] font-semibold select-text">
-                          Lunas
-                        </Badge>
-                      ) : p.status === 'REJECTED' ? (
-                        <Badge variant="outline" className="bg-rose-50 text-rose-700 border-rose-200 text-[10px] font-semibold select-text">
-                          Ditolak
-                        </Badge>
-                      ) : (
-                        <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-200 text-[10px] font-semibold select-text">
-                          <Clock className="h-3 w-3 mr-1" />
-                          Perlu Verifikasi
-                        </Badge>
-                      )}
-                    </TableCell>
-                    <TableCell className="text-xs align-top text-right">
-                      <div className="flex justify-end">
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="h-8 w-8 p-0 rounded-lg hover:bg-zinc-100 text-zinc-600 data-[state=open]:bg-zinc-100"
-                            >
-                              <span className="sr-only">Buka menu aksi kasir</span>
-                              <MoreHorizontal className="h-4 w-4" />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end" className="w-48 rounded-[10px] p-1 shadow-md border-zinc-200/80 bg-white">
-                            {p.status === 'PENDING_VERIFICATION' && isFinanceOrAdmin && (
-                              <DropdownMenuItem
-                                onClick={() => setSelectedVerifyPayment(p)}
-                                className="cursor-pointer text-xs font-semibold text-emerald-700 focus:text-emerald-800 focus:bg-emerald-50 rounded-md py-1.5"
-                              >
-                                <ShieldCheck className="w-3.5 h-3.5 mr-2 text-emerald-600" />
-                                Terima & Verifikasi
-                              </DropdownMenuItem>
-                            )}
-
-                            {wo?.id && (
-                              <DropdownMenuItem asChild className="cursor-pointer text-xs rounded-md py-1.5">
-                                <Link to={`/dashboard/workshop/invoices/${wo.id}`} target="_blank">
-                                  <FileText className="w-3.5 h-3.5 mr-2 text-zinc-600" />
-                                  Buka Faktur Invoice
-                                </Link>
-                              </DropdownMenuItem>
-                            )}
-
-                            {p.status === 'VERIFIED' && (
-                              <DropdownMenuItem asChild className="cursor-pointer text-xs rounded-md py-1.5">
-                                <Link to={`/dashboard/finance/payments/${p.id}/receipt`} target="_blank">
-                                  <Printer className="w-3.5 h-3.5 mr-2 text-primary" />
-                                  Cetak Kwitansi Sah
-                                </Link>
-                              </DropdownMenuItem>
-                            )}
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                );
-              })
-            )}
-          </TableBody>
-        </Table>
-      </Card>
-
-      <VerifyPaymentModal
-        isOpen={!!selectedVerifyPayment}
-        onClose={() => setSelectedVerifyPayment(null)}
-        payment={selectedVerifyPayment}
-        onSuccess={(verifiedPayment) => {
-          if (verifiedPayment?.id) {
-            window.open(`/dashboard/finance/payments/${verifiedPayment.id}/receipt`, '_blank');
-          }
-        }}
+      {/* 4 Kartu KPI */}
+      <WorkshopCashierKpiCards
+        workshopReceived={Number(workshopSummary.totalReceived) || 0}
+        sparePartsReceived={Number(sparePartsSummary.totalReceived) || 0}
+        pendingCount={Number(workshopSummary.pendingCount) || 0}
+        pendingAmount={Number(workshopSummary.outstanding) || 0}
+        totalQueueCount={items.length}
       />
+
+      {/* Tabs Tagihan Servis & Nota Sparepart OTC */}
+      <Tabs
+        value={activeTab}
+        onValueChange={(val) => setActiveTab(val as 'service' | 'otc')}
+        className="space-y-4"
+      >
+        <TabsList>
+          <TabsTrigger value="service">Tagihan Servis (SPK)</TabsTrigger>
+          {canWrite && <TabsTrigger value="otc">Nota Sparepart (OTC)</TabsTrigger>}
+        </TabsList>
+
+        <TabsContent value="service" className="space-y-4 mt-0">
+          <WorkshopCashierFilterBar
+            search={search}
+            onSearchChange={handleSearchChange}
+            hasActiveFilter={Boolean(search.trim())}
+            onResetFilter={handleResetFilter}
+          />
+
+          <WorkshopCashierTable
+            items={paginatedItems}
+            isLoading={isLoading}
+            isError={isError}
+            onRetry={() => refetch()}
+            hasActiveFilter={Boolean(search.trim())}
+            onResetFilter={handleResetFilter}
+            canWrite={canWrite}
+            currentPage={safePage}
+            lastPage={lastPage}
+            totalItems={totalItems}
+            onPageChange={setCurrentPage}
+            onVerifyPayment={setSelectedVerifyPayment}
+          />
+        </TabsContent>
+
+        {canWrite && (
+          <TabsContent value="otc" className="mt-0">
+            <WorkshopOtcPanel />
+          </TabsContent>
+        )}
+      </Tabs>
+
+      {canWrite && (
+        <VerifyWorkshopPaymentModal
+          isOpen={Boolean(selectedVerifyPayment)}
+          onClose={() => setSelectedVerifyPayment(null)}
+          payment={selectedVerifyPayment}
+          onSuccess={(verifiedPayment) => {
+            if (verifiedPayment?.id) {
+              window.open(`/dashboard/finance/payments/${verifiedPayment.id}/receipt`, '_blank');
+            }
+          }}
+        />
+      )}
     </div>
   );
 };
 
 export default WorkshopCashierPage;
-

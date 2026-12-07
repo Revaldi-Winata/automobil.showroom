@@ -6,6 +6,7 @@ import { useToast } from '../../../context/ToastContext';
 import { InspectionCategory, CheckResult } from '../../../types/vehicle';
 import { Button } from '../../../components/ui/button';
 import { Input } from '../../../components/ui/input';
+import { NumericInput } from '../../../components/ui/numeric-input';
 import { Label } from '../../../components/ui/label';
 import { Textarea } from '../../../components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../components/ui/select';
@@ -115,12 +116,13 @@ export const VehicleInspectionPage: React.FC = () => {
 
   // Initialize checklist template or restore draft
   useEffect(() => {
-    if (templateData && Array.isArray(templateData) && checklist.length === 0) {
+    const templateItems = Array.isArray(templateData) ? templateData : templateData?.data;
+    if (templateItems && Array.isArray(templateItems) && checklist.length === 0) {
       try {
         const savedDraft = localStorage.getItem(draftKey);
         if (savedDraft) {
           const parsed = JSON.parse(savedDraft);
-          if (parsed.checklist && parsed.checklist.length > 0) {
+          if (parsed.checklist && parsed.checklist.length >= templateItems.length) {
             setChecklist(parsed.checklist);
             if (parsed.overallGrade) setOverallGrade(parsed.overallGrade);
             if (parsed.isAccidentFree !== undefined) setIsAccidentFree(parsed.isAccidentFree);
@@ -136,7 +138,7 @@ export const VehicleInspectionPage: React.FC = () => {
       }
 
       setChecklist(
-        templateData.map((item: any) => ({
+        templateItems.map((item: any) => ({
           category: item.category,
           title: item.title,
           result: 'PASS' as CheckResult,
@@ -421,14 +423,14 @@ export const VehicleInspectionPage: React.FC = () => {
             variant="outline"
             size="sm"
             onClick={() => navigate('/dashboard/inventory/inspections')}
-            className="h-9 rounded-[10px] text-xs"
+            className="rounded-lg"
           >
             Batal
           </Button>
           <Button
             onClick={() => mutation.mutate()}
             disabled={mutation.isPending}
-            className="h-9 rounded-[10px] text-xs font-semibold bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm gap-1.5"
+            className="rounded-lg font-semibold bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm gap-1.5"
           >
             <FileCheck2 className="h-4 w-4" />
             <span>{mutation.isPending ? 'Menyimpan Berkas...' : 'Simpan Berita Acara Inspeksi'}</span>
@@ -438,7 +440,7 @@ export const VehicleInspectionPage: React.FC = () => {
 
       {/* Draft Restored Banner */}
       {draftRestored && (
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 bg-primary/10 border border-primary/20 rounded-[12px] text-xs text-primary">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 bg-primary/10 border border-primary/20 rounded-md text-xs text-primary">
           <div className="flex items-center gap-2">
             <CheckCircle2 className="h-4 w-4 shrink-0" />
             <span>Draf pengerjaan uji fisik berhasil dipulihkan otomatis dari memori lokal peramban Anda.</span>
@@ -473,27 +475,27 @@ export const VehicleInspectionPage: React.FC = () => {
       )}
 
       {/* Vehicle Identity & Specification Card */}
-      <div className="p-5 rounded-[16px] bg-card border border-border/70 shadow-xs space-y-4">
+      <div className="p-5 rounded-xl bg-card border border-border/70 shadow-xs space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="h-10 w-10 rounded-[10px] bg-primary/10 text-primary flex items-center justify-center shrink-0">
+            <div className="h-10 w-10 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
               <Car className="h-5 w-5" />
             </div>
             <div>
               <div className="font-bold text-sm text-foreground">
                 {detailData.brandName} {detailData.modelName} – {detailData.variantName}
               </div>
-              <div className="text-[11px] text-muted-foreground font-mono">
+              <div className="text-xs text-muted-foreground font-mono">
                 Tiket: {detailData.ticketNumber} • VIN: {detailData.vin}
               </div>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
-            <Badge variant="outline" className="text-[10px] font-mono rounded-[6px]">
+            <Badge variant="outline" className="text-[10px] font-mono rounded-lg">
               {detailData.conditionType === 'BRAND_NEW' ? 'BARU' : 'BEKAS'}
             </Badge>
-            <Badge variant="outline" className="text-[10px] font-mono rounded-[6px]">
+            <Badge variant="outline" className="text-[10px] font-mono rounded-lg">
               {detailData.transmission} • {detailData.fuelType}
             </Badge>
             <Badge className={`text-[10px] font-mono rounded-md select-text ${detailData.inspectionStatus === 'COMPLETED' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-amber-50 text-amber-700 border-amber-200'}`}>
@@ -504,19 +506,19 @@ export const VehicleInspectionPage: React.FC = () => {
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-border/60 text-xs">
           <div>
-            <span className="text-muted-foreground block text-[11px]">Tahun / Warna</span>
+            <span className="text-muted-foreground block text-xs">Tahun / Warna</span>
             <span className="font-semibold text-foreground">{detailData.manufactureYear} • {detailData.color}</span>
           </div>
           <div>
-            <span className="text-muted-foreground block text-[11px]">Nomor Mesin</span>
+            <span className="text-muted-foreground block text-xs">Nomor Mesin</span>
             <span className="font-mono font-semibold text-foreground">{detailData.engineNumber}</span>
           </div>
           <div>
-            <span className="text-muted-foreground block text-[11px]">Odometer Estimasi</span>
+            <span className="text-muted-foreground block text-xs">Odometer Estimasi</span>
             <span className="font-mono font-semibold text-foreground">{Number(detailData.expectedOdometer || 0).toLocaleString('id-ID')} KM</span>
           </div>
           <div>
-            <span className="text-muted-foreground block text-[11px]">Vendor Pengadaan</span>
+            <span className="text-muted-foreground block text-xs">Vendor Pengadaan</span>
             <span className="font-medium text-foreground">{detailData.vendorName}</span>
           </div>
         </div>
@@ -526,12 +528,11 @@ export const VehicleInspectionPage: React.FC = () => {
           <Label htmlFor="actual-odo" className="text-xs font-semibold text-foreground whitespace-nowrap">
             Odometer Aktual Hasil Bacaan Inspektor (KM) *
           </Label>
-          <Input
+          <NumericInput
             id="actual-odo"
-            type="number"
             value={actualOdometer}
-            onChange={(e) => setActualOdometer(Number(e.target.value))}
-            className="h-9 text-xs rounded-[8px] bg-background border-border/70 font-mono w-44"
+            onValueChange={(val) => setActualOdometer(Number(val) || 0)}
+            className="w-44"
             required
           />
         </div>
@@ -540,7 +541,7 @@ export const VehicleInspectionPage: React.FC = () => {
       {/* SECTION 1: UPLOAD BERKAS LEMBAR KERTAS CHECKLIST FISIK SHOWROOM */}
       {/* Sesuai SOP showroom: Inspektor membawa clipboard kertas fisik, mencentang & mencatat manual */}
       {/* Bisa diunggah lebih dari 1x! */}
-      <div className="p-5 rounded-[16px] bg-card border border-border/70 shadow-xs space-y-4">
+      <div className="p-5 rounded-xl bg-card border border-border/70 shadow-xs space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
             <div className="flex items-center gap-2">
@@ -569,7 +570,7 @@ export const VehicleInspectionPage: React.FC = () => {
               variant="outline"
               size="sm"
               onClick={() => paperSheetInputRef.current?.click()}
-              className="rounded-[8px] h-8 text-xs font-semibold gap-1.5 border-dashed border-primary/50 hover:border-primary hover:bg-primary/5 text-foreground"
+              className="rounded-lg font-semibold gap-1.5 border-dashed border-primary/50 hover:border-primary hover:bg-primary/5 text-foreground"
             >
               <Plus className="h-3.5 w-3.5 text-primary" />
               <span>+ Unggah Lembar Fisik (Bisa &gt;1 File)</span>
@@ -581,7 +582,7 @@ export const VehicleInspectionPage: React.FC = () => {
         {paperChecklistSheets.length === 0 ? (
           <div
             onClick={() => paperSheetInputRef.current?.click()}
-            className="p-8 rounded-[12px] border-2 border-dashed border-border/80 hover:border-primary/50 bg-muted/20 hover:bg-muted/30 transition-colors flex flex-col items-center justify-center text-center cursor-pointer space-y-2"
+            className="p-8 rounded-md border-2 border-dashed border-border/80 hover:border-primary/50 bg-muted/20 hover:bg-muted/30 transition-colors flex flex-col items-center justify-center text-center cursor-pointer space-y-2"
           >
             <div className="h-10 w-10 rounded-full bg-muted flex items-center justify-center text-muted-foreground">
               <UploadCloud className="h-5 w-5" />
@@ -590,7 +591,7 @@ export const VehicleInspectionPage: React.FC = () => {
               <p className="text-xs font-semibold text-foreground">
                 Klik di sini untuk mengunggah lembar kertas checklist manual
               </p>
-              <p className="text-[11px] text-muted-foreground mt-0.5">
+              <p className="text-xs text-muted-foreground mt-0.5">
                 Mendukung file JPG, PNG, atau PDF (bisa pilih beberapa file sekaligus atau bertahap)
               </p>
             </div>
@@ -600,9 +601,9 @@ export const VehicleInspectionPage: React.FC = () => {
             {paperChecklistSheets.map((sheet, index) => (
               <div
                 key={sheet.id}
-                className="relative p-2.5 rounded-[12px] bg-background border border-border/80 space-y-2 group shadow-2xs"
+                className="relative p-2.5 rounded-md bg-background border border-border/80 space-y-2 group shadow-2xs"
               >
-                <div className="aspect-3/4 rounded-[8px] overflow-hidden bg-muted/40 border border-border/60 flex items-center justify-center relative">
+                <div className="aspect-3/4 rounded-lg overflow-hidden bg-muted/40 border border-border/60 flex items-center justify-center relative">
                   {sheet.mimeType.includes('pdf') ? (
                     <div className="flex flex-col items-center justify-center p-3 text-center">
                       <FileText className="h-8 w-8 text-rose-500 mb-1" />
@@ -615,12 +616,12 @@ export const VehicleInspectionPage: React.FC = () => {
                       className="w-full h-full object-cover"
                     />
                   )}
-                  <Badge className="absolute top-1.5 left-1.5 bg-zinc-900/80 text-white text-[9px] font-mono px-1.5 py-0 h-4 rounded-[4px]">
+                  <Badge className="absolute top-1.5 left-1.5 bg-stone-900/80 text-white text-[9px] font-mono px-1.5 py-0 h-4 rounded-lg">
                     Lembar #{index + 1}
                   </Badge>
                 </div>
 
-                <div className="flex items-center justify-between gap-1 text-[11px]">
+                <div className="flex items-center justify-between gap-1 text-xs">
                   <div className="truncate flex-1 font-mono text-foreground" title={sheet.fileName}>
                     {sheet.fileName}
                   </div>
@@ -634,7 +635,7 @@ export const VehicleInspectionPage: React.FC = () => {
                   variant="ghost"
                   size="sm"
                   onClick={() => setDeleteTarget({ type: 'paper', id: sheet.id, label: sheet.fileName })}
-                  className="w-full h-7 text-[11px] text-rose-600 hover:text-rose-700 hover:bg-rose-50 rounded-md gap-1"
+                  className="w-full h-7 text-xs text-rose-600 hover:text-rose-700 hover:bg-rose-50 rounded-md gap-1"
                 >
                   <Trash2 className="h-3 w-3" />
                   <span>Hapus Berkas</span>
@@ -646,7 +647,7 @@ export const VehicleInspectionPage: React.FC = () => {
       </div>
 
       {/* SECTION 2: DOKUMENTASI VISUAL FOTO UNIT 8 SUDUT & FOTO TAMBAHAN */}
-      <div className="p-5 rounded-[16px] bg-card border border-border/70 shadow-xs space-y-4">
+      <div className="p-5 rounded-xl bg-card border border-border/70 shadow-xs space-y-4">
         <div>
           <div className="flex items-center gap-2">
             <Camera className="h-4 w-4 text-primary" />
@@ -666,9 +667,9 @@ export const VehicleInspectionPage: React.FC = () => {
             return (
               <div
                 key={angle.key}
-                className="p-2.5 rounded-[12px] bg-background border border-border/80 space-y-2 text-xs"
+                className="p-2.5 rounded-md bg-background border border-border/80 space-y-2 text-xs"
               >
-                <div className="flex items-center justify-between text-[11px] font-semibold text-foreground">
+                <div className="flex items-center justify-between text-xs font-semibold text-foreground">
                   <span>{angle.label}</span>
                   {angle.required && <span className="text-rose-500 ml-0.5">*</span>}
                 </div>
@@ -684,7 +685,7 @@ export const VehicleInspectionPage: React.FC = () => {
                 />
 
                 {uploaded ? (
-                  <div className="relative group rounded-[8px] overflow-hidden aspect-video bg-muted/40 border border-border/60">
+                  <div className="relative group rounded-lg overflow-hidden aspect-video bg-muted/40 border border-border/60">
                     <img
                       src={uploaded.previewUrl}
                       alt={angle.label}
@@ -703,7 +704,7 @@ export const VehicleInspectionPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => angleInputRefs.current[angle.key]?.click()}
-                    className="w-full aspect-video rounded-[8px] border border-dashed border-border/80 hover:border-primary/60 hover:bg-muted/30 transition-colors flex flex-col items-center justify-center gap-1 text-muted-foreground hover:text-foreground"
+                    className="w-full aspect-video rounded-lg border border-dashed border-border/80 hover:border-primary/60 hover:bg-muted/30 transition-colors flex flex-col items-center justify-center gap-1 text-muted-foreground hover:text-foreground"
                   >
                     <UploadCloud className="h-5 w-5" />
                     <span className="text-[10px]">Pilih Foto</span>
@@ -723,7 +724,7 @@ export const VehicleInspectionPage: React.FC = () => {
           <div className="flex items-center justify-between">
             <div>
               <span className="text-xs font-semibold text-foreground block">Foto Temuan Cacat Tambahan (Opsional)</span>
-              <span className="text-[11px] text-muted-foreground">
+              <span className="text-xs text-muted-foreground">
                 Unggah bukti foto detail cacat, baret bemper, ban aus, atau pengerjaan yang perlu rekondisi bengkel.
               </span>
             </div>
@@ -741,7 +742,7 @@ export const VehicleInspectionPage: React.FC = () => {
                 variant="outline"
                 size="sm"
                 onClick={() => extraPhotoInputRef.current?.click()}
-                className="rounded-[8px] h-8 text-xs font-semibold gap-1.5"
+                className="rounded-lg font-semibold gap-1.5"
               >
                 <Plus className="h-3.5 w-3.5" />
                 <span>+ Unggah Foto Cacat Tambahan</span>
@@ -754,9 +755,9 @@ export const VehicleInspectionPage: React.FC = () => {
               {extraPhotos.map((extra, idx) => (
                 <div
                   key={extra.id}
-                  className="relative p-2 rounded-[10px] bg-background border border-border/80 space-y-1.5"
+                  className="relative p-2 rounded-lg bg-background border border-border/80 space-y-1.5"
                 >
-                  <div className="aspect-video rounded-[6px] overflow-hidden bg-muted/40 border border-border/60">
+                  <div className="aspect-video rounded-lg overflow-hidden bg-muted/40 border border-border/60">
                     <img src={extra.previewUrl} alt={extra.fileName} className="w-full h-full object-cover" />
                   </div>
                   <div className="flex items-center justify-between text-[10px]">
@@ -777,7 +778,7 @@ export const VehicleInspectionPage: React.FC = () => {
       </div>
 
       {/* SECTION 3: BUTIR CHECKLIST FISIK 150-TITIK (KATEGORI INTERAKTIF) */}
-      <div className="p-5 rounded-[16px] bg-card border border-border/70 shadow-xs space-y-4">
+      <div className="p-5 rounded-xl bg-card border border-border/70 shadow-xs space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
             <div className="flex items-center gap-2">
@@ -792,10 +793,10 @@ export const VehicleInspectionPage: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-2 font-mono text-xs">
-            <Badge className="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 text-[10px] rounded-[4px]">
+            <Badge className="bg-emerald-500/15 text-emerald-600 border-emerald-500/30 text-[10px] rounded-lg">
               {passCount} PASS
             </Badge>
-            <Badge className="bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30 text-[10px] rounded-[4px]">
+            <Badge className="bg-amber-500/15 text-amber-600 border-amber-500/30 text-[10px] rounded-lg">
               {defectCount} DEFECT/FAIL
             </Badge>
           </div>
@@ -803,12 +804,12 @@ export const VehicleInspectionPage: React.FC = () => {
 
         <Tabs value={activeCategory} onValueChange={(v) => setActiveCategory(v as InspectionCategory)}>
           <div className="flex items-center justify-between gap-2 overflow-x-auto pb-1">
-            <TabsList className="bg-muted/50 p-1 rounded-[10px] h-9">
+            <TabsList className="bg-muted/50 p-1 rounded-lg h-9">
               {categories.map((cat) => (
                 <TabsTrigger
                   key={cat.key}
                   value={cat.key}
-                  className="text-xs px-3 py-1 rounded-[8px] data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-xs"
+                  className="text-xs px-3 py-1 rounded-lg data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-xs"
                 >
                   {cat.label}
                 </TabsTrigger>
@@ -820,7 +821,7 @@ export const VehicleInspectionPage: React.FC = () => {
               variant="outline"
               size="sm"
               onClick={() => markAllPassInCategory(activeCategory)}
-              className="rounded-[8px] h-8 text-[11px] gap-1 shrink-0"
+              className="rounded-lg gap-1 shrink-0"
             >
               <Check className="h-3 w-3 text-emerald-600" />
               <span>Semua Lolos di Kategori Ini</span>
@@ -835,70 +836,63 @@ export const VehicleInspectionPage: React.FC = () => {
             return (
               <TabsContent key={cat.key} value={cat.key} className="space-y-2 pt-3">
                 <div className="space-y-2">
-                  {categoryItems.map((item) => (
-                    <div
-                      key={item.globalIndex}
-                      className="p-3 rounded-[12px] bg-background border border-border/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
-                    >
-                      <div className="flex-1">
-                        <div className="font-semibold text-foreground">{item.title}</div>
-                        {item.result !== 'PASS' && (
-                          <div className="mt-2">
+                  {categoryItems.map((item, catIdx) => {
+                    const isPassed = item.result === 'PASS';
+                    return (
+                      <div
+                        key={item.globalIndex}
+                        className="p-3 rounded-lg bg-background border border-border/70 flex flex-col gap-2.5 text-xs"
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <label className="flex items-start gap-2.5 cursor-pointer flex-1">
+                            <Checkbox
+                              checked={isPassed}
+                              onCheckedChange={(checked) =>
+                                updateItemResult(item.globalIndex, checked ? 'PASS' : 'ATTENTION_DEFECT')
+                              }
+                              className="mt-0.5"
+                            />
+                            <span className="font-medium text-foreground leading-relaxed">
+                              <span className="font-mono text-muted-foreground mr-1.5">
+                                {String(catIdx + 1).padStart(2, '0')}.
+                              </span>
+                              {item.title}
+                            </span>
+                          </label>
+
+                          <Badge
+                            variant={isPassed ? 'success' : item.result === 'FAIL_CRITICAL' ? 'destructive' : 'warning'}
+                            className="shrink-0"
+                          >
+                            {isPassed ? 'Lolos' : item.result === 'FAIL_CRITICAL' ? 'Gagal Kritis' : 'Temuan Cacat'}
+                          </Badge>
+                        </div>
+
+                        {!isPassed && (
+                          <div className="pl-6 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                            <Select
+                              value={item.result}
+                              onValueChange={(val) => updateItemResult(item.globalIndex, val as CheckResult)}
+                            >
+                              <SelectTrigger className="sm:w-44 shrink-0">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="ATTENTION_DEFECT">Temuan Cacat</SelectItem>
+                                <SelectItem value="FAIL_CRITICAL">Gagal Kritis</SelectItem>
+                              </SelectContent>
+                            </Select>
                             <Input
                               placeholder="Catatan temuan kerusakan / baret..."
                               value={item.defectNotes || ''}
                               onChange={(e) => updateItemNotes(item.globalIndex, e.target.value)}
-                              className="h-8 text-xs rounded-[6px] bg-muted/40 border-border/70"
+                              className="flex-1"
                             />
                           </div>
                         )}
                       </div>
-
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant={item.result === 'PASS' ? 'default' : 'outline'}
-                          onClick={() => updateItemResult(item.globalIndex, 'PASS')}
-                          className={`h-7 px-2.5 text-xs rounded-[6px] ${
-                            item.result === 'PASS'
-                              ? 'bg-emerald-600 hover:bg-emerald-700 text-white font-semibold'
-                              : 'text-muted-foreground'
-                          }`}
-                        >
-                          <CheckCircle2 className="h-3 w-3 mr-1" />
-                          PASS
-                        </Button>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant={item.result === 'ATTENTION_DEFECT' ? 'default' : 'outline'}
-                          onClick={() => updateItemResult(item.globalIndex, 'ATTENTION_DEFECT')}
-                          className={`h-7 px-2.5 text-xs rounded-[6px] ${
-                            item.result === 'ATTENTION_DEFECT'
-                              ? 'bg-amber-600 hover:bg-amber-700 text-white font-semibold'
-                              : 'text-muted-foreground'
-                          }`}
-                        >
-                          DEFECT
-                        </Button>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant={item.result === 'FAIL_CRITICAL' ? 'destructive' : 'outline'}
-                          onClick={() => updateItemResult(item.globalIndex, 'FAIL_CRITICAL')}
-                          className={`h-7 px-2.5 text-xs rounded-[6px] ${
-                            item.result === 'FAIL_CRITICAL'
-                              ? 'bg-rose-600 hover:bg-rose-700 text-white font-semibold'
-                              : 'text-muted-foreground'
-                          }`}
-                        >
-                          <XCircle className="h-3 w-3 mr-1" />
-                          FAIL
-                        </Button>
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </TabsContent>
             );
@@ -907,7 +901,7 @@ export const VehicleInspectionPage: React.FC = () => {
       </div>
 
       {/* SECTION 3.5: VERIFIKASI KESESUAIAN UNIT DATANG */}
-      <div className="p-4 rounded-[14px] bg-card border border-border/80 shadow-xs space-y-3">
+      <div className="p-4 rounded-lg bg-card border border-border/80 shadow-xs space-y-3">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
             <h2 className="text-sm font-bold text-foreground">
@@ -918,7 +912,7 @@ export const VehicleInspectionPage: React.FC = () => {
             </p>
           </div>
           {actualOdometer !== (detailData?.expectedOdometer ?? 0) && (detailData?.expectedOdometer ?? 0) > 0 && (
-            <Badge className="bg-amber-50 text-amber-700 border-amber-200 text-[11px] font-mono select-text">
+            <Badge className="bg-amber-50 text-amber-700 border-amber-200 text-xs font-mono select-text">
               Selisih Odometer Terdeteksi
             </Badge>
           )}
@@ -928,7 +922,7 @@ export const VehicleInspectionPage: React.FC = () => {
           <Checkbox
             checked={hasDiscrepancy}
             onCheckedChange={(c) => setHasDiscrepancy(Boolean(c))}
-            className="rounded-[4px]"
+            className="rounded-lg"
           />
           <span className="font-medium text-foreground">
             Ada perubahan / ketidaksesuaian antara data yang dikirim dengan fisik unit yang datang
@@ -945,7 +939,7 @@ export const VehicleInspectionPage: React.FC = () => {
       </div>
 
       {/* SECTION 4: KESIMPULAN HASIL UJI & PREDIKAT KELAYAKAN (GRADE) */}
-      <div className="p-5 rounded-[16px] bg-card border border-border/70 shadow-xs space-y-4">
+      <div className="p-5 rounded-xl bg-card border border-border/70 shadow-xs space-y-4">
         <div>
           <h2 className="text-sm font-bold text-foreground">
             Kesimpulan & Predikat Kelayakan Showroom
@@ -962,10 +956,10 @@ export const VehicleInspectionPage: React.FC = () => {
               value={overallGrade}
               onValueChange={(val) => setOverallGrade(val as any)}
             >
-              <SelectTrigger className="h-9 text-xs rounded-[8px] bg-background border-border/70 mt-1">
+              <SelectTrigger className="h-9 text-xs rounded-lg bg-background border-border/70 mt-1">
                 <SelectValue />
               </SelectTrigger>
-              <SelectContent className="rounded-[10px]">
+              <SelectContent className="rounded-lg">
                 <SelectItem value="GRADE_A">GRADE_A (Sempurna / Siap Jual)</SelectItem>
                 <SelectItem value="GRADE_B">GRADE_B (Minor Baret / Wajar Pemakaian)</SelectItem>
                 <SelectItem value="GRADE_C">GRADE_C (Perlu Rekondisi Bodi/Mesin)</SelectItem>
@@ -981,7 +975,7 @@ export const VehicleInspectionPage: React.FC = () => {
                   id="accident-free"
                   checked={isAccidentFree}
                   onCheckedChange={(c) => setIsAccidentFree(Boolean(c))}
-                  className="rounded-[4px]"
+                  className="rounded-lg"
                 />
                 <label htmlFor="accident-free" className="text-xs font-medium text-foreground cursor-pointer">
                   Bebas Benturan / Tabrakan Signifikan (Accident-Free)
@@ -993,7 +987,7 @@ export const VehicleInspectionPage: React.FC = () => {
                   id="flood-free"
                   checked={isFloodFree}
                   onCheckedChange={(c) => setIsFloodFree(Boolean(c))}
-                  className="rounded-[4px]"
+                  className="rounded-lg"
                 />
                 <label htmlFor="flood-free" className="text-xs font-medium text-foreground cursor-pointer">
                   Bebas Rendaman Banjir (Flood-Free)
@@ -1010,62 +1004,22 @@ export const VehicleInspectionPage: React.FC = () => {
             placeholder="Tuliskan catatan umum mengenai kondisi kendaraan, rekomendasi perbaikan sebelum diterbitkan ke showroom, atau instruksi detailing..."
             value={generalNotes}
             onChange={(e) => setGeneralNotes(e.target.value)}
-            className="text-xs rounded-[8px] bg-background border-border/70"
+            className="text-xs rounded-lg bg-background border-border/70"
           />
-        </div>
-      </div>
-
-      {/* Floating / Sticky Bottom Bar */}
-      <div className="p-4 rounded-[16px] bg-card border border-border/80 shadow-lg flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 sticky bottom-4">
-        <div className="flex items-center gap-3 text-xs">
-          <div className="flex items-center gap-1.5">
-            <FileText className="h-4 w-4 text-primary" />
-            <span className="font-semibold text-foreground">
-              {paperChecklistSheets.length} Lembar Kertas Fisik Terunggah
-            </span>
-          </div>
-          <span className="text-border">•</span>
-          <div className="flex items-center gap-1.5">
-            <Camera className="h-4 w-4 text-primary" />
-            <span className="font-semibold text-foreground">
-              {Object.keys(anglePhotos).length + extraPhotos.length} Foto Dokumentasi
-            </span>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2 justify-end">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => navigate('/dashboard/inventory/inspections')}
-            className="h-9 rounded-[10px] text-xs"
-          >
-            Batal
-          </Button>
-          <Button
-            type="button"
-            onClick={() => mutation.mutate()}
-            disabled={mutation.isPending}
-            className="h-9 rounded-[10px] text-xs font-semibold bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm gap-1.5"
-          >
-            <FileCheck2 className="h-4 w-4" />
-            <span>{mutation.isPending ? 'Menyimpan...' : 'Kirim & Simpan Berita Acara Uji Fisik'}</span>
-          </Button>
         </div>
       </div>
 
       {/* Confirm Delete Inspection File Dialog */}
       <Dialog open={Boolean(deleteTarget)} onOpenChange={(o) => !o && setDeleteTarget(null)}>
-        <DialogContent className="max-w-sm bg-white border border-border/80 rounded-[14px] p-5 shadow-2xl">
+        <DialogContent className="max-w-sm bg-white border border-border/80 rounded-lg p-5 shadow-2xl">
           <DialogHeader>
-            <DialogTitle className="text-base font-bold text-zinc-900">Hapus Lampiran Foto?</DialogTitle>
+            <DialogTitle className="text-base font-bold text-foreground">Hapus Lampiran Foto?</DialogTitle>
             <p className="text-xs text-muted-foreground pt-1">
               Lampiran <strong>{deleteTarget?.label}</strong> akan dihapus dari daftar dokumentasi inspeksi ini.
             </p>
           </DialogHeader>
           <DialogFooter className="gap-2 pt-3">
-            <Button type="button" variant="outline" size="sm" onClick={() => setDeleteTarget(null)} className="rounded-lg h-8 text-xs">
+            <Button type="button" variant="outline" size="sm" onClick={() => setDeleteTarget(null)} className="rounded-lg">
               Batal
             </Button>
             <Button
@@ -1078,7 +1032,7 @@ export const VehicleInspectionPage: React.FC = () => {
                 if (deleteTarget.type === 'extra') removeExtraPhoto(deleteTarget.id);
                 setDeleteTarget(null);
               }}
-              className="rounded-lg h-8 text-xs bg-rose-600 hover:bg-rose-700 text-white"
+              className="rounded-lg bg-rose-600 hover:bg-rose-700 text-white"
             >
               Ya, Hapus
             </Button>

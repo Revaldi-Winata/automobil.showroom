@@ -11,6 +11,17 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '../../../components/ui/table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '../../../components/ui/dialog';
 import {
+  Pagination,
+  PaginationContent,
+  PaginationFirst,
+  PaginationItem,
+  PaginationJump,
+  PaginationLast,
+  PaginationLink,
+  PaginationNext,
+  PaginationPrevious,
+} from '../../../components/ui/pagination';
+import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -41,6 +52,11 @@ import {
 interface FleetTabProps {
   vehicles: VehicleListItem[];
   isLoading: boolean;
+  isError?: boolean;
+  onRetry?: () => void;
+  onResetFilters?: () => void;
+  meta?: { total: number; page: number; limit: number; totalPages: number };
+  onPageChange?: (page: number) => void;
   role: UserRole | null;
   search: string;
   setSearch: (v: string) => void;
@@ -55,6 +71,11 @@ interface FleetTabProps {
 export const FleetTab: React.FC<FleetTabProps> = ({
   vehicles,
   isLoading,
+  isError,
+  onRetry,
+  onResetFilters,
+  meta,
+  onPageChange,
   role,
   search,
   setSearch,
@@ -270,35 +291,15 @@ export const FleetTab: React.FC<FleetTabProps> = ({
   const getStatusBadge = (status: VehicleStatus) => {
     switch (status) {
       case 'AVAILABLE':
-        return (
-          <Badge className="bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px] font-mono font-medium rounded-md select-text">
-            AVAILABLE
-          </Badge>
-        );
+        return <Badge variant="success">Tersedia</Badge>;
       case 'RESERVED':
-        return (
-          <Badge className="bg-amber-50 text-amber-700 border-amber-200 text-[10px] font-mono font-medium rounded-md select-text">
-            RESERVED
-          </Badge>
-        );
+        return <Badge variant="warning">Ter-Booking</Badge>;
       case 'SOLD':
-        return (
-          <Badge className="bg-zinc-100 text-zinc-700 border-zinc-200 text-[10px] font-mono font-medium rounded-md select-text">
-            SOLD
-          </Badge>
-        );
+        return <Badge variant="secondary">Terjual</Badge>;
       case 'INACTIVE':
-        return (
-          <Badge className="bg-rose-50 text-rose-700 border-rose-200 text-[10px] font-mono font-medium rounded-md select-text">
-            INACTIVE
-          </Badge>
-        );
+        return <Badge variant="destructive">Nonaktif</Badge>;
       default:
-        return (
-          <Badge variant="outline" className="text-[10px] font-mono rounded-md select-text">
-            {status}
-          </Badge>
-        );
+        return <Badge variant="outline">{status}</Badge>;
     }
   };
 
@@ -306,7 +307,7 @@ export const FleetTab: React.FC<FleetTabProps> = ({
   const getPlatePolicyBadge = (plate?: string, explicitPolicy?: string) => {
     if (explicitPolicy) {
       return (
-        <Badge variant="outline" className="text-[10px] font-mono bg-muted/50 border-border/70 rounded-[4px]">
+        <Badge variant="outline" className="font-mono">
           {explicitPolicy === 'ODD' ? 'Ganjil' : 'Genap'}
         </Badge>
       );
@@ -317,7 +318,7 @@ export const FleetTab: React.FC<FleetTabProps> = ({
     const num = parseInt(match[0].slice(-1), 10);
     const isEven = num % 2 === 0;
     return (
-      <Badge variant="outline" className="text-[10px] font-mono bg-muted/50 border-border/70 rounded-[4px]">
+      <Badge variant="outline" className="font-mono">
         {isEven ? 'Genap' : 'Ganjil'}
       </Badge>
     );
@@ -383,42 +384,42 @@ export const FleetTab: React.FC<FleetTabProps> = ({
   return (
     <div className="space-y-4">
       {/* Filter Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 bg-card p-3 rounded-[14px] border border-border/70 shadow-xs">
+      <div className="flex flex-wrap items-center justify-between gap-3 bg-card p-3 rounded-lg border border-border/70 shadow-xs">
         <div className="flex flex-wrap items-center gap-2 flex-1">
           <div className="relative min-w-[220px] max-w-sm flex-1">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" strokeWidth={1.75} />
             <Input
               placeholder="Cari VIN, plat, model, warna..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="pl-9 h-9 text-xs rounded-[8px] bg-background border-border/70"
+              className="pl-9"
             />
           </div>
 
           <Select value={statusFilter} onValueChange={setStatusFilter}>
-            <SelectTrigger className="w-[155px] h-9 text-xs rounded-[8px] bg-background border-border/70">
+            <SelectTrigger className="w-[155px]">
               <div className="flex items-center gap-1.5 truncate">
-                <Filter className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                <Filter className="h-3.5 w-3.5 text-muted-foreground shrink-0" strokeWidth={1.75} />
                 <SelectValue placeholder="Status Unit" />
               </div>
             </SelectTrigger>
-            <SelectContent className="rounded-[10px]">
+            <SelectContent>
               <SelectItem value="ALL">Semua Status</SelectItem>
-              <SelectItem value="AVAILABLE">AVAILABLE</SelectItem>
-              <SelectItem value="RESERVED">RESERVED</SelectItem>
-              <SelectItem value="SOLD">SOLD</SelectItem>
-              <SelectItem value="INACTIVE">INACTIVE</SelectItem>
+              <SelectItem value="AVAILABLE">Tersedia</SelectItem>
+              <SelectItem value="RESERVED">Ter-Booking</SelectItem>
+              <SelectItem value="SOLD">Terjual</SelectItem>
+              <SelectItem value="INACTIVE">Nonaktif</SelectItem>
             </SelectContent>
           </Select>
 
           <Select value={conditionFilter} onValueChange={setConditionFilter}>
-            <SelectTrigger className="w-[155px] h-9 text-xs rounded-[8px] bg-background border-border/70">
+            <SelectTrigger className="w-[155px]">
               <div className="flex items-center gap-1.5 truncate">
-                <Filter className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                <Filter className="h-3.5 w-3.5 text-muted-foreground shrink-0" strokeWidth={1.75} />
                 <SelectValue placeholder="Kondisi Unit" />
               </div>
             </SelectTrigger>
-            <SelectContent className="rounded-[10px]">
+            <SelectContent>
               <SelectItem value="ALL">Semua Kondisi</SelectItem>
               <SelectItem value="BRAND_NEW">Mobil Baru (ATPM)</SelectItem>
               <SelectItem value="USED_CERTIFIED">Bekas Certified</SelectItem>
@@ -426,13 +427,13 @@ export const FleetTab: React.FC<FleetTabProps> = ({
           </Select>
 
           <Select value={platePolicyFilter} onValueChange={setPlatePolicyFilter}>
-            <SelectTrigger className="w-[145px] h-9 text-xs rounded-[8px] bg-background border-border/70">
+            <SelectTrigger className="w-[145px]">
               <div className="flex items-center gap-1.5 truncate">
-                <Filter className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                <Filter className="h-3.5 w-3.5 text-muted-foreground shrink-0" strokeWidth={1.75} />
                 <SelectValue placeholder="Aturan Plat" />
               </div>
             </SelectTrigger>
-            <SelectContent className="rounded-[10px]">
+            <SelectContent>
               <SelectItem value="ALL">Semua Plat</SelectItem>
               <SelectItem value="ODD">Plat Ganjil</SelectItem>
               <SelectItem value="EVEN">Plat Genap</SelectItem>
@@ -442,31 +443,57 @@ export const FleetTab: React.FC<FleetTabProps> = ({
       </div>
 
       {/* Fleet Table */}
-      <div className="bg-card rounded-[16px] border border-border/70 overflow-hidden shadow-xs">
+      <div className="bg-card rounded-xl border border-border overflow-hidden shadow-xs">
         <Table>
-          <TableHeader className="bg-muted/40">
-            <TableRow>
-              <TableHead className="w-14 text-center text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">ID</TableHead>
-              <TableHead className="min-w-[200px] text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Mobil & Varian</TableHead>
-              <TableHead className="min-w-[130px] text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Identitas & Plat</TableHead>
-              <TableHead className="min-w-[130px] text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Legalitas BPKB & Pajak</TableHead>
-              <TableHead className="min-w-[130px] text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Lokasi Showroom</TableHead>
-              <TableHead className="min-w-[140px] text-[11px] font-semibold text-muted-foreground uppercase tracking-wider whitespace-nowrap">Harga OTR / Modal</TableHead>
-              <TableHead className="min-w-[130px] text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Status</TableHead>
-              <TableHead className="w-14 text-center text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Aksi</TableHead>
+          <TableHeader>
+            <TableRow className="h-12">
+              <TableHead className="w-14 text-center">ID</TableHead>
+              <TableHead className="min-w-[200px]">Mobil & Varian</TableHead>
+              <TableHead className="min-w-[130px]">Identitas & Plat</TableHead>
+              <TableHead className="min-w-[130px]">Legalitas BPKB & Pajak</TableHead>
+              <TableHead className="min-w-[130px]">Lokasi Showroom</TableHead>
+              <TableHead className="min-w-[140px] whitespace-nowrap">Harga OTR / Modal</TableHead>
+              <TableHead className="min-w-[130px]">Status</TableHead>
+              <TableHead className="w-14 text-center">Aksi</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {isLoading ? (
+              Array.from({ length: 5 }).map((_, idx) => (
+                <TableRow key={`skeleton-${idx}`} className="h-12">
+                  <TableCell colSpan={8} className="py-3">
+                    <div className="h-6 w-full bg-stone-100 animate-pulse rounded-lg" />
+                  </TableCell>
+                </TableRow>
+              ))
+            ) : isError ? (
               <TableRow>
-                <TableCell colSpan={8} className="text-center py-10 text-xs text-muted-foreground">
-                  Memuat data inventaris showroom...
+                <TableCell colSpan={8} className="text-center py-10">
+                  <div className="flex flex-col items-center gap-2 text-xs text-rose-600">
+                    <AlertTriangle className="h-5 w-5" strokeWidth={1.75} />
+                    <span>Gagal memuat data inventaris showroom.</span>
+                    {onRetry && (
+                      <Button type="button" variant="outline" size="sm" onClick={onRetry}>
+                        Coba Lagi
+                      </Button>
+                    )}
+                  </div>
                 </TableCell>
               </TableRow>
             ) : vehicles.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={8} className="text-center py-12 text-xs text-muted-foreground">
-                  Tidak ada kendaraan yang sesuai dengan kriteria filter pencarian.
+                <TableCell colSpan={8} className="text-center py-12">
+                  <div className="flex flex-col items-center gap-3 text-xs text-muted-foreground">
+                    <div className="h-12 w-12 rounded-full bg-flush-orange-50 border border-flush-orange-200 flex items-center justify-center text-flush-orange-600">
+                      <Car className="h-5 w-5" strokeWidth={1.75} />
+                    </div>
+                    <span>Tidak ada data yang sesuai filter</span>
+                    {onResetFilters && (
+                      <Button type="button" variant="outline" size="sm" onClick={onResetFilters}>
+                        Reset Filter
+                      </Button>
+                    )}
+                  </div>
                 </TableCell>
               </TableRow>
             ) : (
@@ -481,10 +508,10 @@ export const FleetTab: React.FC<FleetTabProps> = ({
                         <img
                           src={v.primaryPhoto}
                           alt={v.model}
-                          className="w-14 h-10 object-cover rounded-[8px] border border-border/70 shrink-0"
+                          className="w-14 h-10 object-cover rounded-lg border border-border/70 shrink-0"
                         />
                       ) : (
-                        <div className="w-14 h-10 bg-muted rounded-[8px] flex items-center justify-center text-muted-foreground shrink-0">
+                        <div className="w-14 h-10 bg-muted rounded-lg flex items-center justify-center text-muted-foreground shrink-0">
                           <Car className="h-5 w-5" />
                         </div>
                       )}
@@ -492,20 +519,20 @@ export const FleetTab: React.FC<FleetTabProps> = ({
                         <div className="font-semibold text-xs text-foreground">
                           {v.brand} {v.model}
                         </div>
-                        <div className="text-[11px] text-muted-foreground">
+                        <div className="text-xs text-muted-foreground">
                           {v.variant} • {v.color}
                         </div>
                         <div className="flex flex-wrap items-center gap-1.5 mt-1">
-                          <Badge variant="outline" className="text-[9px] px-1.5 py-0 h-4 font-mono rounded-[4px] select-text">
+                          <Badge variant="outline" className="text-[9px] px-1.5 py-0 h-4 font-mono rounded-lg select-text">
                             {v.conditionType === 'BRAND_NEW' ? 'BARU' : 'BEKAS'}
                           </Badge>
                           {v.ownershipType === 'CONSIGNMENT' && (
-                            <Badge className="bg-blue-50 text-blue-700 border-blue-200 text-[9px] px-1.5 py-0 h-4 font-mono rounded-[4px] select-text">
+                            <Badge className="bg-blue-50 text-blue-700 border-blue-200 text-[9px] px-1.5 py-0 h-4 font-mono rounded-lg select-text">
                               TITIP JUAL
                             </Badge>
                           )}
                           {v.ownershipType === 'TRADE_IN' && (
-                            <Badge className="bg-amber-50 text-amber-700 border-amber-200 text-[9px] px-1.5 py-0 h-4 font-mono rounded-[4px] select-text">
+                            <Badge className="bg-amber-50 text-amber-700 border-amber-200 text-[9px] px-1.5 py-0 h-4 font-mono rounded-lg select-text">
                               TRADE-IN
                             </Badge>
                           )}
@@ -537,7 +564,7 @@ export const FleetTab: React.FC<FleetTabProps> = ({
                         ? 'Agunan Leasing'
                         : 'Proses Samsat'}
                     </div>
-                    <div className="text-[11px] text-muted-foreground flex items-center gap-1 mt-0.5">
+                    <div className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
                       <Calendar className="h-3 w-3" />
                       PKB: {v.taxAnnualExpiryDate ? new Date(v.taxAnnualExpiryDate).toLocaleDateString('id-ID') : 'Aktif Hidup'}
                     </div>
@@ -567,32 +594,27 @@ export const FleetTab: React.FC<FleetTabProps> = ({
                     {(role === 'ADMIN' || role === 'INVENTORY_STAFF') ? (
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="h-8 w-8 p-0 rounded-[8px] text-muted-foreground hover:text-foreground"
-                          >
-                            <MoreHorizontal className="h-4 w-4" />
-                            <span className="sr-only">Buka Menu Aksi</span>
+                          <Button variant="ghost" size="icon" aria-label="Menu aksi">
+                            <MoreHorizontal className="h-4 w-4" strokeWidth={1.75} />
                           </Button>
                         </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="w-52 rounded-lg p-1 bg-white shadow-lg border border-border/80">
+                        <DropdownMenuContent align="end" className="w-52">
                           <DropdownMenuItem
                             onClick={() => {
                               setPhotoVehicle(v);
                               setPhotoModalOpen(true);
                             }}
-                            className="text-xs cursor-pointer flex items-center gap-2 px-2.5 py-1.5 min-h-[28px] rounded-md"
+                            className="flex items-center justify-between gap-4"
                           >
-                            <Camera className="h-3.5 w-3.5 text-zinc-700" />
                             <span>Kelola Foto Publik</span>
+                            <Camera className="h-3.5 w-3.5 text-muted-foreground" strokeWidth={1.75} />
                           </DropdownMenuItem>
                           <DropdownMenuItem
                             onClick={() => openStatusModal(v)}
-                            className="text-xs cursor-pointer flex items-center gap-2 px-2.5 py-1.5 min-h-[28px] rounded-md"
+                            className="flex items-center justify-between gap-4"
                           >
-                            <RotateCcw className="h-3.5 w-3.5 text-muted-foreground" />
                             <span>Mutasi Status Unit</span>
+                            <RotateCcw className="h-3.5 w-3.5 text-muted-foreground" strokeWidth={1.75} />
                           </DropdownMenuItem>
                         </DropdownMenuContent>
                       </DropdownMenu>
@@ -607,9 +629,50 @@ export const FleetTab: React.FC<FleetTabProps> = ({
         </Table>
       </div>
 
+      {/* Pagination Controls */}
+      {meta && onPageChange && (
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 px-1 text-xs text-muted-foreground">
+          <span className="tabular-nums">
+            Menampilkan {vehicles.length} dari <span className="font-semibold text-foreground">{meta.total}</span> unit (Halaman {meta.page}/{Math.max(1, meta.totalPages)})
+          </span>
+          <div className="flex flex-wrap items-center gap-3">
+            <PaginationJump
+              currentPage={meta.page}
+              totalPages={Math.max(1, meta.totalPages)}
+              onJump={onPageChange}
+            />
+            <Pagination className="w-auto mx-0">
+              <PaginationContent>
+                <PaginationItem>
+                  <PaginationFirst onClick={() => onPageChange(1)} disabled={meta.page <= 1} />
+                </PaginationItem>
+                <PaginationItem>
+                  <PaginationPrevious onClick={() => onPageChange(meta.page - 1)} disabled={meta.page <= 1} />
+                </PaginationItem>
+                {Array.from({ length: Math.max(1, meta.totalPages) }, (_, i) => i + 1)
+                  .slice(Math.max(0, meta.page - 3), Math.min(Math.max(1, meta.totalPages), meta.page + 2))
+                  .map((p) => (
+                    <PaginationItem key={p}>
+                      <PaginationLink isActive={p === meta.page} onClick={() => onPageChange(p)}>
+                        {p}
+                      </PaginationLink>
+                    </PaginationItem>
+                  ))}
+                <PaginationItem>
+                  <PaginationNext onClick={() => onPageChange(meta.page + 1)} disabled={meta.page >= meta.totalPages} />
+                </PaginationItem>
+                <PaginationItem>
+                  <PaginationLast onClick={() => onPageChange(meta.totalPages)} disabled={meta.page >= meta.totalPages} />
+                </PaginationItem>
+              </PaginationContent>
+            </Pagination>
+          </div>
+        </div>
+      )}
+
       {/* Audit-Grade Status Mutation Dialog */}
       <Dialog open={statusModalOpen} onOpenChange={handleStatusModalOpenChange}>
-        <DialogContent className="max-w-xl max-h-[85vh] overflow-y-auto bg-white border border-border/80 rounded-[14px] p-5 shadow-2xl">
+        <DialogContent className="max-w-xl max-h-[85vh] overflow-y-auto bg-white border border-border/80 rounded-lg p-5 shadow-2xl">
           <DialogHeader>
             <DialogTitle className="text-lg font-bold text-foreground flex items-center gap-2">
               <RotateCcw className="h-5 w-5 text-primary" />
@@ -623,12 +686,12 @@ export const FleetTab: React.FC<FleetTabProps> = ({
           {selectedVehicle && (
             <div className="space-y-4 pt-1">
               {/* Vehicle Context Card */}
-              <div className="p-3.5 bg-muted/40 rounded-[14px] border border-border/70 flex items-center justify-between gap-3">
+              <div className="p-3.5 bg-muted/40 rounded-lg border border-border/70 flex items-center justify-between gap-3">
                 <div className="space-y-0.5">
                   <div className="font-semibold text-xs text-foreground">
                     {selectedVehicle.brand} {selectedVehicle.model} {selectedVehicle.variant}
                   </div>
-                  <div className="text-[11px] text-muted-foreground font-mono">
+                  <div className="text-xs text-muted-foreground font-mono">
                     VIN: {selectedVehicle.vin} • Plat: {selectedVehicle.plateNumber || 'Belum Ada Plat'}
                   </div>
                 </div>
@@ -640,7 +703,7 @@ export const FleetTab: React.FC<FleetTabProps> = ({
 
               {selectedVehicle.status === 'SOLD' ? (
                 /* Terminal Status Notice */
-                <div className="p-4 rounded-[10px] bg-rose-50 border border-rose-200 text-rose-800 space-y-2">
+                <div className="p-4 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 space-y-2">
                   <div className="flex items-center gap-2 font-semibold text-xs">
                     <Lock className="h-4 w-4" />
                     <span>Unit Berstatus Terminal SOLD (Terjual)</span>
@@ -653,7 +716,7 @@ export const FleetTab: React.FC<FleetTabProps> = ({
                       type="button"
                       variant="outline"
                       onClick={() => setStatusModalOpen(false)}
-                      className="rounded-[8px] h-8 text-xs font-semibold"
+                      className="rounded-lg h-8 text-xs font-semibold"
                     >
                       Tutup
                     </Button>
@@ -673,10 +736,10 @@ export const FleetTab: React.FC<FleetTabProps> = ({
                           setReasonCategory('');
                         }}
                       >
-                        <SelectTrigger className="h-9 text-xs rounded-[8px] bg-background border-border/70">
+                        <SelectTrigger className="h-9 text-xs rounded-lg bg-background border-border/70">
                           <SelectValue />
                         </SelectTrigger>
-                        <SelectContent className="rounded-[10px]">
+                        <SelectContent className="rounded-lg">
                           <SelectItem value="AVAILABLE">AVAILABLE</SelectItem>
                           <SelectItem value="RESERVED">RESERVED</SelectItem>
                           <SelectItem value="SOLD">SOLD</SelectItem>
@@ -684,7 +747,7 @@ export const FleetTab: React.FC<FleetTabProps> = ({
                         </SelectContent>
                       </Select>
 
-                      <div className="h-9 px-3 rounded-[8px] bg-muted/30 border border-border/60 flex items-center justify-between text-xs font-mono">
+                      <div className="h-9 px-3 rounded-lg bg-muted/30 border border-border/60 flex items-center justify-between text-xs font-mono">
                         <span className="text-muted-foreground">{selectedVehicle.status}</span>
                         <ArrowRight className="h-3.5 w-3.5 text-muted-foreground" />
                         <span className="font-bold text-foreground">{newStatus}</span>
@@ -693,7 +756,7 @@ export const FleetTab: React.FC<FleetTabProps> = ({
 
                     {/* Operational Impact Notice */}
                     {newStatus !== selectedVehicle.status && (
-                      <div className="p-2.5 rounded-[10px] bg-primary/5 border border-primary/20 text-foreground text-xs leading-relaxed flex items-start gap-2">
+                      <div className="p-2.5 rounded-lg bg-primary/5 border border-primary/20 text-foreground text-xs leading-relaxed flex items-start gap-2">
                         <ShieldAlert className="h-4 w-4 text-primary shrink-0 mt-0.5" />
                         <span>{getImpactDescription(newStatus)}</span>
                       </div>
@@ -708,10 +771,10 @@ export const FleetTab: React.FC<FleetTabProps> = ({
                         value={reasonCategory}
                         onValueChange={setReasonCategory}
                       >
-                        <SelectTrigger className="h-9 text-xs rounded-[8px] bg-background border-border/70">
+                        <SelectTrigger className="h-9 text-xs rounded-lg bg-background border-border/70">
                           <SelectValue placeholder="Pilih Dasar Alasan..." />
                         </SelectTrigger>
-                        <SelectContent className="rounded-[10px]">
+                        <SelectContent className="rounded-lg">
                           {getReasonOptions(newStatus).map((opt) => (
                             <SelectItem key={opt.value} value={opt.value} className="text-xs">
                               {opt.label}
@@ -727,7 +790,7 @@ export const FleetTab: React.FC<FleetTabProps> = ({
                         placeholder="Contoh: SPK-202610-0012 / WO-089"
                         value={referenceNumber}
                         onChange={(e) => setReferenceNumber(e.target.value)}
-                        className="h-9 text-xs rounded-[8px] bg-background border-border/70 font-mono"
+                        className="h-9 text-xs rounded-lg bg-background border-border/70 font-mono"
                       />
                     </div>
                   </div>
@@ -745,22 +808,22 @@ export const FleetTab: React.FC<FleetTabProps> = ({
                       placeholder="Jelaskan dasar teknis atau kesepakatan transaksi yang mendasari pemindahan status ini..."
                       value={statusNotes}
                       onChange={(e) => setStatusNotes(e.target.value)}
-                      className="text-xs rounded-[8px] bg-background border-border/70 resize-none"
+                      className="text-xs rounded-lg bg-background border-border/70 resize-none"
                     />
                   </div>
 
                   {/* Step 4: Responsibility Checkbox */}
-                  <div className="p-3 rounded-[12px] bg-muted/30 border border-border/60">
+                  <div className="p-3 rounded-md bg-muted/30 border border-border/60">
                     <div className="flex items-start gap-2.5">
                       <Checkbox
                         id="acknowledge-status"
                         checked={isAcknowledged}
                         onCheckedChange={(checked) => setIsAcknowledged(Boolean(checked))}
-                        className="rounded-[4px] mt-0.5"
+                        className="rounded-lg mt-0.5"
                       />
                       <label
                         htmlFor="acknowledge-status"
-                        className="text-[11px] leading-relaxed text-muted-foreground cursor-pointer select-none"
+                        className="text-xs leading-relaxed text-muted-foreground cursor-pointer select-none"
                       >
                         Saya mengonfirmasi bahwa mutasi status ini sah, telah diverifikasi secara fisik terhadap unit riil di showroom/bengkel, dan didukung oleh dokumen acuan yang valid.
                       </label>
@@ -773,7 +836,7 @@ export const FleetTab: React.FC<FleetTabProps> = ({
                       type="button"
                       variant="outline"
                       onClick={() => handleStatusModalOpenChange(false)}
-                      className="rounded-[8px] h-9 text-xs"
+                      className="rounded-lg h-9 text-xs"
                     >
                       Batal
                     </Button>
@@ -781,7 +844,7 @@ export const FleetTab: React.FC<FleetTabProps> = ({
                       type="button"
                       onClick={() => statusMutation.mutate()}
                       disabled={statusMutation.isPending || !isFormValid}
-                      className="rounded-[8px] h-9 text-xs font-semibold bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm gap-1.5"
+                      className="rounded-lg h-9 text-xs font-semibold bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm gap-1.5"
                     >
                       <FileCheck2 className="h-4 w-4" />
                       <span>{statusMutation.isPending ? 'Memproses Audit...' : 'Simpan Mutasi Status'}</span>
@@ -801,7 +864,7 @@ export const FleetTab: React.FC<FleetTabProps> = ({
           if (!open) setConfirmStatusDiscardOpen(false);
         }}
       >
-        <DialogContent className="max-w-md bg-white border border-border/80 rounded-[14px] p-5 shadow-2xl">
+        <DialogContent className="max-w-md bg-white border border-border/80 rounded-lg p-5 shadow-2xl">
           <DialogHeader>
             <DialogTitle className="text-base font-bold text-foreground flex items-center gap-2">
               <AlertTriangle className="h-5 w-5 text-amber-500" />
@@ -818,7 +881,7 @@ export const FleetTab: React.FC<FleetTabProps> = ({
               variant="outline"
               size="sm"
               onClick={() => setConfirmStatusDiscardOpen(false)}
-              className="rounded-[8px] h-9 text-xs font-medium"
+              className="rounded-lg h-9 text-xs font-medium"
             >
               Lanjut Mengedit
             </Button>
@@ -827,7 +890,7 @@ export const FleetTab: React.FC<FleetTabProps> = ({
               variant="destructive"
               size="sm"
               onClick={closeStatusModalSafely}
-              className="rounded-[8px] h-9 text-xs font-semibold"
+              className="rounded-lg h-9 text-xs font-semibold"
             >
               Buang & Tutup
             </Button>
@@ -837,10 +900,10 @@ export const FleetTab: React.FC<FleetTabProps> = ({
 
       {/* Kelola Foto Publik Dialog */}
       <Dialog open={photoModalOpen} onOpenChange={handlePhotoModalOpenChange}>
-        <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto bg-white border border-border/80 rounded-[14px] p-5 shadow-2xl">
+        <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto bg-white border border-border/80 rounded-lg p-5 shadow-2xl">
           <DialogHeader>
-            <DialogTitle className="text-lg font-bold text-zinc-900 flex items-center gap-2">
-              <Camera className="h-5 w-5 text-zinc-800" />
+            <DialogTitle className="text-lg font-bold text-stone-900 flex items-center gap-2">
+              <Camera className="h-5 w-5 text-stone-800" />
               Kelola Foto Showroom & Portal Publik
             </DialogTitle>
             {photoVehicle && (
@@ -853,11 +916,11 @@ export const FleetTab: React.FC<FleetTabProps> = ({
 
           <div className="space-y-4 pt-2">
             {/* Upload / Add Photo Form */}
-            <div className="p-3.5 rounded-[10px] bg-zinc-50 border border-border/80 space-y-3">
+            <div className="p-3.5 rounded-lg bg-stone-50 border border-border/80 space-y-3">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div>
-                  <div className="text-xs font-semibold text-zinc-900">Tambah Foto Display Baru</div>
-                  <div className="text-[11px] text-muted-foreground">
+                  <div className="text-xs font-semibold text-stone-900">Tambah Foto Display Baru</div>
+                  <div className="text-xs text-muted-foreground">
                     Pilih file foto atau tempel URL gambar, lalu klik Simpan Foto.
                   </div>
                 </div>
@@ -909,7 +972,7 @@ export const FleetTab: React.FC<FleetTabProps> = ({
               {/* Draft Preview */}
               {draftPhotos.length > 0 && (
                 <div className="pt-2 border-t border-border/60 space-y-2">
-                  <div className="text-[11px] font-semibold text-amber-700">
+                  <div className="text-xs font-semibold text-amber-700">
                     Draf Belum Tersimpan ({draftPhotos.length} file)
                   </div>
                   <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
@@ -933,11 +996,11 @@ export const FleetTab: React.FC<FleetTabProps> = ({
 
             {/* Existing Gallery */}
             <div className="space-y-2">
-              <div className="text-xs font-semibold text-zinc-800">
+              <div className="text-xs font-semibold text-stone-800">
                 Galeri Unit Saat Ini ({vehicleDetailData?.data?.photos?.length || 0})
               </div>
               {!vehicleDetailData?.data?.photos?.length ? (
-                <div className="p-6 text-center text-xs text-muted-foreground border border-dashed border-border/80 rounded-[10px]">
+                <div className="p-6 text-center text-xs text-muted-foreground border border-dashed border-border/80 rounded-lg">
                   Belum ada foto pada unit ini. Unggah foto di atas agar tampil di Portal Publik.
                 </div>
               ) : (
@@ -945,8 +1008,8 @@ export const FleetTab: React.FC<FleetTabProps> = ({
                   {vehicleDetailData.data.photos.map((p: any) => {
                     const isPrimary = Boolean(p.isPrimary ?? p.is_primary);
                     return (
-                      <div key={p.id} className="rounded-[10px] border border-border/80 bg-white overflow-hidden flex flex-col">
-                        <div className="relative aspect-video bg-zinc-100">
+                      <div key={p.id} className="rounded-lg border border-border/80 bg-white overflow-hidden flex flex-col">
+                        <div className="relative aspect-video bg-stone-100">
                           <img
                             src={p.photoUrl || p.photo_url}
                             alt={p.caption || 'Foto Mobil'}
@@ -958,8 +1021,8 @@ export const FleetTab: React.FC<FleetTabProps> = ({
                             </Badge>
                           )}
                         </div>
-                        <div className="p-2 flex items-center justify-between gap-1 text-[11px]">
-                          <span className="truncate text-zinc-600">{p.caption || 'Foto Unit'}</span>
+                        <div className="p-2 flex items-center justify-between gap-1 text-xs">
+                          <span className="truncate text-stone-600">{p.caption || 'Foto Unit'}</span>
                           <div className="flex items-center gap-1 shrink-0">
                             {!isPrimary && (
                               <Button
@@ -1018,9 +1081,9 @@ export const FleetTab: React.FC<FleetTabProps> = ({
 
       {/* Confirm Discard Photo Draft Dialog */}
       <Dialog open={confirmDiscardOpen} onOpenChange={setConfirmDiscardOpen}>
-        <DialogContent className="max-w-sm bg-white border border-border/80 rounded-[14px] p-5 shadow-2xl">
+        <DialogContent className="max-w-sm bg-white border border-border/80 rounded-lg p-5 shadow-2xl">
           <DialogHeader>
-            <DialogTitle className="text-base font-bold text-zinc-900">Buang Draf Foto?</DialogTitle>
+            <DialogTitle className="text-base font-bold text-stone-900">Buang Draf Foto?</DialogTitle>
             <p className="text-xs text-muted-foreground pt-1">
               Anda memiliki draf foto yang belum disimpan. Yakin ingin menutup dan membuang draf tersebut?
             </p>
@@ -1038,9 +1101,9 @@ export const FleetTab: React.FC<FleetTabProps> = ({
 
       {/* Confirm Delete Saved Photo Dialog */}
       <Dialog open={Boolean(photoToDelete)} onOpenChange={(o) => !o && setPhotoToDelete(null)}>
-        <DialogContent className="max-w-sm bg-white border border-border/80 rounded-[14px] p-5 shadow-2xl">
+        <DialogContent className="max-w-sm bg-white border border-border/80 rounded-lg p-5 shadow-2xl">
           <DialogHeader>
-            <DialogTitle className="text-base font-bold text-zinc-900">Hapus Foto Unit?</DialogTitle>
+            <DialogTitle className="text-base font-bold text-stone-900">Hapus Foto Unit?</DialogTitle>
             <p className="text-xs text-muted-foreground pt-1">
               Foto <strong>{photoToDelete?.caption || 'ini'}</strong> akan dihapus permanen dari galeri Showroom & Portal Publik.
             </p>

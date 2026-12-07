@@ -12,10 +12,12 @@ import type {
 } from '../types/crm';
 export * from '../types/crm';
 export * from '../types/workshop';
+export * from '../types/chat';
 import { VehicleListItem, VehicleDetail, VehicleFilterParams, Brand, VehicleModel, VehicleVariant, VehicleStatus } from '../types/vehicle';
 
 export const api = axios.create({
   baseURL: '/api',
+  timeout: 10000,
   withCredentials: true,
   withXSRFToken: true,
   headers: {
@@ -29,6 +31,9 @@ api.interceptors.request.use((config) => {
   const token = localStorage.getItem('automobil-token');
   if (token && config.headers) {
     config.headers.Authorization = `Bearer ${token}`;
+  }
+  if (config.data instanceof FormData && config.headers) {
+    delete config.headers['Content-Type'];
   }
   return config;
 });
@@ -117,21 +122,13 @@ export const publicShowroomApi = {
     message: string;
     preferredContact?: 'WHATSAPP' | 'PHONE' | 'EMAIL';
     _hp_verification?: string;
+    _form_rendered_at?: number;
   }) => {
     const res = await api.post('/public/inquiries', payload);
     return res.data;
   },
-  submitTestDrive: async (payload: {
-    fullName: string;
-    phone: string;
-    email?: string;
-    vehicleId: number;
-    scheduledDate: string;
-    driverLicenseNo: string;
-    notes?: string;
-    _hp_verification?: string;
-  }) => {
-    const res = await api.post('/public/test-drives', payload);
+  getFinancingProviders: async () => {
+    const res = await api.get('/public/financing-providers', { params: { activeOnly: 1 } });
     return res.data;
   },
 };
@@ -142,7 +139,11 @@ export const publicApi = publicShowroomApi;
 export const vehicleApi = {
   getVehicles: async (params?: VehicleFilterParams): Promise<{
     success: boolean;
-    data: { items: VehicleListItem[]; meta: { total: number; page: number; limit: number; totalPages: number } };
+    data: {
+      items: VehicleListItem[];
+      meta: { total: number; page: number; limit: number; totalPages: number };
+      summary: { total: number; available: number; reserved: number; sold: number };
+    };
   }> => {
     const res = await api.get('/vehicles', { params });
     return res.data;
@@ -198,8 +199,24 @@ export const vehicleApi = {
     const res = await api.post('/brands', payload);
     return res.data;
   },
+  updateBrand: async (id: number, payload: { name: string; country?: string; logoUrl?: string }) => {
+    const res = await api.put(`/brands/${id}`, payload);
+    return res.data;
+  },
+  deleteBrand: async (id: number) => {
+    const res = await api.delete(`/brands/${id}`);
+    return res.data;
+  },
   createModel: async (payload: { brandId: number; name: string; category: string; bodyType?: string }) => {
     const res = await api.post('/models', payload);
+    return res.data;
+  },
+  updateModel: async (id: number, payload: { brandId: number; name: string; category: string }) => {
+    const res = await api.put(`/models/${id}`, payload);
+    return res.data;
+  },
+  deleteModel: async (id: number) => {
+    const res = await api.delete(`/models/${id}`);
     return res.data;
   },
   createVariant: async (payload: {
@@ -215,6 +232,26 @@ export const vehicleApi = {
     const res = await api.post('/variants', payload);
     return res.data;
   },
+  updateVariant: async (
+    id: number,
+    payload: {
+      modelId: number;
+      name: string;
+      year: number;
+      engineCapacity?: number;
+      transmission: string;
+      fuelType: string;
+      seatCapacity?: number;
+      basePrice: number;
+    }
+  ) => {
+    const res = await api.put(`/variants/${id}`, payload);
+    return res.data;
+  },
+  deleteVariant: async (id: number) => {
+    const res = await api.delete(`/variants/${id}`);
+    return res.data;
+  },
 };
 
 // ================= VEHICLE PROCUREMENT & STAGING API (MODUL 01) =================
@@ -224,6 +261,7 @@ export const procurementApi = {
     adminStatus?: string;
     inspectionStatus?: string;
     approvalStatus?: string;
+    grade?: string;
     hasDiscrepancy?: boolean;
     procurementType?: string;
     conditionType?: string;
@@ -414,8 +452,19 @@ export const crmApi = {
     const res = await api.patch(`/crm/inquiries/${id}/answer`);
     return res.data;
   },
-  getActivities: async (params?: { scheduledDate?: string; isCompleted?: boolean }) => {
+  getActivities: async (params?: {
+    status?: 'PENDING' | 'COMPLETED' | 'ALL';
+    method?: string;
+    search?: string;
+    scheduledDate?: string;
+    page?: number;
+    limit?: number;
+  }) => {
     const res = await api.get('/crm/activities', { params });
+    return res.data;
+  },
+  updateFollowUp: async (id: number, payload: { method?: string; scheduledDate?: string; notes?: string }) => {
+    const res = await api.patch(`/crm/follow-ups/${id}`, payload);
     return res.data;
   },
   completeFollowUp: async (id: number, outcomeNotes: string) => {
@@ -469,7 +518,7 @@ export interface CreateQuotationPayload {
 
 export interface CreateBookingPayload {
   vehicleId: number;
-  customerId: number;
+  customerId?: number;
   quotationId?: number;
   bookingFee: number;
   expiresAt?: string;
@@ -532,7 +581,15 @@ export const salesApi = {
     const res = await api.patch(`/sales/orders/${id}/status`, payload);
     return res.data;
   },
-  getSalesOrders: async (params?: any) => {
+  getSalesOrders: async (params?: {
+    status?: string;
+    cashierStatus?: string;
+    channel?: string;
+    search?: string;
+    page?: number;
+    per_page?: number;
+    limit?: number;
+  }) => {
     const res = await api.get('/sales/orders', { params });
     return res.data;
   },
@@ -624,13 +681,30 @@ export interface CalculateSimulationPayload {
 
 export interface CreateFinancingPayload {
   salesOrderId: number;
-  leasingProviderName: string;
+  leasingProviderId: number;
+  leasingProviderName?: string;
   downPayment: number;
   financedAmount: number;
   tenorMonths: number;
   annualInterestRate: number;
-  estimatedMonthlyCost: number;
+  estimatedMonthlyCost?: number;
   approvalNotes?: string;
+}
+
+export interface LeasingProvider {
+  id: number;
+  name: string;
+  code: string | null;
+  defaultInterestRate: number;
+  isActive: boolean;
+  applicationsCount: number;
+}
+
+export interface LeasingProviderPayload {
+  name: string;
+  code?: string | null;
+  defaultInterestRate: number;
+  isActive?: boolean;
 }
 
 export const financingApi = {
@@ -642,7 +716,14 @@ export const financingApi = {
     const res = await api.post('/financing/applications', payload);
     return res.data;
   },
-  getApplications: async (params?: any) => {
+  getApplications: async (params?: {
+    status?: string;
+    salesOrderId?: number;
+    search?: string;
+    page?: number;
+    perPage?: number;
+    limit?: number;
+  }) => {
     const res = await api.get('/financing/applications', { params });
     return res.data;
   },
@@ -655,6 +736,22 @@ export const financingApi = {
     payload: { status: string; approvalNotes?: string; autoRecordDisbursement?: boolean }
   ) => {
     const res = await api.patch(`/financing/applications/${id}/status`, payload);
+    return res.data;
+  },
+  getProviders: async (params?: { activeOnly?: boolean }) => {
+    const res = await api.get('/financing/providers', { params });
+    return res.data;
+  },
+  createProvider: async (payload: LeasingProviderPayload) => {
+    const res = await api.post('/financing/providers', payload);
+    return res.data;
+  },
+  updateProvider: async (id: number, payload: LeasingProviderPayload & { isActive: boolean }) => {
+    const res = await api.put(`/financing/providers/${id}`, payload);
+    return res.data;
+  },
+  deleteProvider: async (id: number) => {
+    const res = await api.delete(`/financing/providers/${id}`);
     return res.data;
   },
 };
@@ -706,19 +803,44 @@ export const tradeInApi = {
 export interface CreatePaymentPayload {
   salesOrderId?: number;
   workOrderId?: number;
+  sparePartSaleId?: number;
+  transactionCategory?: 'SALES' | 'WORKSHOP' | 'SPARE_PARTS';
   amount: number;
-  paymentType: 'BOOKING_FEE' | 'DOWN_PAYMENT' | 'SETTLEMENT' | 'SERVICE_FEE';
-  paymentMethod: 'BANK_TRANSFER' | 'CASH' | 'DEBIT_CARD' | 'CREDIT_CARD' | 'LEASING_DISBURSEMENT';
+  paymentType: 'BOOKING_FEE' | 'DOWN_PAYMENT' | 'SETTLEMENT' | 'SERVICE_FEE' | 'SPARE_PART_SALE';
+  paymentMethod: 'BANK_TRANSFER' | 'CASH' | 'QRIS' | 'DEBIT_CARD' | 'CREDIT_CARD' | 'LEASING_DISBURSEMENT';
   referenceProof?: string;
+  proofImage?: File | null;
 }
+
+const buildFormData = (obj: Record<string, any>): FormData => {
+  const fd = new FormData();
+  Object.entries(obj).forEach(([key, val]) => {
+    if (val !== undefined && val !== null && val !== '') {
+      fd.append(key, val instanceof File ? val : String(val));
+    }
+  });
+  return fd;
+};
 
 export const paymentsApi = {
   recordPayment: async (payload: CreatePaymentPayload) => {
+    if (payload.proofImage || payload.transactionCategory === 'SALES') {
+      const fd = buildFormData(payload);
+      const res = await api.post('/payments', fd);
+      return res.data;
+    }
     const res = await api.post('/payments', payload);
     return res.data;
   },
   getPayments: async (params?: any) => {
     const res = await api.get('/payments', { params });
+    return res.data;
+  },
+  exportPaymentsCsv: async (params?: Record<string, any>) => {
+    const res = await api.get('/payments/export', {
+      params,
+      responseType: 'blob',
+    });
     return res.data;
   },
   getPaymentById: async (id: number) => {
@@ -745,13 +867,36 @@ export const paymentsApi = {
       paymentMethod?: string;
       cashReceived?: number;
       referenceProof?: string;
+      proofImage?: File | null;
     }
   ) => {
-    const res = await api.patch(`/payments/${id}/verify`, payload);
+    if (payload.proofImage) {
+      const fd = buildFormData({ ...payload, _method: 'PATCH' });
+      const res = await api.post(`/payments/${id}/verify`, fd);
+      return res.data;
+    }
+    const { proofImage: _ignored, ...jsonPayload } = payload;
+    const res = await api.patch(`/payments/${id}/verify`, jsonPayload);
     return res.data;
   },
-  refundPayment: async (id: number, payload: { refundAmount: number; reason: string }) => {
-    const res = await api.post(`/payments/${id}/refund`, payload);
+  refundPayment: async (
+    id: number,
+    payload: {
+      refundAmount: number;
+      reason: string;
+      referenceProof?: string;
+      proofImage?: File | null;
+    }
+  ) => {
+    if (payload.proofImage || payload.referenceProof) {
+      const fd = buildFormData(payload);
+      const res = await api.post(`/payments/${id}/refund`, fd);
+      return res.data;
+    }
+    const res = await api.post(`/payments/${id}/refund`, {
+      refundAmount: payload.refundAmount,
+      reason: payload.reason,
+    });
     return res.data;
   },
   getCommissions: async (params?: any) => {
@@ -767,6 +912,11 @@ export const paymentsApi = {
 // ================= AFTER-SALES & WARRANTY API =================
 export interface ScheduleHandoverPayload {
   salesOrderId: number;
+  scheduledDate: string;
+  notes?: string;
+}
+
+export interface RescheduleHandoverPayload {
   scheduledDate: string;
   notes?: string;
 }
@@ -787,7 +937,7 @@ export const afterSalesApi = {
     const res = await api.get('/after-sales/eligible-orders');
     return res.data;
   },
-  getHandovers: async (params?: any) => {
+  getHandovers: async (params?: { status?: string }) => {
     const res = await api.get('/after-sales/handovers', { params });
     return res.data;
   },
@@ -797,6 +947,10 @@ export const afterSalesApi = {
   },
   scheduleHandover: async (payload: ScheduleHandoverPayload) => {
     const res = await api.post('/after-sales/handovers', payload);
+    return res.data;
+  },
+  rescheduleHandover: async (id: number, payload: RescheduleHandoverPayload) => {
+    const res = await api.patch(`/after-sales/handovers/${id}/reschedule`, payload);
     return res.data;
   },
   completeHandover: async (id: number, payload: CompleteHandoverPayload) => {
@@ -815,6 +969,10 @@ export const afterSalesApi = {
   },
   getReminders: async (params?: { isSent?: boolean; customerId?: number }) => {
     const res = await api.get('/after-sales/reminders', { params });
+    return res.data;
+  },
+  getVehicles: async () => {
+    const res = await api.get('/after-sales/vehicles');
     return res.data;
   },
   createReminder: async (payload: {
@@ -1024,6 +1182,10 @@ export const sparePartsApi = {
     const res = await api.post('/spare-parts/categories', payload);
     return res.data;
   },
+  deleteCategory: async (id: number) => {
+    const res = await api.delete(`/spare-parts/categories/${id}`);
+    return res.data;
+  },
   createSparePart: async (payload: CreateSparePartPayload) => {
     const res = await api.post('/spare-parts', payload);
     return res.data;
@@ -1061,60 +1223,134 @@ export const sparePartsApi = {
 };
 
 // ================= REPORTS & ANALYTICS API =================
+export type KpiFormat = 'number' | 'currency' | 'unit';
+export type DashboardBadgeVariant = 'default' | 'secondary' | 'warning' | 'destructive' | 'success';
+
+export interface DashboardKpiItem {
+  key: string;
+  label: string;
+  value: number;
+  format: KpiFormat;
+  subtext: string;
+}
+
+export interface DashboardListItem {
+  id: number | string;
+  title: string;
+  subtitle: string;
+  badge: string;
+  badgeVariant: DashboardBadgeVariant;
+  meta: string;
+  href: string;
+}
+
+export interface DashboardOverviewData {
+  role: string;
+  generatedAt: string;
+  kpis: DashboardKpiItem[];
+  lists: {
+    primary: DashboardListItem[];
+    secondary: DashboardListItem[];
+  };
+}
+
 export const reportsApi = {
-  getKpi: async (params?: any) => {
-    const res = await api.get('/reports/kpi', { params });
+  getDashboard: async (): Promise<{
+    success: boolean;
+    statusCode: number;
+    data: DashboardOverviewData;
+  }> => {
+    const res = await api.get('/reports/dashboard');
     return res.data;
   },
-  getDashboard: async (params?: any) => {
-    const res = await api.get('/reports/dashboard', { params });
+};
+
+// ================= WEB CHAT INQUIRY BRIDGE API =================
+export const webChatApi = {
+  // Public
+  initGuestChat: async (payload: {
+    sessionToken?: string | null;
+    name: string;
+    phone: string;
+    vehicleId?: number | null;
+    initialMessage: string;
+    _hp_verification?: string;
+  }) => {
+    const res = await api.post('/public/web-chat/init', payload);
     return res.data;
   },
-  getReport: async (reportType: string, params?: any) => {
-    const res = await api.get(`/reports/${reportType}`, { params });
+  sendGuestMessage: async (payload: { sessionToken: string; roomId: number; message: string }) => {
+    const res = await api.post('/public/web-chat/messages', payload);
     return res.data;
   },
-  exportCsvUrl: (reportType: string, params?: any) => {
-    const query = new URLSearchParams(params || {}).toString();
-    return `/api/reports/export/${reportType}${query ? `?${query}` : ''}`;
+  pollGuestMessages: async (sessionToken: string, roomId: number, lastMessageId?: number) => {
+    const res = await api.get('/public/web-chat/messages', {
+      params: { sessionToken, roomId, lastMessageId },
+    });
+    return res.data;
   },
-  downloadExport: async (reportType: string, params?: any) => {
-    const res = await api.get(`/reports/export/${reportType}`, {
-      params,
+  // Admin
+  getRooms: async (params?: { status?: string; search?: string; page?: number; perPage?: number }) => {
+    const res = await api.get('/admin/web-chat/rooms', { params });
+    return res.data;
+  },
+  getRoomMessages: async (id: number) => {
+    const res = await api.get(`/admin/web-chat/rooms/${id}/messages`);
+    return res.data;
+  },
+  sendAdminMessage: async (id: number, message: string) => {
+    const res = await api.post(`/admin/web-chat/rooms/${id}/messages`, { message });
+    return res.data;
+  },
+  closeRoom: async (id: number) => {
+    const res = await api.patch(`/admin/web-chat/rooms/${id}/close`);
+    return res.data;
+  },
+  convertLead: async (id: number, payload?: { priorityScore?: number; budgetRange?: number; notes?: string }) => {
+    const res = await api.post(`/admin/web-chat/rooms/${id}/convert-lead`, payload || {});
+    return res.data;
+  },
+  downloadExportCsv: async (startDate?: string, endDate?: string) => {
+    const res = await api.get('/admin/web-chat/export', {
+      params: { startDate, endDate },
       responseType: 'blob',
     });
     return res.data;
   },
 };
 
-// ================= AI VEHICLE ASSISTANT API =================
-export interface ChatMessageResponse {
-  sessionId: string;
-  reply: string;
-  recommendedVehicles: Array<{
-    id: number;
-    name: string;
-    price: number;
-    color: string;
-    year: number;
-    fuelType: string;
-    transmission: string;
-    vin: string;
-  }>;
-  groundedInCatalog: boolean;
-}
-
-export const aiApi = {
-  chat: async (payload: { sessionId?: string; message: string; customerId?: number }): Promise<ChatMessageResponse> => {
-    const res = await api.post('/ai/chat', payload);
-    return res.data?.data ?? res.data;
+// ================= CUSTOMER PORTAL API =================
+export const customerPortalApi = {
+  getOverview: async () => {
+    const res = await api.get('/customer/overview');
+    return res.data;
   },
-  compare: async (payload: { vehicleIds: number[] }) => {
-    const res = await api.post('/ai/compare', payload);
-    return res.data?.data ?? res.data;
+  getChatRoom: async () => {
+    const res = await api.get('/customer/web-chat/room');
+    return res.data;
   },
-  getSession: async (sessionId: string) => {
-    const res = await api.get(`/ai/sessions/${sessionId}`);
-    return res.data?.data ?? res.data;
+  getChatMessages: async (roomId: number, afterId?: number) => {
+    const res = await api.get('/customer/web-chat/messages', {
+      params: { roomId, ...(afterId ? { afterId } : {}) },
+    });
+    return res.data;
+  },
+  sendChatMessage: async (payload: { message: string; vehicleId?: number | null; roomId?: number | null }) => {
+    const res = await api.post('/customer/web-chat/messages', payload);
+    return res.data;
+  },
+  getProfile: async () => {
+    const res = await api.get('/customer/profile');
+    return res.data;
+  },
+  updateProfile: async (payload: {
+    fullName: string;
+    phone: string;
+    address?: string | null;
+    city?: string | null;
+    identityNumber?: string | null;
+  }) => {
+    const res = await api.put('/customer/profile', payload);
+    return res.data;
   },
 };

@@ -32,11 +32,11 @@ class TradeInModuleTest extends TestCase
         $this->customer = Customer::where('user_id', $this->customerUser->id)->firstOrFail();
 
         $this->managerUser = User::firstOrCreate(
-            ['email' => 'manager@automobil.com'],
+            ['email' => 'management@automobil.com'],
             [
-                'full_name' => 'Hendrawan (Sales Manager)',
-                'phone' => '+62811000009',
-                'role' => 'SALES_MANAGER',
+                'full_name' => 'Bambang Soedirgo (Direksi)',
+                'phone' => '+62811000002',
+                'role' => 'MANAGEMENT',
                 'password' => bcrypt('password123'),
                 'is_active' => true,
             ]
@@ -285,6 +285,84 @@ class TradeInModuleTest extends TestCase
             ]);
 
         $response->assertStatus(403);
+    }
+
+    /**
+     * 7. Uji paginasi server-side dan metadata summary pada GET /api/trade-in.
+     */
+    public function test_get_trade_ins_supports_pagination_and_summary(): void
+    {
+        for ($i = 1; $i <= 12; $i++) {
+            $order = $this->createSalesOrder("SO-TI-PAGE-{$i}");
+            TradeInRecord::create([
+                'sales_order_id' => $order->id,
+                'vehicle_brand' => 'Toyota',
+                'vehicle_model' => "Avanza {$i}",
+                'manufacture_year' => 2021,
+                'odometer_reading' => 25000 + $i * 1000,
+                'license_plate' => "B 10{$i} TI",
+                'overall_condition' => 'Good',
+                'appraised_value' => 180000000,
+                'status' => $i % 2 === 0 ? 'APPRAISED' : 'PENDING_INSPECTION',
+            ]);
+        }
+
+        $response = $this->actingAs($this->adminUser, 'sanctum')
+            ->getJson('/api/trade-in?page=1&limit=10');
+
+        $response->assertStatus(200)
+            ->assertJsonPath('success', true)
+            ->assertJsonCount(10, 'data.items')
+            ->assertJsonPath('data.meta.currentPage', 1)
+            ->assertJsonPath('data.meta.perPage', 10);
+
+        $this->assertGreaterThanOrEqual(12, $response->json('data.meta.total'));
+        $this->assertArrayHasKey('summary', $response->json('data'));
+        $this->assertArrayHasKey('pendingInspection', $response->json('data.summary'));
+        $this->assertArrayHasKey('appraised', $response->json('data.summary'));
+        $this->assertArrayHasKey('accepted', $response->json('data.summary'));
+        $this->assertArrayHasKey('rejected', $response->json('data.summary'));
+    }
+
+    /**
+     * 8. Uji perlindungan concurrent approval dan SPK CANCELLED (mengembalikan 422).
+     */
+    public function test_approve_rejects_already_processed_or_cancelled_sales_order(): void
+    {
+        $order = $this->createSalesOrder('SO-TI-LOCK-01');
+        $record = TradeInRecord::create([
+            'sales_order_id' => $order->id,
+            'vehicle_brand' => 'Honda',
+            'vehicle_model' => 'Brio RS',
+            'manufacture_year' => 2022,
+            'odometer_reading' => 15000,
+            'license_plate' => 'B 2222 BRX',
+            'overall_condition' => 'Good',
+            'appraised_value' => 170000000,
+            'status' => 'ACCEPTED',
+        ]);
+
+        $resAlready = $this->actingAs($this->managerUser, 'sanctum')
+            ->patchJson("/api/trade-in/{$record->id}/approve", ['approved' => true]);
+        $resAlready->assertStatus(422);
+
+        $cancelledOrder = $this->createSalesOrder('SO-TI-CANCEL-01');
+        $cancelledOrder->update(['status' => 'CANCELLED']);
+        $record2 = TradeInRecord::create([
+            'sales_order_id' => $cancelledOrder->id,
+            'vehicle_brand' => 'Honda',
+            'vehicle_model' => 'Jazz RS',
+            'manufacture_year' => 2020,
+            'odometer_reading' => 30000,
+            'license_plate' => 'B 3333 JZZ',
+            'overall_condition' => 'Good',
+            'appraised_value' => 200000000,
+            'status' => 'APPRAISED',
+        ]);
+
+        $resCancelled = $this->actingAs($this->managerUser, 'sanctum')
+            ->patchJson("/api/trade-in/{$record2->id}/approve", ['approved' => true]);
+        $resCancelled->assertStatus(422);
     }
 }
 
