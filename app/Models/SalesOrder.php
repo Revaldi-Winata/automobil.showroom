@@ -100,6 +100,11 @@ class SalesOrder extends Model
         return $this->hasOne(TradeInRecord::class, 'sales_order_id');
     }
 
+    public function tradeInRecord(): HasOne
+    {
+        return $this->hasOne(TradeInRecord::class, 'sales_order_id');
+    }
+
     public function payments(): HasMany
     {
         return $this->hasMany(Payment::class, 'sales_order_id');

@@ -796,6 +796,11 @@ class WorkshopWorkOrderService
         ->orderBy('completed_at', 'desc')
         ->orderBy('updated_at', 'desc');
 
+        if (!empty($filters['customer_user_id'])) {
+            $customerUserId = (int) $filters['customer_user_id'];
+            $query->whereHas('customer', fn ($cq) => $cq->where('user_id', $customerUserId));
+        }
+
         if (!empty($filters['search'])) {
             $s = trim($filters['search']);
             $query->where(function ($q) use ($s) {

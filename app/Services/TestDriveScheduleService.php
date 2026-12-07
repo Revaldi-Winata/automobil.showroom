@@ -8,6 +8,7 @@ use App\Models\TestDrive;
 use App\Models\User;
 use App\Models\Vehicle;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -93,9 +94,9 @@ class TestDriveScheduleService
         }
 
         $driverLicenseNo = trim($data['driver_license_no'] ?? '');
-        if (empty($driverLicenseNo)) {
+        if (empty($driverLicenseNo) || strlen($driverLicenseNo) < 10) {
             throw ValidationException::withMessages([
-                'driverLicenseNo' => ['Nomor SIM A pengemudi wajib dilampirkan untuk verifikasi legalitas (Invariant TC-DRV-01).'],
+                'driverLicenseNo' => ['Nomor SIM A pengemudi wajib dilampirkan untuk verifikasi legalitas (Invariant TC-DRV-01, minimal 10 karakter).'],
             ]);
         }
 
@@ -144,7 +145,12 @@ class TestDriveScheduleService
 
         if (isset($data['status'])) {
             $newStatus = $data['status'];
-            if ($newStatus === 'RESCHEDULED' && isset($data['rescheduled_date'])) {
+            if ($newStatus === 'RESCHEDULED') {
+                if (empty($data['rescheduled_date'])) {
+                    throw ValidationException::withMessages([
+                        'rescheduledDate' => ['Tanggal jadwal ulang wajib diisi.'],
+                    ]);
+                }
                 $newDate = Carbon::parse($data['rescheduled_date']);
                 $this->validateTwoHourBuffer($testDrive->vehicle_id, $newDate, $testDrive->id);
                 $testDrive->scheduled_date = $newDate;
@@ -235,42 +241,50 @@ class TestDriveScheduleService
     {
         $testDrive = TestDrive::with('vehicle')->findOrFail($id);
 
-        $testDrive->update([
-            'end_odometer' => $data['end_odometer'],
-            'post_condition_status' => $data['post_condition_status'] ?? 'AMAN_NORMAL',
-            'incident_notes' => $data['incident_notes'] ?? null,
-            'customer_feedback' => $data['customer_feedback'] ?? $testDrive->customer_feedback,
-            'sales_notes' => $data['sales_notes'] ?? $testDrive->sales_notes,
-            'completed_at' => now(),
-            'status' => 'COMPLETED',
-        ]);
-
-        // Proteksi aset: Perbarui odometer kendaraan dan isolasi unit dari showroom jika terjadi insiden (INACTIVE)
-        $vehicleUpdates = [];
-        if (!empty($data['end_odometer'])) {
-            $vehicleUpdates['odometer'] = (int) $data['end_odometer'];
-        }
-        if (($data['post_condition_status'] ?? '') === 'INSIDEN_RUSAK') {
-            $vehicleUpdates['status'] = 'INACTIVE';
-        }
-        if (!empty($vehicleUpdates)) {
-            $testDrive->vehicle->update($vehicleUpdates);
+        if ($testDrive->start_odometer !== null && isset($data['end_odometer']) && (int) $data['end_odometer'] < (int) $testDrive->start_odometer) {
+            throw ValidationException::withMessages([
+                'endOdometer' => ["KM Akhir ({$data['end_odometer']}) tidak boleh lebih kecil dari KM Awal ({$testDrive->start_odometer})."],
+            ]);
         }
 
-        AuditLog::create([
-            'user_id' => $currentUser->id,
-            'action' => 'COMPLETE_TEST_DRIVE_SESSION',
-            'module' => 'TEST_DRIVES',
-            'record_id' => $testDrive->id,
-            'payload' => json_encode([
-                'endOdometer' => $data['end_odometer'],
-                'condition' => $data['post_condition_status'] ?? 'AMAN_NORMAL',
-                'incident' => $data['incident_notes'] ?? null,
-            ]),
-            'ip_address' => request()->ip(),
-        ]);
+        return DB::transaction(function () use ($testDrive, $data, $currentUser) {
+            $testDrive->update([
+                'end_odometer' => $data['end_odometer'],
+                'post_condition_status' => $data['post_condition_status'] ?? 'AMAN_NORMAL',
+                'incident_notes' => $data['incident_notes'] ?? null,
+                'customer_feedback' => $data['customer_feedback'] ?? $testDrive->customer_feedback,
+                'sales_notes' => $data['sales_notes'] ?? $testDrive->sales_notes,
+                'completed_at' => now(),
+                'status' => 'COMPLETED',
+            ]);
 
-        return $testDrive->load(['customer', 'vehicle.variant.model.brand', 'assignedSales', 'claimedBy']);
+            // Proteksi aset: Perbarui odometer kendaraan dan isolasi unit dari showroom jika terjadi insiden (INACTIVE)
+            $vehicleUpdates = [];
+            if (isset($data['end_odometer'])) {
+                $vehicleUpdates['odometer'] = (int) $data['end_odometer'];
+            }
+            if (($data['post_condition_status'] ?? '') === 'INSIDEN_RUSAK') {
+                $vehicleUpdates['status'] = 'INACTIVE';
+            }
+            if (!empty($vehicleUpdates) && $testDrive->vehicle) {
+                $testDrive->vehicle->update($vehicleUpdates);
+            }
+
+            AuditLog::create([
+                'user_id' => $currentUser->id,
+                'action' => 'COMPLETE_TEST_DRIVE_SESSION',
+                'module' => 'TEST_DRIVES',
+                'record_id' => $testDrive->id,
+                'payload' => json_encode([
+                    'endOdometer' => $data['end_odometer'],
+                    'condition' => $data['post_condition_status'] ?? 'AMAN_NORMAL',
+                    'incident' => $data['incident_notes'] ?? null,
+                ]),
+                'ip_address' => request()->ip(),
+            ]);
+
+            return $testDrive->load(['customer', 'vehicle.variant.model.brand', 'assignedSales', 'claimedBy']);
+        });
     }
 
     /**

@@ -23,7 +23,12 @@ class Payment extends Model
         'payment_type',
         'payment_method',
         'reference_proof',
+        'proof_image_path',
         'status',
+        'is_active',
+        'deactivated_at',
+        'deactivated_reason',
+        'deactivated_by_id',
         'paid_at',
         'verified_by_id',
     ];
@@ -32,8 +37,17 @@ class Payment extends Model
         'amount' => 'decimal:2',
         'cash_received' => 'decimal:2',
         'change_amount' => 'decimal:2',
+        'is_active' => 'boolean',
+        'deactivated_at' => 'datetime',
         'paid_at' => 'datetime',
     ];
+
+    protected $appends = ['proof_image_url'];
+
+    public function getProofImageUrlAttribute(): ?string
+    {
+        return $this->proof_image_path ? '/storage/' . ltrim($this->proof_image_path, '/') : null;
+    }
 
     public function salesOrder(): BelongsTo
     {
@@ -53,6 +67,11 @@ class Payment extends Model
     public function verifiedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'verified_by_id');
+    }
+
+    public function deactivatedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'deactivated_by_id');
     }
 
     public function refund(): HasOne

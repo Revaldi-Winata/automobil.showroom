@@ -76,10 +76,12 @@ class MechanicController extends Controller
         $validated = $request->validate([
             'name' => 'required|string|max:150',
             'code' => 'nullable|string|max:30|unique:mechanics,code',
-            'phone' => 'nullable|string|max:30',
+            'phone' => ['nullable', 'string', 'max:30', 'regex:/^[0-9]+$/'],
             'specialization' => 'required|string|max:100',
             'status' => 'nullable|in:AVAILABLE,ON_DUTY,OFF,INACTIVE',
-            'notes' => 'nullable|string|max:500',
+            'notes' => 'nullable|string|max:1000',
+        ], [
+            'phone.regex' => 'No. HP / WhatsApp harus diisi dengan angka.',
         ]);
 
         if (empty($validated['code'])) {
@@ -114,10 +116,12 @@ class MechanicController extends Controller
         $validated = $request->validate([
             'name' => 'sometimes|required|string|max:150',
             'code' => "sometimes|nullable|string|max:30|unique:mechanics,code,{$id}",
-            'phone' => 'sometimes|nullable|string|max:30',
+            'phone' => ['sometimes', 'nullable', 'string', 'max:30', 'regex:/^[0-9]+$/'],
             'specialization' => 'sometimes|required|string|max:100',
             'status' => 'sometimes|required|in:AVAILABLE,ON_DUTY,OFF,INACTIVE',
-            'notes' => 'sometimes|nullable|string|max:500',
+            'notes' => 'sometimes|nullable|string|max:1000',
+        ], [
+            'phone.regex' => 'No. HP / WhatsApp harus diisi dengan angka.',
         ]);
 
         $mechanic->update($validated);

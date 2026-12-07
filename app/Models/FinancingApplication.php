@@ -14,6 +14,7 @@ class FinancingApplication extends Model
 
     protected $fillable = [
         'sales_order_id',
+        'leasing_provider_id',
         'leasing_provider_name',
         'down_payment',
         'financed_amount',
@@ -35,6 +36,11 @@ class FinancingApplication extends Model
     public function salesOrder(): BelongsTo
     {
         return $this->belongsTo(SalesOrder::class, 'sales_order_id');
+    }
+
+    public function leasingProvider(): BelongsTo
+    {
+        return $this->belongsTo(LeasingProvider::class, 'leasing_provider_id');
     }
 }
 

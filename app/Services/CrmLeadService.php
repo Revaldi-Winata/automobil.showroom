@@ -50,6 +50,13 @@ class CrmLeadService
                 $customer->update(['occupation' => $data['occupation']]);
             }
 
+            if (!empty($data['interested_vehicle_id'])) {
+                $vehicle = Vehicle::find($data['interested_vehicle_id']);
+                if ($vehicle && in_array($vehicle->status, ['SOLD', 'RESERVED'])) {
+                    abort(400, 'Unit kendaraan ini baru saja terjual atau telah dipesan oleh prospek lain.');
+                }
+            }
+
             $dateStr = now()->format('Ymd');
             $randSuffix = str_pad((string) mt_rand(1000, 9999), 4, '0', STR_PAD_LEFT);
             $leadCode = "LD-{$dateStr}-{$randSuffix}";
@@ -208,6 +215,10 @@ class CrmLeadService
         ]);
 
         return [
+            'leadId' => $lead->id,
+            'customerId' => $lead->customer_id,
+            'unmaskedPhone' => $lead->customer?->phone,
+            'revealedAt' => now()->toIso8601String(),
             'phone' => $lead->customer?->phone,
             'fullName' => $lead->customer?->full_name,
         ];

@@ -23,6 +23,7 @@ class ProcurementsController extends Controller
             'officeStaff',
             'managerApprover',
             'consignmentContract',
+            'inspectionOrder',
         ]);
 
         if ($request->filled('stage')) {
@@ -53,24 +54,62 @@ class ProcurementsController extends Controller
             $query->where('condition_type', $request->query('conditionType'));
         }
 
+        if ($request->filled('grade')) {
+            $grade = $request->query('grade');
+            if ($grade === 'PENDING') {
+                $query->whereDoesntHave('inspectionOrder');
+            } else {
+                $query->whereHas('inspectionOrder', function ($q) use ($grade) {
+                    $q->where('overall_grade', $grade);
+                });
+            }
+        }
+
         if ($request->filled('search')) {
             $s = $request->query('search');
             $query->where(function ($q) use ($s) {
                 $q->where('ticket_number', 'like', "%{$s}%")
                     ->orWhere('vin', 'like', "%{$s}%")
                     ->orWhere('vendor_name', 'like', "%{$s}%")
-                    ->orWhere('plate_number', 'like', "%{$s}%");
+                    ->orWhere('plate_number', 'like', "%{$s}%")
+                    ->orWhereHas('variant.model', function ($mq) use ($s) {
+                        $mq->where('name', 'like', "%{$s}%");
+                    })
+                    ->orWhereHas('variant.model.brand', function ($bq) use ($s) {
+                        $bq->where('name', 'like', "%{$s}%");
+                    });
             });
         }
 
         $page = max(1, (int) $request->query('page', 1));
-        $limit = min(100, max(1, (int) $request->query('limit', 10)));
+        $limit = min(100, max(1, (int) $request->query('limit', 15)));
 
         $total = $query->count();
         $items = $query->skip(($page - 1) * $limit)
             ->take($limit)
             ->orderBy('id', 'desc')
             ->get();
+
+        $summaryRow = VehicleInboundProcurement::query()
+            ->selectRaw("
+                COUNT(*) as total,
+                COALESCE(SUM(CASE WHEN admin_status = 'DRAFT' THEN 1 ELSE 0 END), 0) as draft_admin,
+                COALESCE(SUM(CASE WHEN admin_status = 'COMPLETE' THEN 1 ELSE 0 END), 0) as complete_admin,
+                COALESCE(SUM(CASE WHEN inspection_status = 'PENDING' THEN 1 ELSE 0 END), 0) as pending_inspection,
+                COALESCE(SUM(CASE WHEN inspection_status = 'COMPLETED' THEN 1 ELSE 0 END), 0) as completed_inspection,
+                COALESCE(SUM(CASE WHEN approval_status = 'PENDING' THEN 1 ELSE 0 END), 0) as pending_approval,
+                COALESCE(SUM(CASE WHEN approval_status = 'APPROVED' THEN 1 ELSE 0 END), 0) as approved,
+                COALESCE(SUM(CASE WHEN approval_status = 'REJECTED' THEN 1 ELSE 0 END), 0) as rejected
+            ")
+            ->first();
+
+        $gradeRow = \App\Models\VehicleInspectionOrder::query()
+            ->selectRaw("
+                COALESCE(SUM(CASE WHEN overall_grade = 'GRADE_A' THEN 1 ELSE 0 END), 0) as grade_a,
+                COALESCE(SUM(CASE WHEN overall_grade = 'GRADE_B' THEN 1 ELSE 0 END), 0) as grade_b,
+                COALESCE(SUM(CASE WHEN overall_grade IN ('GRADE_C', 'GRADE_D') THEN 1 ELSE 0 END), 0) as grade_cd
+            ")
+            ->first();
 
         return response()->json([
             'success' => true,
@@ -82,6 +121,19 @@ class ProcurementsController extends Controller
                     'page' => $page,
                     'limit' => $limit,
                     'totalPages' => (int) ceil($total / $limit),
+                ],
+                'summary' => [
+                    'total' => (int) ($summaryRow->total ?? 0),
+                    'draftAdmin' => (int) ($summaryRow->draft_admin ?? 0),
+                    'completeAdmin' => (int) ($summaryRow->complete_admin ?? 0),
+                    'pendingInspection' => (int) ($summaryRow->pending_inspection ?? 0),
+                    'completedInspection' => (int) ($summaryRow->completed_inspection ?? 0),
+                    'pendingApproval' => (int) ($summaryRow->pending_approval ?? 0),
+                    'approved' => (int) ($summaryRow->approved ?? 0),
+                    'rejected' => (int) ($summaryRow->rejected ?? 0),
+                    'gradeA' => (int) ($gradeRow->grade_a ?? 0),
+                    'gradeB' => (int) ($gradeRow->grade_b ?? 0),
+                    'gradeCD' => (int) ($gradeRow->grade_cd ?? 0),
                 ],
             ],
         ]);
@@ -115,12 +167,12 @@ class ProcurementsController extends Controller
             'procurementType' => 'required|in:BRAND_NEW_FACTORY,USED_DIRECT_BUY,USED_TRADE_IN,CONSIGNMENT',
             'doReferenceNumber' => 'nullable|string|max:100',
             'vendorName' => 'required|string|max:150',
-            'vendorContactPhone' => 'nullable|string|max:30',
+            'vendorContactPhone' => ['nullable', 'string', 'max:30', 'regex:/^[0-9]+$/'],
             'vendorBankAccount' => 'nullable|string|max:150',
             'towingExpeditionName' => 'nullable|string|max:100',
             'towingPlateNumber' => 'nullable|string|max:20',
             'towingDriverName' => 'nullable|string|max:100',
-            'towingDriverPhone' => 'nullable|string|max:30',
+            'towingDriverPhone' => ['nullable', 'string', 'max:30', 'regex:/^[0-9]+$/'],
             'scheduledArrivalDate' => 'required|date',
             'variantId' => 'nullable|exists:vehicle_variants,id',
             'brandName' => 'required_without:variantId|nullable|string|max:100',
@@ -167,7 +219,7 @@ class ProcurementsController extends Controller
             'adminStatus' => 'nullable|in:DRAFT,COMPLETE',
             // Optional Consignment Fields
             'consignorName' => 'required_if:procurementType,CONSIGNMENT|nullable|string|max:150',
-            'consignorPhone' => 'required_if:procurementType,CONSIGNMENT|nullable|string|max:30',
+            'consignorPhone' => ['required_if:procurementType,CONSIGNMENT', 'nullable', 'string', 'max:30', 'regex:/^[0-9]+$/'],
             'consignorIdNumber' => 'nullable|string|max:50',
             'consignorBankAccount' => 'nullable|string|max:150',
             'agreedOwnerPayout' => 'nullable|numeric',
@@ -390,32 +442,183 @@ class ProcurementsController extends Controller
 
     public function inspectionTemplate(): JsonResponse
     {
-        $categories = [
-            [
-                'category' => 'CHASSIS_VIN_STAMP',
-                'title' => 'Cek Keaslian Ketokan Nomor Rangka (VIN) & Mesin',
-            ],
-            [
-                'category' => 'BODY_EXTERIOR',
-                'title' => 'Inspeksi Pilar A/B/C dan Bebas Tabrakan Berat',
-            ],
-            [
-                'category' => 'INTERIOR_CABIN',
-                'title' => 'Cek Dasar Karpet & Bawah Dashboard (Bebas Banjir)',
-            ],
-            [
-                'category' => 'ENGINE_BAY',
-                'title' => 'Kondisi Oli, Radiator Coolant & Bebas Rembesan Mesin',
-            ],
-            [
-                'category' => 'SUSPENSION_BRAKE',
-                'title' => 'Ketebalan Kampas Rem & Kebocoran Shock Absorber',
-            ],
-            [
-                'category' => 'ELECTRICAL_KEYS',
-                'title' => 'Kelengkapan Kunci Serep, Remote Alarm & Indikator Speedometer',
-            ],
-        ];
+        $mapCategory = function (string $category, array $titles): array {
+            return array_map(fn (string $title) => [
+                'category' => $category,
+                'title' => $title,
+            ], $titles);
+        };
+
+        $categories = array_merge(
+            // 1. Rangka & Identitas (20 titik)
+            $mapCategory('CHASSIS_VIN_STAMP', [
+                'Keaslian ketokan nomor rangka (VIN) sesuai dokumen',
+                'Keaslian ketokan nomor mesin sesuai dokumen',
+                'Stiker/plat spesifikasi pabrikan pada pilar B',
+                'Apron depan kanan (bebas bekas tabrakan & las ulang)',
+                'Apron depan kiri (bebas bekas tabrakan & las ulang)',
+                'Chassis rail depan kanan (lurus & bebas tarikan)',
+                'Chassis rail depan kiri (lurus & bebas tarikan)',
+                'Crossmember depan (bebas penyok & las sambungan)',
+                'Pilar A kanan & kiri bagian dalam (spot welding asli)',
+                'Pilar B kanan & kiri bagian dalam (spot welding asli)',
+                'Pilar C / D kanan & kiri bagian dalam (spot welding asli)',
+                'Lantai kabin depan kanan & kiri (bebas karat & keropos)',
+                'Lantai kabin belakang (bebas bekas las & lembap)',
+                'Sasis belakang (rear chassis member) lurus & utuh',
+                'Ruang ban serep bagasi (bebas bekas benturan belakang)',
+                'Panel belakang bagasi (rear panel) & sealer asli',
+                'Kolong bodi keseluruhan (bebas karat parah & keropos)',
+                'Celah sempit kabin & kolong (bebas endapan lumpur banjir)',
+                'Titik tumpuan dongkrak (jack point) utuh & tidak penyok',
+                'Pelindung kolong mesin (engine underguard) terpasang baik',
+            ]),
+            // 2. Bodi & Eksterior (35 titik)
+            $mapCategory('BODY_EXTERIOR', [
+                'Kap mesin (kondisi cat, engsel, & keselarasan celah)',
+                'Fender depan kanan (bebas penyok & dempul tebal)',
+                'Fender depan kiri (bebas penyok & dempul tebal)',
+                'Pintu depan kanan (celah panel, engsel, & karet pintu)',
+                'Pintu depan kiri (celah panel, engsel, & karet pintu)',
+                'Pintu belakang kanan (celah panel, engsel, & karet pintu)',
+                'Pintu belakang kiri (celah panel, engsel, & karet pintu)',
+                'Panel atap (roof panel) bebas penyok & karat',
+                'Pintu bagasi belakang (tailgate/decklid) & hidrolik',
+                'Bumper depan & kisi-kisi grille',
+                'Bumper belakang & reflektor',
+                'Ketebalan cat merata & tidak belang antar panel',
+                'Sealer lipatan pintu depan & belakang asli pabrik',
+                'Sealer kap mesin & pintu bagasi asli pabrik',
+                'Emblem, logo, & stiker bawaan pabrik lengkap',
+                'Kaca depan (bebas retak, pecah batu, & bocor lem)',
+                'Kaca samping depan kanan & kiri',
+                'Kaca samping belakang kanan & kiri',
+                'Kaca belakang & fungsi defogger pemanas kaca',
+                'Kualitas & kondisi kaca film seluruh sisi',
+                'Karet pelipit kaca & list jendela (tidak getas/bocor)',
+                'Wiper depan (karet bilah & motor penggerak)',
+                'Wiper belakang & washer semprotan air',
+                'Spion luar kanan & kiri (fisik batok & cermin)',
+                'Mekanisme lipat spion elektrik (retract) & lampu sein spion',
+                'Lampu utama (headlamp) kanan & kiri (mika bening)',
+                'Lampu jauh (high beam) & leveling lampu',
+                'Lampu senja (position lamp) & DRL',
+                'Lampu kabut (fog lamp) depan & belakang',
+                'Lampu rem, lampu mundur, & high-mount stop lamp',
+                'Lampu sein depan, samping, belakang, & hazard',
+                'Kondisi velg 4 roda (bebas peyang, retak, & korosi)',
+                'Ketebalan tapak ban depan kanan & kiri (TWI & tahun DOT)',
+                'Ketebalan tapak ban belakang kanan & kiri (TWI & tahun DOT)',
+                'Ban serep, dongkrak, & kunci roda lengkap',
+            ]),
+            // 3. Interior & Kabin (30 titik)
+            $mapCategory('INTERIOR_CABIN', [
+                'Kondisi permukaan dashboard (bebas retak & lengket)',
+                'Lingkar setir, bahan kulit/trim, & klakson',
+                'Tombol kontrol audio & cruise control di setir',
+                'Pengaturan kolom kemudi (tilt & telescopic)',
+                'Panel instrumen spidometer & layar MID',
+                'Tuas transmisi / persneling & boot kulit',
+                'Rem tangan mekanis / Electric Parking Brake (EPB)',
+                'Laci dashboard (glove box) & kompartemen penyimpanan',
+                'Tombol Start-Stop Engine / rumah kunci kontak',
+                'Kondisi karet pedal gas, rem, & kopling',
+                'Spion tengah kabin (day/night atau auto-dimming)',
+                'Jok pengemudi (mekanisme geser, recline, & busa)',
+                'Jok penumpang depan (mekanisme geser & recline)',
+                'Jok baris kedua & mekanisme pelipatan',
+                'Jok baris ketiga (jika tersedia)',
+                'Sabuk pengaman (seatbelt) seluruh baris & penguncinya',
+                'Plafon kabin (kebersihan, bebas kendur & noda air)',
+                'Karpet lantai utama (bebas bau apek & bekas banjir)',
+                'Karpet dasar / peredam bawah karpet',
+                'Door trim keempat pintu (bebas baret parah & longgar)',
+                'Sunvisor kanan & kiri (termasuk cermin & lampu)',
+                'Konsol tengah, armrest, & cup holder',
+                'Karet peredam balon di sekeliling kusen pintu',
+                'Head unit audio (radio, Bluetooth, USB, & layar sentuh)',
+                'Kualitas suara speaker depan, belakang, & tweeter',
+                'Kinerja AC depan (hembusan blower, suhu dingin, & arah)',
+                'Kinerja AC double blower / ventilasi belakang',
+                'Power window keempat jendela & tombol window lock',
+                'Central lock & child safety lock pintu belakang',
+                'Lampu kabin (depan, tengah, bagasi) & sunroof/moonroof',
+            ]),
+            // 4. Ruang Mesin (35 titik)
+            $mapCategory('ENGINE_BAY', [
+                'Kebersihan ruang mesin (tidak ada sisa lumpur/bekas banjir)',
+                'Blok mesin utama (bebas retak & rembesan oli)',
+                'Kepala silinder (cylinder head) & gasket',
+                'Tutup klep (valve cover) bebas rembesan oli',
+                'Dipstick oli mesin (volume cukup & warna oli normal)',
+                'Tutup pengisian oli mesin (bebas endapan lumpur/sludge)',
+                'Carter / oil pan bawah mesin (bebas penyok & bocor)',
+                'Filter oli & dudukan filter oli bebas rembes',
+                'Kondisi radiator (kisi-kisi utuh & bebas bocor)',
+                'Tutup radiator & tabung reservoir coolant (air tidak keruh)',
+                'Selang-selang radiator atas & bawah (tidak getas/menggelembung)',
+                'Kipas pendingin radiator (extra fan) berputar normal',
+                'Kompresor AC & magnetic clutch bekerja halus',
+                'Kondensor AC & pipa freon bebas bocor oli',
+                'Alternator & pengisian daya arus listrik',
+                'Motor starter (respons penyalaan mesin cepat & halus)',
+                'V-belt / fan belt / timing belt (tidak retak atau getas)',
+                'Tensioner & pulley mesin (bebas bunyi decit)',
+                'Engine mounting & transmisi mounting (minim getaran)',
+                'Box filter udara & kebersihan elemen filter udara',
+                'Throttle body & intake manifold bersih',
+                'Sistem pengapian (koil, busi, & kabel pengapian)',
+                'Pompa bahan bakar & selang bensin/solar (bebas bocor)',
+                'Tabung & level minyak rem (jernih & sesuai batas)',
+                'Minyak power steering / sistem EPS normal',
+                'Air wiper reservoir & motor pompa washer',
+                'Suara mesin saat idle dingin & panas (halus tanpa ketukan)',
+                'Performa mesin saat akselerasi RPM menengah-atas',
+                'Transmisi (perpindahan gigi halus tanpa hentakan/selip)',
+                'Kebocoran oli transmisi / seal kruk as dari kolong',
+                'Kinerja turbocharger & pipa intercooler (jika dilengkapi)',
+                'Manifold, pipa knalpot, & catalytic converter bebas bocor',
+                'Emisi gas buang knalpot (tidak ngebul putih atau hitam)',
+                'Pemindaian ECU / OBD-II scanner (bebas kode error/DTC)',
+                'Peredam panas kap mesin terpasang rapi',
+            ]),
+            // 5. Kaki-kaki & Rem (20 titik)
+            $mapCategory('SUSPENSION_BRAKE', [
+                'Shockbreaker depan kanan (bebas bocor oli & rebound baik)',
+                'Shockbreaker depan kiri (bebas bocor oli & rebound baik)',
+                'Shockbreaker belakang kanan (bebas bocor oli & rebound baik)',
+                'Shockbreaker belakang kiri (bebas bocor oli & rebound baik)',
+                'Per / coil spring depan & belakang (tidak patah/ambles)',
+                'Upper arm & lower arm depan (bushing tidak pecah/getas)',
+                'Ball joint depan kanan & kiri (tidak oblak)',
+                'Tie rod end & long tie rod / rack end (kemudi presisi)',
+                'Boot karet rack steer (utuh, tidak robek/bocor gemuk)',
+                'Stabilizer bar & link stabilizer depan/belakang',
+                'Bushing crossmember & trailing arm belakang',
+                'Sudut kemudi & keselarasan roda (spooring visual)',
+                'Bearing roda keempat sisi (bebas suara dengung)',
+                'Bunyi suspensi saat melewati polisi tidur / jalan rusak',
+                'Piringan cakram (disc brake) depan (tebal & tidak bergelombang)',
+                'Ketebalan kampas rem depan kanan & kiri',
+                'Ketebalan kampas rem belakang (cakram / tromol)',
+                'Kaliper rem & piston rem (bebas macet & bocor minyak)',
+                'Selang fleksibel minyak rem (tidak retak atau bocor)',
+                'Kondisi gardan & as roda / CV joint (boot utuh, bebas bunyi)',
+            ]),
+            // 6. Kelistrikan & Kunci (10 titik)
+            $mapCategory('ELECTRICAL_KEYS', [
+                'Kondisi fisik & tegangan aki (voltage & CCA sehat)',
+                'Kotak sekring (fuse box) ruang mesin & kabin utuh',
+                'Kunci utama, kunci serep, & remote immobilizer berfungsi',
+                'Sensor parkir / sensor jarak depan & belakang',
+                'Kamera mundur & kamera 360 (jika tersedia)',
+                'Soket pengisian daya (power outlet 12V & port USB)',
+                'Indikator airbag (SRS) & ABS menyala lalu padam normal',
+                'Respons akselerasi & perpindahan gigi saat uji jalan (road test)',
+                'Kestabilan kemudi lurus saat uji jalan (tidak menarik ke satu sisi)',
+                'Kinerja pengereman & kekedapan kabin saat uji jalan',
+            ])
+        );
 
         return response()->json([
             'success' => true,

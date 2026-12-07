@@ -1,16 +1,14 @@
 <?php
 
 use App\Http\Controllers\Api\AfterSalesController;
-use App\Http\Controllers\Api\AiController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CrmController;
+use App\Http\Controllers\Api\CustomerPortalController;
 use App\Http\Controllers\Api\FinancingController;
 use App\Http\Controllers\Api\MasterDataController;
 use App\Http\Controllers\Api\MechanicController;
 use App\Http\Controllers\Api\PaymentsController;
 use App\Http\Controllers\Api\ProcurementsController;
-use App\Http\Controllers\Api\Public\PublicCatalogController;
-use App\Http\Controllers\Api\Public\PublicLeadCaptureController;
 use App\Http\Controllers\Api\ReportsController;
 use App\Http\Controllers\Api\SalesController;
 use App\Http\Controllers\Api\SparePartsController;
@@ -18,6 +16,7 @@ use App\Http\Controllers\Api\TestDrivesController;
 use App\Http\Controllers\Api\TradeInController;
 use App\Http\Controllers\Api\UsersController;
 use App\Http\Controllers\Api\VehiclesController;
+use App\Http\Controllers\Api\WebChatController;
 use App\Http\Controllers\Api\WorkshopController;
 use Illuminate\Support\Facades\Route;
 
@@ -32,23 +31,8 @@ use Illuminate\Support\Facades\Route;
 */
 
 // ==========================================
-// 1. PUBLIC ROUTES
+// 1. AUTH & MASTER DATA ROUTES
 // ==========================================
-Route::prefix('public')->group(function () {
-    // Read-only catalog with 60 req/min rate limiting
-    Route::middleware(['throttle:60,1'])->group(function () {
-        Route::get('/vehicles', [PublicCatalogController::class, 'index']);
-        Route::get('/vehicles/{slug_or_id}', [PublicCatalogController::class, 'show']);
-        Route::get('/filters', [PublicCatalogController::class, 'filterMetadata']);
-        Route::get('/featured-vehicles', [PublicCatalogController::class, 'featured']);
-    });
-
-    // Public lead generation & booking with 10 req/min rate limiting + anti-bot honeypot
-    Route::middleware(['throttle:10,1'])->group(function () {
-        Route::post('/inquiries', [PublicLeadCaptureController::class, 'storeInquiry']);
-        Route::post('/test-drives', [PublicLeadCaptureController::class, 'storeTestDrive']);
-    });
-});
 
 Route::prefix('auth')->group(function () {
     Route::post('/login', [AuthController::class, 'login']);
@@ -60,17 +44,16 @@ Route::get('/brands', [MasterDataController::class, 'getBrands']);
 Route::get('/models', [MasterDataController::class, 'getModels']);
 Route::get('/variants', [MasterDataController::class, 'getVariants']);
 Route::get('/vehicles', [VehiclesController::class, 'index']);
-Route::get('/vehicles/{id}', [VehiclesController::class, 'show']);
+Route::get('/vehicles/{id}', [VehiclesController::class, 'show'])->whereNumber('id');
 
-// Public AI Assistant & Finance Simulation
-Route::post('/ai/chat', [AiController::class, 'chat']);
-Route::post('/ai/compare', [AiController::class, 'compare']);
-Route::get('/ai/history/{sessionId}', [AiController::class, 'history']);
-Route::get('/ai/sessions/{sessionId}', [AiController::class, 'history']);
+// Public Finance Simulation
 Route::post('/financing/calculate-simulation', [FinancingController::class, 'calculateSimulation']);
 
 // Public inquiries & quick requests
 Route::post('/crm/inquiries', [CrmController::class, 'createInquiry']);
+Route::post('/public/web-chat/init', [WebChatController::class, 'publicInit']);
+Route::post('/public/web-chat/messages', [WebChatController::class, 'publicSendMessage']);
+Route::get('/public/web-chat/messages', [WebChatController::class, 'publicGetMessages']);
 
 // ==========================================
 // 2. AUTHENTICATED ROUTES (Sanctum)
@@ -90,8 +73,14 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // --- Master Data Mutation ---
     Route::post('/brands', [MasterDataController::class, 'createBrand']);
+    Route::match(['put', 'patch'], '/brands/{id}', [MasterDataController::class, 'updateBrand']);
+    Route::delete('/brands/{id}', [MasterDataController::class, 'deleteBrand']);
     Route::post('/models', [MasterDataController::class, 'createModel']);
+    Route::match(['put', 'patch'], '/models/{id}', [MasterDataController::class, 'updateModel']);
+    Route::delete('/models/{id}', [MasterDataController::class, 'deleteModel']);
     Route::post('/variants', [MasterDataController::class, 'createVariant']);
+    Route::match(['put', 'patch'], '/variants/{id}', [MasterDataController::class, 'updateVariant']);
+    Route::delete('/variants/{id}', [MasterDataController::class, 'deleteVariant']);
 
     // --- Vehicles & Inventory Mutation ---
     Route::post('/vehicles', [VehiclesController::class, 'store']);
@@ -113,7 +102,10 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // --- CRM & Leads Management ---
     Route::get('/crm/pipeline-summary', [CrmController::class, 'getPipelineSummary']);
-    Route::get('/crm/analytics', [CrmController::class, 'getAnalytics']);
+    Route::middleware('role:ADMIN,SALES_MANAGER,MANAGEMENT')->group(function () {
+        Route::get('/crm/analytics', [CrmController::class, 'getAnalytics']);
+        Route::get('/crm/analytics/export', [CrmController::class, 'exportAnalytics']);
+    });
     Route::get('/crm/leads', [CrmController::class, 'getLeads']);
     Route::get('/crm/leads/{id}', [CrmController::class, 'getLeadById']);
     Route::post('/crm/leads', [CrmController::class, 'createLead']);
@@ -122,16 +114,23 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::patch('/crm/leads/{id}/assign', [CrmController::class, 'assignLead']);
     Route::post('/crm/leads/{id}/round-robin', [CrmController::class, 'roundRobinAssign']);
     Route::post('/crm/leads/{id}/reveal-contact', [CrmController::class, 'revealContact']);
-    Route::post('/crm/leads/{id}/follow-ups', [CrmController::class, 'createFollowUp']);
-    Route::patch('/crm/follow-ups/{id}/complete', [CrmController::class, 'completeFollowUp']);
+    Route::middleware(['role:ADMIN,SALES,SALES_MANAGER,MANAGEMENT', 'throttle:60,1'])->group(function () {
+        Route::get('/crm/activities', [CrmController::class, 'getActivities']);
+    });
+    Route::middleware(['role:ADMIN,SALES,SALES_MANAGER', 'throttle:60,1'])->group(function () {
+        Route::post('/crm/leads/{id}/follow-ups', [CrmController::class, 'createFollowUp']);
+        Route::patch('/crm/follow-ups/{id}', [CrmController::class, 'updateFollowUp']);
+        Route::patch('/crm/follow-ups/{id}/complete', [CrmController::class, 'completeFollowUp']);
+    });
     Route::get('/crm/inquiries', [CrmController::class, 'getInquiries']);
     Route::patch('/crm/inquiries/{id}/answer', [CrmController::class, 'answerInquiry']);
-    Route::get('/crm/activities', [CrmController::class, 'getActivities']);
-    Route::get('/crm/customers', [CrmController::class, 'getCustomers']);
-    Route::get('/crm/customers/{id}', [CrmController::class, 'getCustomerById']);
-    Route::post('/crm/customers', [CrmController::class, 'createCustomer']);
-    Route::patch('/crm/customers/{id}', [CrmController::class, 'updateCustomer']);
-    Route::post('/crm/customers/{id}/wishlist', [CrmController::class, 'createWishlist']);
+    Route::middleware('role:ADMIN,SALES,SALES_MANAGER,MANAGEMENT')->group(function () {
+        Route::get('/crm/customers', [CrmController::class, 'getCustomers']);
+        Route::get('/crm/customers/{id}', [CrmController::class, 'getCustomerById']);
+        Route::post('/crm/customers', [CrmController::class, 'createCustomer']);
+        Route::patch('/crm/customers/{id}', [CrmController::class, 'updateCustomer']);
+        Route::post('/crm/customers/{id}/wishlist', [CrmController::class, 'createWishlist']);
+    });
     Route::get('/crm/wishlists/matches', [CrmController::class, 'getWishlistMatches']);
 
     // --- Sales, Quotation, Booking & Sales Order ---
@@ -140,31 +139,53 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/sales/quotations', [SalesController::class, 'createQuotation']);
     Route::patch('/sales/quotations/{id}/approve', [SalesController::class, 'approveQuotation']);
     Route::patch('/sales/quotations/{id}/reject', [SalesController::class, 'rejectQuotation']);
-    Route::get('/sales/bookings', [SalesController::class, 'getBookings']);
-    Route::get('/sales/bookings/{id}', [SalesController::class, 'getBookingById']);
-    Route::post('/sales/bookings', [SalesController::class, 'createBooking']);
-    Route::patch('/sales/bookings/{id}/cancel', [SalesController::class, 'cancelBooking']);
-    Route::post('/sales/bookings/release-expired', [SalesController::class, 'releaseExpiredBookings']);
-    Route::get('/sales/orders', [SalesController::class, 'getSalesOrders']);
-    Route::get('/sales/orders/{id}', [SalesController::class, 'getSalesOrderById']);
-    Route::post('/sales/orders', [SalesController::class, 'createSalesOrder']);
-    Route::patch('/sales/orders/{id}/status', [SalesController::class, 'updateSalesOrderStatus']);
+    Route::middleware(['role:ADMIN,SALES_MANAGER,SALES,CUSTOMER', 'throttle:60,1'])->group(function () {
+        Route::get('/sales/bookings', [SalesController::class, 'getBookings']);
+        Route::get('/sales/bookings/{id}', [SalesController::class, 'getBookingById']);
+    });
+    Route::middleware(['role:ADMIN,SALES_MANAGER,SALES,CUSTOMER', 'throttle:20,1'])->group(function () {
+        Route::post('/sales/bookings', [SalesController::class, 'createBooking']);
+        Route::patch('/sales/bookings/{id}/cancel', [SalesController::class, 'cancelBooking']);
+    });
+    Route::middleware(['role:ADMIN,SALES_MANAGER', 'throttle:20,1'])->group(function () {
+        Route::post('/sales/bookings/release-expired', [SalesController::class, 'releaseExpiredBookings']);
+    });
+    Route::middleware(['role:ADMIN,SALES_MANAGER,SALES,FINANCE_STAFF,MANAGEMENT,CUSTOMER', 'throttle:60,1'])->group(function () {
+        Route::get('/sales/orders', [SalesController::class, 'getSalesOrders']);
+        Route::get('/sales/orders/{id}', [SalesController::class, 'getSalesOrderById']);
+    });
+    Route::middleware(['role:ADMIN,SALES_MANAGER,SALES', 'throttle:20,1'])->group(function () {
+        Route::post('/sales/orders', [SalesController::class, 'createSalesOrder']);
+    });
+    Route::middleware(['role:ADMIN,SALES_MANAGER,FINANCE_STAFF', 'throttle:20,1'])->group(function () {
+        Route::patch('/sales/orders/{id}/status', [SalesController::class, 'updateSalesOrderStatus']);
+    });
 
     // --- Test Drives ---
     Route::get('/test-drives', [TestDrivesController::class, 'index']);
     Route::get('/test-drives/{id}', [TestDrivesController::class, 'show']);
-    Route::post('/test-drives', [TestDrivesController::class, 'store']);
+    Route::post('/test-drives', [TestDrivesController::class, 'store'])->middleware('throttle:20,1');
     Route::patch('/test-drives/{id}/claim', [TestDrivesController::class, 'claim']);
     Route::post('/test-drives/{id}/start-session', [TestDrivesController::class, 'startSession']);
     Route::post('/test-drives/{id}/complete-session', [TestDrivesController::class, 'completeSession']);
     Route::patch('/test-drives/{id}/status', [TestDrivesController::class, 'updateStatus']);
     Route::post('/test-drives/{id}/complete', [TestDrivesController::class, 'complete']);
 
-    // --- Financing Applications ---
-    Route::get('/financing/applications', [FinancingController::class, 'getApplications']);
-    Route::get('/financing/applications/{id}', [FinancingController::class, 'getApplicationById']);
-    Route::post('/financing/applications', [FinancingController::class, 'store']);
-    Route::patch('/financing/applications/{id}/status', [FinancingController::class, 'updateStatus']);
+    // --- Financing Applications & Master Leasing Providers ---
+    Route::middleware(['role:ADMIN,FINANCE_STAFF,MANAGEMENT,SALES_MANAGER,SALES,CUSTOMER', 'throttle:60,1'])->group(function () {
+        Route::get('/financing/applications', [FinancingController::class, 'getApplications']);
+        Route::get('/financing/applications/{id}', [FinancingController::class, 'getApplicationById']);
+        Route::get('/financing/providers', [FinancingController::class, 'getProviders']);
+    });
+    Route::middleware(['role:ADMIN,FINANCE_STAFF,MANAGEMENT,SALES_MANAGER,SALES', 'throttle:20,1'])->group(function () {
+        Route::post('/financing/applications', [FinancingController::class, 'store']);
+    });
+    Route::middleware(['role:ADMIN,FINANCE_STAFF,MANAGEMENT', 'throttle:20,1'])->group(function () {
+        Route::patch('/financing/applications/{id}/status', [FinancingController::class, 'updateStatus']);
+        Route::post('/financing/providers', [FinancingController::class, 'storeProvider']);
+        Route::put('/financing/providers/{id}', [FinancingController::class, 'updateProvider']);
+        Route::delete('/financing/providers/{id}', [FinancingController::class, 'deleteProvider']);
+    });
 
     // --- Trade-In Appraisals (Modul 06) ---
     Route::get('/trade-in', [TradeInController::class, 'index']);
@@ -178,9 +199,13 @@ Route::middleware('auth:sanctum')->group(function () {
     // --- Payments, Commissions & Refunds ---
     Route::get('/payments/summary', [PaymentsController::class, 'summary']);
     Route::get('/payments/daily-analytics', [PaymentsController::class, 'dailyAnalytics']);
+    Route::middleware('role:ADMIN,FINANCE_STAFF,MANAGEMENT')->group(function () {
+        Route::get('/payments/daily-analytics/export', [PaymentsController::class, 'exportDailyAnalytics']);
+    });
     Route::get('/payments/commissions', [PaymentsController::class, 'commissions']);
     Route::post('/payments/commissions/{id}/disburse', [PaymentsController::class, 'disburseCommission']);
     Route::get('/payments', [PaymentsController::class, 'index']);
+    Route::get('/payments/export', [PaymentsController::class, 'exportCsv']);
     Route::get('/payments/{id}', [PaymentsController::class, 'show']);
     Route::get('/payments/{id}/receipt', [PaymentsController::class, 'receipt']);
     Route::post('/payments', [PaymentsController::class, 'store']);
@@ -188,17 +213,30 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/payments/{id}/refund', [PaymentsController::class, 'refund']);
 
     // --- After-Sales, Handover & Warranties ---
-    Route::get('/after-sales/summary', [AfterSalesController::class, 'summary']);
-    Route::get('/after-sales/eligible-orders', [AfterSalesController::class, 'getEligibleOrders']);
-    Route::get('/after-sales/handovers', [AfterSalesController::class, 'getHandovers']);
-    Route::get('/after-sales/handovers/{id}', [AfterSalesController::class, 'getHandoverById']);
-    Route::post('/after-sales/handovers', [AfterSalesController::class, 'scheduleHandover']);
-    Route::patch('/after-sales/handovers/{id}/complete', [AfterSalesController::class, 'completeHandover']);
-    Route::get('/after-sales/warranties', [AfterSalesController::class, 'getWarranties']);
-    Route::get('/after-sales/warranties/{id}', [AfterSalesController::class, 'getWarrantyById']);
-    Route::get('/after-sales/reminders', [AfterSalesController::class, 'getReminders']);
-    Route::post('/after-sales/reminders', [AfterSalesController::class, 'createReminder']);
-    Route::patch('/after-sales/reminders/{id}/send', [AfterSalesController::class, 'markReminderSent']);
+    Route::middleware('role:ADMIN,MANAGEMENT,SALES_MANAGER,SALES,INVENTORY_STAFF,WORKSHOP_STAFF,CUSTOMER')->group(function () {
+        Route::get('/after-sales/handovers', [AfterSalesController::class, 'getHandovers']);
+        Route::get('/after-sales/handovers/{id}', [AfterSalesController::class, 'getHandoverById']);
+        Route::get('/after-sales/warranties', [AfterSalesController::class, 'getWarranties']);
+        Route::get('/after-sales/warranties/{id}', [AfterSalesController::class, 'getWarrantyById']);
+        Route::get('/after-sales/reminders', [AfterSalesController::class, 'getReminders']);
+        Route::get('/after-sales/vehicles', [AfterSalesController::class, 'getVehicles']);
+    });
+
+    Route::middleware('role:ADMIN,MANAGEMENT,SALES_MANAGER,SALES,INVENTORY_STAFF,WORKSHOP_STAFF')->group(function () {
+        Route::get('/after-sales/summary', [AfterSalesController::class, 'summary']);
+        Route::get('/after-sales/eligible-orders', [AfterSalesController::class, 'getEligibleOrders']);
+    });
+
+    Route::middleware('role:ADMIN,MANAGEMENT,SALES_MANAGER,SALES,INVENTORY_STAFF')->group(function () {
+        Route::post('/after-sales/handovers', [AfterSalesController::class, 'scheduleHandover']);
+        Route::patch('/after-sales/handovers/{id}/reschedule', [AfterSalesController::class, 'rescheduleHandover']);
+        Route::patch('/after-sales/handovers/{id}/complete', [AfterSalesController::class, 'completeHandover']);
+    });
+
+    Route::middleware('role:ADMIN,MANAGEMENT,SALES_MANAGER,SALES,WORKSHOP_STAFF')->group(function () {
+        Route::post('/after-sales/reminders', [AfterSalesController::class, 'createReminder']);
+        Route::patch('/after-sales/reminders/{id}/send', [AfterSalesController::class, 'markReminderSent']);
+    });
 
     // --- Service Reservations (Customer Account Based) ---
     Route::get('/service-reservations/my-vehicles', [WorkshopController::class, 'myVehicles']);
@@ -209,6 +247,9 @@ Route::middleware('auth:sanctum')->group(function () {
     // --- Workshop & Work Orders ---
     Route::get('/workshop/summary', [WorkshopController::class, 'summary']);
     Route::get('/workshop/analytics', [WorkshopController::class, 'analytics']);
+    Route::middleware('role:ADMIN,WORKSHOP_STAFF,MANAGEMENT')->group(function () {
+        Route::get('/workshop/analytics/export', [WorkshopController::class, 'exportAnalytics']);
+    });
     Route::get('/workshop/mechanics', [WorkshopController::class, 'getMechanics']);
     Route::get('/workshop/reservations', [WorkshopController::class, 'getReservations']);
     Route::post('/workshop/reservations/{id}/check-in', [WorkshopController::class, 'checkInReservation']);
@@ -241,8 +282,12 @@ Route::middleware('auth:sanctum')->group(function () {
     // --- Spare Parts Inventory & OTC Cashier ---
     Route::get('/spare-parts/summary', [SparePartsController::class, 'analytics']);
     Route::get('/spare-parts/analytics', [SparePartsController::class, 'analytics']);
+    Route::middleware('role:ADMIN,SPARE_PART_STAFF,MANAGEMENT')->group(function () {
+        Route::get('/spare-parts/analytics/export', [SparePartsController::class, 'exportAnalytics']);
+    });
     Route::get('/spare-parts/categories', [SparePartsController::class, 'getCategories']);
     Route::post('/spare-parts/categories', [SparePartsController::class, 'createCategory']);
+    Route::delete('/spare-parts/categories/{id}', [SparePartsController::class, 'deleteCategory']);
     Route::get('/spare-parts/alerts/low-stock', [SparePartsController::class, 'getLowStockAlerts']);
     Route::get('/spare-parts/histories', [SparePartsController::class, 'getHistories']);
     Route::get('/spare-parts/transactions', [SparePartsController::class, 'getDirectSaleTransactions']);
@@ -256,8 +301,28 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/spare-parts/direct-sale', [SparePartsController::class, 'directSale']);
 
     // --- Reports & Analytics ---
-    Route::get('/reports/kpi', [ReportsController::class, 'getKpi']);
-    Route::get('/reports/dashboard', [ReportsController::class, 'getDashboard']);
-    Route::get('/reports/export/{type}', [ReportsController::class, 'exportCsv']);
-    Route::get('/reports/{type}', [ReportsController::class, 'getReport']);
+    Route::get('/reports/dashboard', [ReportsController::class, 'getDashboard'])->middleware('throttle:60,1');
+
+    // --- Customer Portal Dedicated Endpoints ---
+    Route::middleware('role:CUSTOMER')->prefix('customer')->group(function () {
+        Route::get('/overview', [CustomerPortalController::class, 'overview']);
+        Route::get('/web-chat/room', [CustomerPortalController::class, 'getChatRoom']);
+        Route::get('/web-chat/messages', [CustomerPortalController::class, 'getChatMessages']);
+        Route::post('/web-chat/messages', [CustomerPortalController::class, 'sendChatMessage'])->middleware('throttle:20,1');
+        Route::get('/profile', [CustomerPortalController::class, 'getProfile']);
+        Route::put('/profile', [CustomerPortalController::class, 'updateProfile']);
+    });
+
+    // --- Web Chat Admin (Modul Pesan Masuk Web) ---
+    Route::middleware('role:ADMIN,SALES,SALES_MANAGER,MANAGEMENT')->group(function () {
+        Route::get('/admin/web-chat/rooms', [WebChatController::class, 'getRooms']);
+        Route::get('/admin/web-chat/rooms/{id}/messages', [WebChatController::class, 'getRoomMessages']);
+        Route::post('/admin/web-chat/rooms/{id}/messages', [WebChatController::class, 'sendMessage']);
+        Route::patch('/admin/web-chat/rooms/{id}/close', [WebChatController::class, 'closeRoom']);
+        Route::post('/admin/web-chat/rooms/{id}/convert-lead', [WebChatController::class, 'convertLead']);
+    });
+
+    Route::middleware('role:ADMIN,MANAGEMENT,FINANCE_STAFF')->group(function () {
+        Route::get('/admin/web-chat/export', [WebChatController::class, 'exportCsv']);
+    });
 });

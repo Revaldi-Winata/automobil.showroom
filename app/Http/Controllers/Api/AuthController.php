@@ -189,11 +189,11 @@ class AuthController extends Controller
 
         $validated = $request->validate([
             'fullName' => 'required|string|max:150',
-            'phone' => 'nullable|string|max:30',
+            'phone' => ['nullable', 'string', 'max:30', 'regex:/^[0-9]+$/'],
             'avatarUrl' => 'nullable|string|max:255',
             'address' => 'nullable|string',
             'city' => 'nullable|string|max:100',
-            'identityNumber' => 'nullable|string|max:50',
+            'identityNumber' => ['nullable', 'string', 'max:50', 'regex:/^[0-9]+$/'],
         ]);
 
         $user->full_name = $validated['fullName'];

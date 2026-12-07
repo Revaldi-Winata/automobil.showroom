@@ -76,54 +76,74 @@ class VehicleProcurementService
      */
     public function createProcurement(array $data, User $currentUser, ?array $consignmentData = null): VehicleInboundProcurement
     {
-        return DB::transaction(function () use ($data, $currentUser, $consignmentData) {
-            $variantId = $this->resolveOrCreateVariant($data);
+        $maxAttempts = 3;
 
-            $dateStr = now()->format('Y-m');
-            $randSuffix = str_pad((string) mt_rand(100, 999), 3, '0', STR_PAD_LEFT);
-            $ticketNumber = "PROC-{$dateStr}-{$randSuffix}";
+        for ($attempt = 1; $attempt <= $maxAttempts; $attempt++) {
+            try {
+                return DB::transaction(function () use ($data, $currentUser, $consignmentData, $attempt) {
+                    $variantId = $this->resolveOrCreateVariant($data);
 
-            $procurementFields = collect($data)->except([
-                'brand_name', 'brand_country', 'model_name', 'category',
-                'variant_name', 'engine_capacity', 'transmission', 'fuel_type', 'seat_capacity',
-            ])->all();
+                    $dateStr = now()->format('Y-m');
+                    $prefix = "PROC-{$dateStr}-";
+                    $lastTicket = VehicleInboundProcurement::where('ticket_number', 'like', "{$prefix}%")
+                        ->orderByDesc('ticket_number')
+                        ->lockForUpdate()
+                        ->value('ticket_number');
 
-            $paymentStatus = match ($data['procurement_type'] ?? null) {
-                'CONSIGNMENT' => 'CONSIGNMENT_PAY_ON_SOLD',
-                'USED_TRADE_IN' => 'SETTLED_VIA_TRADE_IN',
-                default => $data['payment_status'] ?? 'UNPAID',
-            };
+                    $nextSeq = $lastTicket ? ((int) substr($lastTicket, strlen($prefix))) + 1 : 1;
+                    $nextSeq += ($attempt - 1);
+                    $ticketNumber = $prefix . str_pad((string) $nextSeq, 4, '0', STR_PAD_LEFT);
 
-            $procurement = VehicleInboundProcurement::create(array_merge($procurementFields, [
-                'variant_id' => $variantId,
-                'ticket_number' => $ticketNumber,
-                'office_staff_id' => $currentUser->id,
-                'stage' => 'PRE_ADMIN_DRAFT',
-                'admin_status' => $data['admin_status'] ?? 'COMPLETE',
-                'inspection_status' => 'PENDING',
-                'approval_status' => 'PENDING',
-                'payment_status' => $paymentStatus,
-                'purchase_cost' => ($data['procurement_type'] ?? null) === 'CONSIGNMENT' ? 0 : ($data['purchase_cost'] ?? 0),
-            ]));
+                    $procurementFields = collect($data)->except([
+                        'brand_name', 'brand_country', 'model_name', 'category',
+                        'variant_name', 'engine_capacity', 'transmission', 'fuel_type', 'seat_capacity',
+                    ])->all();
 
-            if (($data['procurement_type'] ?? null) === 'CONSIGNMENT' && ! empty($consignmentData)) {
-                ConsignmentContract::create([
-                    'procurement_id' => $procurement->id,
-                    'consignor_name' => $consignmentData['consignor_name'],
-                    'consignor_phone' => $consignmentData['consignor_phone'],
-                    'consignor_id_number' => $consignmentData['consignor_id_number'] ?? null,
-                    'consignor_bank_account' => $consignmentData['consignor_bank_account'] ?? null,
-                    'agreed_owner_payout' => $consignmentData['agreed_owner_payout'] ?? $procurement->purchase_cost,
-                    'commission_type' => $consignmentData['commission_type'] ?? 'PERCENTAGE',
-                    'commission_value' => $consignmentData['commission_value'] ?? 0,
-                    'contract_start_date' => $consignmentData['contract_start_date'] ?? now()->toDateString(),
-                    'contract_end_date' => $consignmentData['contract_end_date'] ?? null,
-                    'status' => 'ACTIVE',
-                ]);
+                    $paymentStatus = match ($data['procurement_type'] ?? null) {
+                        'CONSIGNMENT' => 'CONSIGNMENT_PAY_ON_SOLD',
+                        'USED_TRADE_IN' => 'SETTLED_VIA_TRADE_IN',
+                        default => $data['payment_status'] ?? 'UNPAID',
+                    };
+
+                    $procurement = VehicleInboundProcurement::create(array_merge($procurementFields, [
+                        'variant_id' => $variantId,
+                        'ticket_number' => $ticketNumber,
+                        'office_staff_id' => $currentUser->id,
+                        'stage' => 'PRE_ADMIN_DRAFT',
+                        'admin_status' => $data['admin_status'] ?? 'COMPLETE',
+                        'inspection_status' => 'PENDING',
+                        'approval_status' => 'PENDING',
+                        'payment_status' => $paymentStatus,
+                        'purchase_cost' => ($data['procurement_type'] ?? null) === 'CONSIGNMENT' ? 0 : ($data['purchase_cost'] ?? 0),
+                    ]));
+
+                    if (($data['procurement_type'] ?? null) === 'CONSIGNMENT' && ! empty($consignmentData)) {
+                        ConsignmentContract::create([
+                            'procurement_id' => $procurement->id,
+                            'consignor_name' => $consignmentData['consignor_name'],
+                            'consignor_phone' => $consignmentData['consignor_phone'],
+                            'consignor_id_number' => $consignmentData['consignor_id_number'] ?? null,
+                            'consignor_bank_account' => $consignmentData['consignor_bank_account'] ?? null,
+                            'agreed_owner_payout' => $consignmentData['agreed_owner_payout'] ?? $procurement->purchase_cost,
+                            'commission_type' => $consignmentData['commission_type'] ?? 'PERCENTAGE',
+                            'commission_value' => $consignmentData['commission_value'] ?? 0,
+                            'contract_start_date' => $consignmentData['contract_start_date'] ?? now()->toDateString(),
+                            'contract_end_date' => $consignmentData['contract_end_date'] ?? null,
+                            'status' => 'ACTIVE',
+                        ]);
+                    }
+
+                    return $procurement->load(['variant.model.brand', 'officeStaff', 'consignmentContract']);
+                });
+            } catch (\Illuminate\Database\QueryException $e) {
+                $isTicketCollision = str_contains($e->getMessage(), 'ticket_number');
+                if (! $isTicketCollision || $attempt === $maxAttempts) {
+                    throw $e;
+                }
             }
+        }
 
-            return $procurement->load(['variant.model.brand', 'officeStaff', 'consignmentContract']);
-        });
+        throw new BadRequestHttpException('Gagal menghasilkan nomor tiket pengadaan yang unik.');
     }
 
     /**
@@ -225,15 +245,15 @@ class VehicleProcurementService
      */
     public function approveProcurement(int $id, array $data, User $manager): VehicleInboundProcurement
     {
-        if (! in_array($manager->role, ['SALES_MANAGER', 'ADMIN', 'MANAGEMENT'], true)) {
-            throw new AccessDeniedHttpException('Hanya Manager atau Admin yang berhak menyetujui penerbitan unit pengadaan.');
+        if (! in_array($manager->role, ['ADMIN', 'MANAGEMENT'], true)) {
+            throw new AccessDeniedHttpException('Hanya Admin atau Management yang berhak menyetujui penerbitan unit pengadaan.');
         }
 
         return DB::transaction(function () use ($id, $data, $manager) {
             $procurement = VehicleInboundProcurement::lockForUpdate()->findOrFail($id);
 
-            if ($procurement->approval_status === 'APPROVED' || $procurement->stage === 'APPROVED') {
-                throw new BadRequestHttpException('Tiket pengadaan ini sudah disetujui sebelumnya.');
+            if ($procurement->approval_status !== 'PENDING') {
+                throw new BadRequestHttpException('Tiket sudah diproses sebelumnya.');
             }
 
             $ownershipType = match ($procurement->procurement_type) {
@@ -340,17 +360,27 @@ class VehicleProcurementService
      */
     public function rejectProcurement(int $id, array $data, User $manager): VehicleInboundProcurement
     {
-        $procurement = VehicleInboundProcurement::findOrFail($id);
+        if (! in_array($manager->role, ['ADMIN', 'MANAGEMENT'], true)) {
+            throw new AccessDeniedHttpException('Hanya Admin atau Management yang berhak menolak pengadaan unit.');
+        }
 
-        $procurement->update([
-            'stage' => 'REJECTED',
-            'approval_status' => 'REJECTED',
-            'manager_approver_id' => $manager->id,
-            'manager_decision_date' => now(),
-            'rejection_reason' => $data['rejection_reason'] ?? 'Tidak memenuhi standar kelayakan AutoMobil IMS',
-        ]);
+        return DB::transaction(function () use ($id, $data, $manager) {
+            $procurement = VehicleInboundProcurement::lockForUpdate()->findOrFail($id);
 
-        return $procurement->load(['variant.model.brand', 'managerApprover']);
+            if ($procurement->approval_status !== 'PENDING') {
+                throw new BadRequestHttpException('Tiket sudah diproses sebelumnya.');
+            }
+
+            $procurement->update([
+                'stage' => 'REJECTED',
+                'approval_status' => 'REJECTED',
+                'manager_approver_id' => $manager->id,
+                'manager_decision_date' => now(),
+                'rejection_reason' => $data['rejection_reason'] ?? 'Tidak memenuhi standar kelayakan AutoMobil IMS',
+            ]);
+
+            return $procurement->load(['variant.model.brand', 'managerApprover']);
+        });
     }
 }
 

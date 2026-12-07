@@ -62,6 +62,7 @@ class PaymentTransactionService
                 'payment_type' => $data['payment_type'],
                 'payment_method' => $data['payment_method'],
                 'reference_proof' => $data['reference_proof'] ?? null,
+                'proof_image_path' => $data['proof_image_path'] ?? null,
                 'status' => 'PENDING_VERIFICATION',
                 'paid_at' => now(),
             ]);
@@ -96,6 +97,10 @@ class PaymentTransactionService
         return DB::transaction(function () use ($id, $status, $verifier, $notes, $details) {
             $payment = Payment::lockForUpdate()->findOrFail($id);
 
+            if ($payment->status !== 'PENDING_VERIFICATION') {
+                throw new BadRequestHttpException('Transaksi ini sudah diproses sebelumnya.');
+            }
+
             $updateData = [
                 'status' => $status,
                 'verified_by_id' => $verifier->id,
@@ -114,6 +119,9 @@ class PaymentTransactionService
             }
             if (!empty($details['reference_proof'])) {
                 $updateData['reference_proof'] = $details['reference_proof'];
+            }
+            if (!empty($details['proof_image_path'])) {
+                $updateData['proof_image_path'] = $details['proof_image_path'];
             }
             if ($status === 'VERIFIED') {
                 $updateData['paid_at'] = now();
@@ -278,13 +286,21 @@ class PaymentTransactionService
                 'payment_id' => $payment->id,
                 'refund_amount' => $data['refund_amount'],
                 'reason' => $data['reason'],
+                'reference_proof' => $data['reference_proof'] ?? null,
+                'proof_image_path' => $data['proof_image_path'] ?? null,
                 'processed_by_id' => $currentUser->id,
                 'is_processed' => true,
                 'processed_at' => now(),
                 'refunded_at' => now(),
             ]);
 
-            $payment->update(['status' => 'REFUNDED']);
+            $payment->update([
+                'status' => 'REFUNDED',
+                'is_active' => false,
+                'deactivated_at' => now(),
+                'deactivated_reason' => $data['reason'],
+                'deactivated_by_id' => $currentUser->id,
+            ]);
 
             if ($payment->sales_order_id) {
                 $order = SalesOrder::lockForUpdate()->find($payment->sales_order_id);
@@ -350,6 +366,10 @@ class PaymentTransactionService
             'verifiedBy',
             'refund.processedBy',
         ])->findOrFail($paymentId);
+
+        if (($payment->transaction_category === 'SALES' || $payment->sales_order_id) && $payment->status !== 'VERIFIED') {
+            throw new BadRequestHttpException('Kwitansi hanya tersedia untuk pembayaran berstatus VERIFIED.');
+        }
 
         $customer = $payment->salesOrder?->customer ?? $payment->workOrder?->customer;
         $vehicle = $payment->salesOrder?->vehicle;
@@ -611,13 +631,13 @@ class PaymentTransactionService
                     'pendingCount' => $salesPendingCount,
                 ],
                 'WORKSHOP' => [
-                    'label' => 'Kasir Bengkel',
+                    'label' => 'Kasir Workshop (Servis)',
                     'todayReceived' => $workshopToday,
                     'todayCount' => $workshopTodayCount,
                     'pendingCount' => $workshopPendingCount,
                 ],
                 'SPARE_PARTS' => [
-                    'label' => 'Kasir Sparepart',
+                    'label' => 'Kasir Workshop (Sparepart OTC)',
                     'todayReceived' => $sparePartsToday,
                     'todayCount' => $sparePartsTodayCount,
                     'pendingCount' => $sparePartsPendingCount,
@@ -642,12 +662,12 @@ class PaymentTransactionService
         return DB::transaction(function () use ($salesOrderId, $currentUser, $notes) {
             $order = SalesOrder::with(['onlineSales', 'offlineSales', 'customer', 'vehicle'])->lockForUpdate()->findOrFail($salesOrderId);
 
-            if ($order->status !== 'PAID' && $order->status !== 'DELIVERED') {
-                throw new BadRequestHttpException('Komisi hanya dapat dicairkan apabila SPK telah lunas (PAID/DELIVERED).');
+            if ($order->commission_status !== 'ACCRUED') {
+                throw new BadRequestHttpException('Komisi belum berstatus ACCRUED atau sudah dicairkan.');
             }
 
-            if ($order->commission_status === 'DISBURSED') {
-                throw new BadRequestHttpException('Komisi untuk SPK ini sudah pernah dicairkan.');
+            if ($order->status !== 'PAID' && $order->status !== 'DELIVERED') {
+                throw new BadRequestHttpException('Komisi hanya dapat dicairkan apabila SPK telah lunas (PAID/DELIVERED).');
             }
 
             $order->commission_status = 'DISBURSED';

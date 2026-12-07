@@ -139,6 +139,12 @@ class FinancingAndDiscountService
             throw new AccessDeniedHttpException('Hanya Sales Manager atau Admin yang berhak menolak penawaran khusus.');
         }
 
+        if (empty($rejectionNotes) || mb_strlen(trim($rejectionNotes)) < 5) {
+            throw ValidationException::withMessages([
+                'rejectionNotes' => ['Alasan penolakan wajib diisi minimal 5 karakter.'],
+            ]);
+        }
+
         $quotation = Quotation::findOrFail($id);
 
         $updatedNotes = $rejectionNotes

@@ -14,6 +14,8 @@ class Refund extends Model
         'payment_id',
         'refund_amount',
         'reason',
+        'reference_proof',
+        'proof_image_path',
         'processed_by_id',
         'is_processed',
         'processed_at',
@@ -28,6 +30,13 @@ class Refund extends Model
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
     ];
+
+    protected $appends = ['proof_image_url'];
+
+    public function getProofImageUrlAttribute(): ?string
+    {
+        return $this->proof_image_path ? '/storage/' . ltrim($this->proof_image_path, '/') : null;
+    }
 
     public function payment(): BelongsTo
     {

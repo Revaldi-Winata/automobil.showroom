@@ -14,6 +14,7 @@ use App\Models\WorkOrderPart;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
@@ -43,13 +44,13 @@ class SparePartsController extends Controller
     }
 
     /**
-     * Hak akses Kasir Sparepart (hanya modul Finance / Kasir yang memproses transaksi pembelian).
+     * Hak akses Kasir Workshop OTC (hanya modul Finance / Admin yang memproses transaksi pembelian).
      */
     protected function checkSparePartsCashierAccess(Request $request): void
     {
         $user = $request->user();
-        if (!$user || !$user->hasRole('FINANCE_STAFF', 'ADMIN', 'MANAGEMENT')) {
-            throw new AccessDeniedHttpException('Transaksi pembelian sparepart langsung hanya dapat diproses melalui Kasir Sparepart (Finance).');
+        if (!$user || !$user->hasRole('FINANCE_STAFF', 'ADMIN')) {
+            throw new AccessDeniedHttpException('Transaksi pembelian sparepart langsung hanya dapat diproses melalui Kasir Workshop (Finance).');
         }
     }
 
@@ -59,12 +60,18 @@ class SparePartsController extends Controller
 
         $query = SparePart::with('category');
 
-        if ($request->filled('categoryId')) {
+        if ($request->filled('categoryId') && $request->query('categoryId') !== 'ALL') {
             $query->where('category_id', $request->query('categoryId'));
         }
 
-        if ($request->filled('filter') && $request->query('filter') === 'low_stock') {
-            $query->lowStock();
+        $status = $request->query('status');
+        if ($status === 'OUT_OF_STOCK') {
+            $query->where('stock_quantity', 0);
+        } elseif ($status === 'LOW_STOCK' || ($request->filled('filter') && $request->query('filter') === 'low_stock')) {
+            $query->where('stock_quantity', '>', 0)
+                ->whereColumn('stock_quantity', '<=', 'min_stock_threshold');
+        } elseif ($status === 'IN_STOCK') {
+            $query->whereColumn('stock_quantity', '>', 'min_stock_threshold');
         }
 
         if ($request->filled('search')) {
@@ -75,12 +82,56 @@ class SparePartsController extends Controller
             });
         }
 
-        $items = $query->orderBy('name', 'asc')->get();
+        $perPage = (int) $request->query('perPage', $request->query('limit', 15));
+        $paginated = $query->orderBy('name', 'asc')->paginate($perPage);
+
+        $items = collect($paginated->items())->map(function ($part) {
+            $stockStatus = 'IN_STOCK';
+            if ($part->stock_quantity == 0) {
+                $stockStatus = 'OUT_OF_STOCK';
+            } elseif ($part->stock_quantity <= $part->min_stock_threshold) {
+                $stockStatus = 'LOW_STOCK';
+            }
+
+            return [
+                'id' => $part->id,
+                'partNumber' => $part->part_number,
+                'part_number' => $part->part_number,
+                'name' => $part->name,
+                'categoryId' => $part->category_id,
+                'category_id' => $part->category_id,
+                'category' => $part->category ? [
+                    'id' => $part->category->id,
+                    'name' => $part->category->name,
+                    'description' => $part->category->description,
+                ] : null,
+                'stockQuantity' => (int) $part->stock_quantity,
+                'stock_quantity' => (int) $part->stock_quantity,
+                'minStockThreshold' => (int) $part->min_stock_threshold,
+                'min_stock_threshold' => (int) $part->min_stock_threshold,
+                'unitPrice' => (float) $part->unit_price,
+                'unit_price' => (float) $part->unit_price,
+                'unitOfMeasure' => $part->unit_of_measure,
+                'unit_of_measure' => $part->unit_of_measure,
+                'stockStatus' => $stockStatus,
+                'stock_status' => $stockStatus,
+                'createdAt' => $part->created_at?->toIso8601String(),
+                'created_at' => $part->created_at?->toIso8601String(),
+                'updatedAt' => $part->updated_at?->toIso8601String(),
+                'updated_at' => $part->updated_at?->toIso8601String(),
+            ];
+        });
 
         return response()->json([
             'success' => true,
             'statusCode' => 200,
             'data' => $items,
+            'meta' => [
+                'currentPage' => $paginated->currentPage(),
+                'lastPage' => $paginated->lastPage(),
+                'perPage' => $paginated->perPage(),
+                'total' => $paginated->total(),
+            ],
         ]);
     }
 
@@ -92,10 +143,26 @@ class SparePartsController extends Controller
             $q->orderBy('created_at', 'desc')->take(50);
         }])->findOrFail($id);
 
+        $stockStatus = 'IN_STOCK';
+        if ($part->stock_quantity == 0) {
+            $stockStatus = 'OUT_OF_STOCK';
+        } elseif ($part->stock_quantity <= $part->min_stock_threshold) {
+            $stockStatus = 'LOW_STOCK';
+        }
+
+        $data = $part->toArray();
+        $data['partNumber'] = $part->part_number;
+        $data['categoryId'] = $part->category_id;
+        $data['stockQuantity'] = (int) $part->stock_quantity;
+        $data['minStockThreshold'] = (int) $part->min_stock_threshold;
+        $data['unitPrice'] = (float) $part->unit_price;
+        $data['unitOfMeasure'] = $part->unit_of_measure;
+        $data['stockStatus'] = $stockStatus;
+
         return response()->json([
             'success' => true,
             'statusCode' => 200,
-            'data' => $part,
+            'data' => $data,
         ]);
     }
 
@@ -111,15 +178,18 @@ class SparePartsController extends Controller
         $categoryValuations = SparePartCategory::with('parts')
             ->get()
             ->map(function ($cat) {
-                $catValuation = $cat->parts->sum(function ($p) {
+                $catValuation = (float) $cat->parts->sum(function ($p) {
                     return $p->stock_quantity * (float) $p->unit_price;
                 });
-                $catStock = $cat->parts->sum('stock_quantity');
+                $catStock = (int) $cat->parts->sum('stock_quantity');
                 return [
                     'id' => $cat->id,
+                    'categoryId' => $cat->id,
                     'name' => $cat->name,
+                    'categoryName' => $cat->name,
                     'partsCount' => $cat->parts->count(),
                     'totalUnits' => $catStock,
+                    'totalValue' => $catValuation,
                     'totalValuation' => $catValuation,
                 ];
             });
@@ -130,7 +200,35 @@ class SparePartsController extends Controller
             ->orderBy('total_consumed', 'desc')
             ->take(5)
             ->with('sparePart.category')
-            ->get();
+            ->get()
+            ->map(function ($row) {
+                return [
+                    'id' => $row->spare_part_id,
+                    'sparePartId' => $row->spare_part_id,
+                    'spare_part_id' => $row->spare_part_id,
+                    'partNumber' => $row->sparePart?->part_number ?? "SKU-{$row->spare_part_id}",
+                    'name' => $row->sparePart?->name ?? 'Suku Cadang',
+                    'monthlyUsage' => (int) $row->total_consumed,
+                    'total_consumed' => (int) $row->total_consumed,
+                    'sparePart' => $row->sparePart,
+                    'spare_part' => $row->sparePart,
+                ];
+            });
+
+        $criticalStockParts = SparePart::where('stock_quantity', '<=', DB::raw('min_stock_threshold'))
+            ->orderBy('stock_quantity', 'asc')
+            ->take(10)
+            ->get()
+            ->map(function ($p) {
+                return [
+                    'id' => $p->id,
+                    'partNumber' => $p->part_number,
+                    'name' => $p->name,
+                    'stockQuantity' => (int) $p->stock_quantity,
+                    'minStockThreshold' => (int) $p->min_stock_threshold,
+                    'unitPrice' => (float) $p->unit_price,
+                ];
+            });
 
         $todayOtcPayments = Payment::where('transaction_category', 'SPARE_PARTS')
             ->where('status', 'VERIFIED')
@@ -144,10 +242,18 @@ class SparePartsController extends Controller
             ->whereDate('created_at', now()->toDateString())
             ->count();
 
+        $metrics = [
+            'totalSkus' => $totalSkus,
+            'totalUnits' => $totalUnits,
+            'totalValuation' => $totalValuation,
+            'lowStockCount' => $lowStockCount,
+        ];
+
         return response()->json([
             'success' => true,
             'statusCode' => 200,
             'data' => [
+                'metrics' => $metrics,
                 'totalValuation' => $totalValuation,
                 'totalSkus' => $totalSkus,
                 'totalUnits' => $totalUnits,
@@ -157,15 +263,102 @@ class SparePartsController extends Controller
                 'todayRestockCount' => $todayRestockCount,
                 'categoryValuations' => $categoryValuations,
                 'fastMovingParts' => $fastMovingParts,
+                'criticalStockParts' => $criticalStockParts,
             ],
         ]);
+    }
+
+    public function exportAnalytics(Request $request, \App\Services\AnalyticsExportService $exportService)
+    {
+        $this->checkSparePartsAccess($request);
+
+        $validated = $request->validate([
+            'format' => ['nullable', 'string', 'in:csv,xlsx'],
+            'date_from' => ['nullable', 'date'],
+            'date_to' => ['nullable', 'date', 'after:date_from'],
+            'sections' => ['nullable', 'array'],
+            'sections.*' => ['string'],
+        ]);
+
+        $format = $validated['format'] ?? 'csv';
+        $selectedSections = $validated['sections'] ?? [];
+
+        $payload = $this->analytics($request)->getData(true)['data'] ?? [];
+
+        $availableSections = [
+            'metrics' => [
+                'label' => 'Spare Parts Inventory KPIs',
+                'columns' => ['Metric', 'Value'],
+                'rows' => [
+                    ['Total SKUs', $payload['totalSkus'] ?? 0],
+                    ['Total Units', $payload['totalUnits'] ?? 0],
+                    ['Total Valuation', $payload['totalValuation'] ?? 0],
+                    ['Low Stock Count', $payload['lowStockCount'] ?? 0],
+                    ['Today OTC Count', $payload['todayOtcCount'] ?? 0],
+                    ['Today OTC Revenue', $payload['todayOtcRevenue'] ?? 0],
+                    ['Today Restock Count', $payload['todayRestockCount'] ?? 0],
+                ],
+            ],
+            'category_valuations' => [
+                'label' => 'Category Valuations',
+                'columns' => ['Category', 'Parts Count', 'Total Units', 'Total Valuation'],
+                'rows' => collect($payload['categoryValuations'] ?? [])->map(fn ($c) => [
+                    $c['name'] ?? '-',
+                    $c['partsCount'] ?? 0,
+                    $c['totalUnits'] ?? 0,
+                    $c['totalValuation'] ?? 0,
+                ])->values()->all(),
+            ],
+            'fast_moving' => [
+                'label' => 'Fast-Moving Parts',
+                'columns' => ['Part Number', 'Name', 'Total Consumed'],
+                'rows' => collect($payload['fastMovingParts'] ?? [])->map(fn ($p) => [
+                    $p['partNumber'] ?? '-',
+                    $p['name'] ?? '-',
+                    $p['total_consumed'] ?? 0,
+                ])->values()->all(),
+            ],
+            'critical_stock' => [
+                'label' => 'Critical / Low Stock Parts',
+                'columns' => ['Part Number', 'Name', 'Stock Quantity', 'Min Threshold', 'Unit Price'],
+                'rows' => collect($payload['criticalStockParts'] ?? [])->map(fn ($p) => [
+                    $p['partNumber'] ?? '-',
+                    $p['name'] ?? '-',
+                    $p['stockQuantity'] ?? 0,
+                    $p['minStockThreshold'] ?? 0,
+                    $p['unitPrice'] ?? 0,
+                ])->values()->all(),
+            ],
+        ];
+
+        return $exportService->export(
+            'spare_parts',
+            $format,
+            $selectedSections,
+            $availableSections,
+            ['date_from' => $validated['date_from'] ?? null, 'date_to' => $validated['date_to'] ?? null],
+            $request->user()
+        );
     }
 
     public function getCategories(Request $request): JsonResponse
     {
         $this->checkSparePartsReadAccess($request);
 
-        $categories = SparePartCategory::withCount('parts')->orderBy('name', 'asc')->get();
+        $categories = SparePartCategory::withCount('parts')
+            ->orderBy('name', 'asc')
+            ->get()
+            ->map(function ($cat) {
+                return [
+                    'id' => $cat->id,
+                    'name' => $cat->name,
+                    'description' => $cat->description,
+                    'skuCount' => $cat->parts_count,
+                    'partsCount' => $cat->parts_count,
+                    'created_at' => $cat->created_at?->toIso8601String(),
+                    'updated_at' => $cat->updated_at?->toIso8601String(),
+                ];
+            });
 
         return response()->json([
             'success' => true,
@@ -188,8 +381,33 @@ class SparePartsController extends Controller
         return response()->json([
             'success' => true,
             'statusCode' => 201,
-            'data' => $cat,
+            'data' => [
+                'id' => $cat->id,
+                'name' => $cat->name,
+                'description' => $cat->description,
+                'skuCount' => 0,
+                'partsCount' => 0,
+            ],
         ], 201);
+    }
+
+    public function deleteCategory(Request $request, int $id): JsonResponse
+    {
+        $this->checkSparePartsAccess($request);
+
+        $cat = SparePartCategory::withCount('parts')->findOrFail($id);
+
+        if ($cat->parts_count > 0) {
+            throw new ConflictHttpException('Kategori tidak dapat dihapus karena masih memuat SKU aktif.');
+        }
+
+        $cat->delete();
+
+        return response()->json([
+            'success' => true,
+            'statusCode' => 200,
+            'message' => 'Kategori berhasil dihapus.',
+        ]);
     }
 
     public function store(Request $request): JsonResponse
@@ -208,13 +426,14 @@ class SparePartsController extends Controller
 
         return DB::transaction(function () use ($validated, $request) {
             $initialStock = $validated['initialStock'] ?? 0;
+            $minThreshold = $validated['minStockThreshold'] ?? 5;
 
             $part = SparePart::create([
                 'part_number' => $validated['partNumber'],
                 'name' => $validated['name'],
                 'category_id' => $validated['categoryId'],
                 'stock_quantity' => $initialStock,
-                'min_stock_threshold' => $validated['minStockThreshold'] ?? 5,
+                'min_stock_threshold' => $minThreshold,
                 'unit_price' => $validated['unitPrice'],
                 'unit_of_measure' => $validated['unitOfMeasure'] ?? 'PCS',
             ]);
@@ -226,6 +445,7 @@ class SparePartsController extends Controller
                     'quantity_delta' => $initialStock,
                     'balance_after' => $initialStock,
                     'reference_note' => 'Stok awal inisialisasi master data',
+                    'created_at' => now(),
                 ]);
             }
 
@@ -238,10 +458,43 @@ class SparePartsController extends Controller
                 'ip_address' => $request->ip(),
             ]);
 
+            $stockStatus = 'IN_STOCK';
+            if ($initialStock == 0) {
+                $stockStatus = 'OUT_OF_STOCK';
+            } elseif ($initialStock <= $minThreshold) {
+                $stockStatus = 'LOW_STOCK';
+            }
+
+            $part->load('category');
+
             return response()->json([
                 'success' => true,
                 'statusCode' => 201,
-                'data' => $part->load('category'),
+                'message' => 'Suku cadang berhasil didaftarkan.',
+                'data' => [
+                    'id' => $part->id,
+                    'partNumber' => $part->part_number,
+                    'part_number' => $part->part_number,
+                    'name' => $part->name,
+                    'categoryId' => $part->category_id,
+                    'category_id' => $part->category_id,
+                    'category' => $part->category ? [
+                        'id' => $part->category->id,
+                        'name' => $part->category->name,
+                    ] : null,
+                    'stockQuantity' => (int) $part->stock_quantity,
+                    'stock_quantity' => (int) $part->stock_quantity,
+                    'minStockThreshold' => (int) $part->min_stock_threshold,
+                    'min_stock_threshold' => (int) $part->min_stock_threshold,
+                    'unitPrice' => (float) $part->unit_price,
+                    'unit_price' => (float) $part->unit_price,
+                    'unitOfMeasure' => $part->unit_of_measure,
+                    'unit_of_measure' => $part->unit_of_measure,
+                    'stockStatus' => $stockStatus,
+                    'stock_status' => $stockStatus,
+                    'createdAt' => $part->created_at?->toIso8601String(),
+                    'updatedAt' => $part->updated_at?->toIso8601String(),
+                ],
             ], 201);
         });
     }
@@ -279,22 +532,58 @@ class SparePartsController extends Controller
             'ip_address' => $request->ip(),
         ]);
 
+        $part->load('category');
+
+        $stockStatus = 'IN_STOCK';
+        if ($part->stock_quantity == 0) {
+            $stockStatus = 'OUT_OF_STOCK';
+        } elseif ($part->stock_quantity <= $part->min_stock_threshold) {
+            $stockStatus = 'LOW_STOCK';
+        }
+
         return response()->json([
             'success' => true,
             'statusCode' => 200,
-            'data' => $part->load('category'),
+            'message' => 'Suku cadang berhasil diperbarui.',
+            'data' => [
+                'id' => $part->id,
+                'partNumber' => $part->part_number,
+                'part_number' => $part->part_number,
+                'name' => $part->name,
+                'categoryId' => $part->category_id,
+                'category_id' => $part->category_id,
+                'category' => $part->category ? [
+                    'id' => $part->category->id,
+                    'name' => $part->category->name,
+                ] : null,
+                'stockQuantity' => (int) $part->stock_quantity,
+                'stock_quantity' => (int) $part->stock_quantity,
+                'minStockThreshold' => (int) $part->min_stock_threshold,
+                'min_stock_threshold' => (int) $part->min_stock_threshold,
+                'unitPrice' => (float) $part->unit_price,
+                'unit_price' => (float) $part->unit_price,
+                'unitOfMeasure' => $part->unit_of_measure,
+                'unit_of_measure' => $part->unit_of_measure,
+                'stockStatus' => $stockStatus,
+                'stock_status' => $stockStatus,
+                'createdAt' => $part->created_at?->toIso8601String(),
+                'updatedAt' => $part->updated_at?->toIso8601String(),
+            ],
         ]);
     }
 
     public function destroy(Request $request, int $id): JsonResponse
     {
-        $this->checkSparePartsAccess($request);
+        $user = $request->user();
+        if (!$user || !$user->hasRole('ADMIN')) {
+            throw new AccessDeniedHttpException('Hanya Administrator yang memiliki wewenang menghapus data master suku cadang.');
+        }
 
         $part = SparePart::findOrFail($id);
 
         if (WorkOrderPart::where('spare_part_id', $id)->exists() || SparePartSaleItem::where('spare_part_id', $id)->exists()) {
             throw new ConflictHttpException(
-                "Suku cadang '{$part->name}' sudah pernah digunakan dalam SPK bengkel atau transaksi penjualan dan tidak dapat dihapus."
+                "Suku cadang '{$part->name}' sudah pernah digunakan dalam transaksi dan tidak dapat dihapus."
             );
         }
 
@@ -315,7 +604,7 @@ class SparePartsController extends Controller
             return response()->json([
                 'success' => true,
                 'statusCode' => 200,
-                'message' => 'Data suku cadang berhasil dihapus.',
+                'message' => 'Suku cadang berhasil dihapus.',
             ]);
         });
     }
@@ -337,14 +626,16 @@ class SparePartsController extends Controller
             $part = SparePart::lockForUpdate()->findOrFail($id);
             $delta = (int) $validated['quantityDelta'];
 
-            if ($validated['type'] === 'RESTOCK' && $delta < 0) {
-                throw new BadRequestHttpException('Barang masuk (RESTOCK) harus bernilai positif.');
+            if ($validated['type'] === 'RESTOCK' && $delta <= 0) {
+                throw ValidationException::withMessages([
+                    'quantityDelta' => ['Jumlah barang masuk harus lebih besar dari 0.'],
+                ]);
             }
 
             $newStock = $part->stock_quantity + $delta;
 
             if ($newStock < 0) {
-                throw new BadRequestHttpException("Koreksi stok tidak dapat membuat saldo menjadi negatif (Saldo saat ini: {$part->stock_quantity}).");
+                throw new BadRequestHttpException("Koreksi stok tidak dapat membuat saldo menjadi negatif.");
             }
 
             $part->update(['stock_quantity' => $newStock]);
@@ -354,7 +645,8 @@ class SparePartsController extends Controller
                 'type' => $validated['type'],
                 'quantity_delta' => $delta,
                 'balance_after' => $newStock,
-                'reference_note' => $validated['referenceNote'] ?? 'Penyesuaian stok manual',
+                'reference_note' => $validated['referenceNote'] ?? ($validated['type'] === 'RESTOCK' ? 'Penerimaan barang dari supplier' : 'Penyesuaian stok fisik (opname)'),
+                'created_at' => now(),
             ]);
 
             AuditLog::create([
@@ -366,12 +658,42 @@ class SparePartsController extends Controller
                 'ip_address' => $request->ip(),
             ]);
 
+            $stockStatus = 'IN_STOCK';
+            if ($newStock == 0) {
+                $stockStatus = 'OUT_OF_STOCK';
+            } elseif ($newStock <= $part->min_stock_threshold) {
+                $stockStatus = 'LOW_STOCK';
+            }
+
             return response()->json([
                 'success' => true,
                 'statusCode' => 200,
+                'message' => 'Penyesuaian stok berhasil diterapkan.',
                 'data' => [
-                    'sparePart' => $part->load('category'),
-                    'history' => $history,
+                    'sparePart' => [
+                        'id' => $part->id,
+                        'partNumber' => $part->part_number,
+                        'part_number' => $part->part_number,
+                        'name' => $part->name,
+                        'stockQuantity' => $newStock,
+                        'stock_quantity' => $newStock,
+                        'stockStatus' => $stockStatus,
+                        'stock_status' => $stockStatus,
+                    ],
+                    'history' => [
+                        'id' => $history->id,
+                        'sparePartId' => $part->id,
+                        'spare_part_id' => $part->id,
+                        'type' => $history->type,
+                        'quantityDelta' => $delta,
+                        'quantity_delta' => $delta,
+                        'balanceAfter' => $newStock,
+                        'balance_after' => $newStock,
+                        'referenceNote' => $history->reference_note,
+                        'reference_note' => $history->reference_note,
+                        'createdAt' => $history->created_at?->toIso8601String(),
+                        'created_at' => $history->created_at?->toIso8601String(),
+                    ],
                 ],
             ]);
         });
@@ -379,8 +701,6 @@ class SparePartsController extends Controller
 
     /**
      * Kasir Sparepart (Modul Finance):
-     * Memproses pembelian sparepart langsung tanpa servis, langsung VERIFIED ke 1 Rekening/Kasir Resmi Showroom,
-     * dan memotong stok gudang Sparepart secara atomik (OTC_SALE).
      */
     public function directSale(Request $request): JsonResponse
     {
@@ -388,7 +708,7 @@ class SparePartsController extends Controller
 
         $validated = $request->validate([
             'buyerName' => 'nullable|string|max:150',
-            'buyerPhone' => 'nullable|string|max:30',
+            'buyerPhone' => ['nullable', 'string', 'max:30', 'regex:/^[0-9]+$/'],
             'paymentMethod' => 'nullable|in:CASH,QRIS,BANK_TRANSFER,DEBIT_CARD,CREDIT_CARD',
             'paidAmount' => 'nullable|numeric|min:0',
             'referenceProof' => 'nullable|string|max:255',
@@ -396,7 +716,23 @@ class SparePartsController extends Controller
             'items.*.sparePartId' => 'required|exists:spare_parts,id',
             'items.*.quantity' => 'required|integer|min:1',
             'notes' => 'nullable|string|max:255',
+        ], [
+            'buyerPhone.regex' => 'Nomor telepon pembeli harus diisi dengan angka.',
         ]);
+
+        $paymentMethod = $validated['paymentMethod'] ?? 'CASH';
+        if (in_array($paymentMethod, ['BANK_TRANSFER', 'QRIS'], true)) {
+            $ref = trim((string) ($validated['referenceProof'] ?? ''));
+            if (mb_strlen($ref) < 4) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Nomor referensi transaksi wajib diisi minimal 4 karakter untuk QRIS/Transfer Bank.',
+                    'errors' => [
+                        'referenceProof' => ['Nomor referensi transaksi wajib diisi minimal 4 karakter untuk QRIS/Transfer Bank.'],
+                    ],
+                ], 422);
+            }
+        }
 
         return DB::transaction(function () use ($validated, $request) {
             $totalAmount = '0';
@@ -432,6 +768,7 @@ class SparePartsController extends Controller
                     'quantity_delta' => -$qty,
                     'balance_after' => $newStock,
                     'reference_note' => "Kasir Sparepart #{$receiptNumber} • Pembeli: {$buyerName}",
+                    'created_at' => now(),
                 ]);
 
                 $saleItemsData[] = [
@@ -493,7 +830,7 @@ class SparePartsController extends Controller
                 'change_amount' => $changeAmount,
                 'payment_type' => 'SPARE_PART_SALE',
                 'payment_method' => $paymentMethod,
-                'reference_proof' => $validated['referenceProof'] ?? "Nota Kasir Sparepart #{$receiptNumber}",
+                'reference_proof' => $validated['referenceProof'] ?? "Nota Kasir Workshop (Sparepart OTC) #{$receiptNumber}",
                 'status' => 'VERIFIED',
                 'paid_at' => now(),
                 'verified_by_id' => $cashier->id,
@@ -529,15 +866,12 @@ class SparePartsController extends Controller
             return response()->json([
                 'success' => true,
                 'statusCode' => 201,
-                'message' => "Transaksi Kasir Sparepart #{$receiptNumber} lunas & stok gudang diperbarui.",
+                'message' => "Transaksi Kasir Workshop (Sparepart OTC) #{$receiptNumber} lunas & stok gudang diperbarui.",
                 'data' => $transactionPayload,
             ], 201);
         });
     }
 
-    /**
-     * Daftar riwayat transaksi Kasir Sparepart.
-     */
     public function getDirectSaleTransactions(Request $request): JsonResponse
     {
         $this->checkSparePartsCashierAccess($request);
@@ -602,7 +936,7 @@ class SparePartsController extends Controller
 
         $query = SparePartStockHistory::with('sparePart');
 
-        if ($request->filled('sparePartId')) {
+        if ($request->filled('sparePartId') && $request->query('sparePartId') !== 'ALL') {
             $query->where('spare_part_id', $request->query('sparePartId'));
         }
 
@@ -610,12 +944,42 @@ class SparePartsController extends Controller
             $query->where('type', $request->query('type'));
         }
 
-        $histories = $query->orderBy('created_at', 'desc')->take(100)->get();
+        $perPage = (int) $request->query('perPage', 15);
+        $paginated = $query->orderBy('id', 'desc')->paginate($perPage);
+
+        $data = collect($paginated->items())->map(function ($hist) {
+            return [
+                'id' => $hist->id,
+                'sparePartId' => $hist->spare_part_id,
+                'spare_part_id' => $hist->spare_part_id,
+                'partNumber' => $hist->sparePart?->part_number ?? '-',
+                'part_number' => $hist->sparePart?->part_number ?? '-',
+                'partName' => $hist->sparePart?->name ?? 'Suku Cadang',
+                'name' => $hist->sparePart?->name ?? 'Suku Cadang',
+                'type' => $hist->type,
+                'quantityDelta' => (int) $hist->quantity_delta,
+                'quantity_delta' => (int) $hist->quantity_delta,
+                'balanceAfter' => (int) $hist->balance_after,
+                'balance_after' => (int) $hist->balance_after,
+                'referenceNote' => $hist->reference_note,
+                'reference_note' => $hist->reference_note,
+                'createdAt' => $hist->created_at?->toIso8601String(),
+                'created_at' => $hist->created_at?->toIso8601String(),
+                'sparePart' => $hist->sparePart,
+                'spare_part' => $hist->sparePart,
+            ];
+        });
 
         return response()->json([
             'success' => true,
             'statusCode' => 200,
-            'data' => $histories,
+            'data' => $data,
+            'meta' => [
+                'currentPage' => $paginated->currentPage(),
+                'lastPage' => $paginated->lastPage(),
+                'perPage' => $paginated->perPage(),
+                'total' => $paginated->total(),
+            ],
         ]);
     }
 }

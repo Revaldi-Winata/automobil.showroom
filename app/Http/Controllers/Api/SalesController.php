@@ -40,20 +40,46 @@ class SalesController extends Controller
             });
         }
 
-        if ($request->filled('status')) {
+        if ($request->filled('status') && $request->query('status') !== 'ALL') {
             $query->where('status', $request->query('status'));
         }
 
-        $quotations = $query->orderBy('id', 'desc')->get();
+        if ($request->filled('search')) {
+            $search = trim($request->query('search'));
+            $query->where(function ($q) use ($search) {
+                $q->where('quotation_number', 'like', "%{$search}%")
+                    ->orWhereHas('lead.customer', function ($cq) use ($search) {
+                        $cq->where('full_name', 'like', "%{$search}%")
+                            ->orWhere('phone', 'like', "%{$search}%");
+                    })
+                    ->orWhereHas('vehicle.variant.model.brand', function ($bq) use ($search) {
+                        $bq->where('name', 'like', "%{$search}%");
+                    })
+                    ->orWhereHas('vehicle.variant.model', function ($mq) use ($search) {
+                        $mq->where('name', 'like', "%{$search}%");
+                    });
+            });
+        }
+
+        $perPage = (int) $request->query('per_page', $request->query('limit', 15));
+        $page = (int) $request->query('page', 1);
+
+        $paginator = $query->orderBy('id', 'desc')->paginate($perPage, ['*'], 'page', $page);
 
         return response()->json([
             'success' => true,
             'statusCode' => 200,
-            'data' => $quotations,
+            'data' => $paginator->items(),
+            'meta' => [
+                'current_page' => $paginator->currentPage(),
+                'last_page' => $paginator->lastPage(),
+                'per_page' => $paginator->perPage(),
+                'total' => $paginator->total(),
+            ],
         ]);
     }
 
-    public function getQuotationById(int $id): JsonResponse
+    public function getQuotationById(Request $request, int $id): JsonResponse
     {
         $quotation = Quotation::with([
             'lead.customer',
@@ -61,6 +87,15 @@ class SalesController extends Controller
             'vehicle.variant.model.brand',
             'bookings',
         ])->findOrFail($id);
+
+        $user = $request->user();
+        if ($user && $user->role === 'CUSTOMER' && (int) ($quotation->lead?->customer?->user_id ?? 0) !== (int) $user->id) {
+            return response()->json([
+                'success' => false,
+                'statusCode' => 403,
+                'message' => 'Anda tidak memiliki izin untuk mengakses penawaran ini.',
+            ], 403);
+        }
 
         return response()->json([
             'success' => true,
@@ -74,9 +109,9 @@ class SalesController extends Controller
         $validated = $request->validate([
             'leadId' => 'required|exists:leads,id',
             'vehicleId' => 'required|exists:vehicles,id',
-            'vehiclePrice' => 'nullable|numeric',
-            'discountAmount' => 'nullable|numeric',
-            'estimatedTradeIn' => 'nullable|numeric',
+            'vehiclePrice' => 'nullable|numeric|min:0',
+            'discountAmount' => 'nullable|numeric|min:0',
+            'estimatedTradeIn' => 'nullable|numeric|min:0',
             'validUntil' => 'nullable|date',
             'notes' => 'nullable|string',
         ]);
@@ -123,12 +158,15 @@ class SalesController extends Controller
     public function rejectQuotation(Request $request, int $id): JsonResponse
     {
         $validated = $request->validate([
-            'rejectionNotes' => 'nullable|string',
+            'rejectionNotes' => 'required|string|min:5',
+        ], [
+            'rejectionNotes.required' => 'Alasan penolakan wajib diisi minimal 5 karakter.',
+            'rejectionNotes.min' => 'Alasan penolakan wajib diisi minimal 5 karakter.',
         ]);
 
         $quotation = $this->financingService->rejectQuotation(
             $id,
-            $validated['rejectionNotes'] ?? null,
+            $validated['rejectionNotes'],
             $request->user()
         );
 
@@ -153,8 +191,21 @@ class SalesController extends Controller
             });
         }
 
-        if ($request->filled('status')) {
+        if ($request->filled('status') && $request->query('status') !== 'ALL') {
             $query->where('status', $request->query('status'));
+        }
+
+        if ($request->filled('search')) {
+            $search = trim((string) $request->query('search'));
+            $query->where(function ($q) use ($search) {
+                $q->where('booking_number', 'like', "%{$search}%")
+                    ->orWhereHas('customer', function ($cq) use ($search) {
+                        $cq->where('full_name', 'like', "%{$search}%");
+                    })
+                    ->orWhereHas('vehicle', function ($vq) use ($search) {
+                        $vq->where('vin', 'like', "%{$search}%");
+                    });
+            });
         }
 
         $bookings = $query->orderBy('id', 'desc')->get();
@@ -166,7 +217,7 @@ class SalesController extends Controller
         ]);
     }
 
-    public function getBookingById(int $id): JsonResponse
+    public function getBookingById(Request $request, int $id): JsonResponse
     {
         $booking = Booking::with([
             'customer',
@@ -174,6 +225,15 @@ class SalesController extends Controller
             'quotation',
             'salesOrder',
         ])->findOrFail($id);
+
+        $user = $request->user();
+        if ($user && $user->role === 'CUSTOMER' && ($booking->customer?->user_id !== $user->id)) {
+            return response()->json([
+                'success' => false,
+                'statusCode' => 403,
+                'message' => 'Anda tidak memiliki izin untuk aksi ini.',
+            ], 403);
+        }
 
         return response()->json([
             'success' => true,
@@ -184,31 +244,34 @@ class SalesController extends Controller
 
     public function createBooking(Request $request): JsonResponse
     {
+        $maxExpiry = now()->utc()->addDays(30)->addSeconds(5)->toIso8601String();
+        $user = $request->user();
+        $isCustomer = $user && $user->role === 'CUSTOMER';
+
         $validated = $request->validate([
-            'vehicleId' => 'required|exists:vehicles,id',
-            'customerId' => 'nullable|exists:customers,id',
-            'quotationId' => 'nullable|exists:quotations,id',
-            'bookingFee' => 'required|numeric',
-            'expiresAt' => 'nullable|date',
-            'notes' => 'nullable|string',
+            'vehicleId' => 'required|integer|exists:vehicles,id',
+            'customerId' => 'nullable|integer|exists:customers,id',
+            'quotationId' => 'nullable|integer|exists:quotations,id',
+            'bookingFee' => ($isCustomer ? 'nullable' : 'required') . '|numeric|min:1000000|max:500000000',
+            'expiresAt' => "nullable|date|after:now|before_or_equal:{$maxExpiry}",
+            'notes' => 'nullable|string|max:1000',
+        ], [
+            'bookingFee.min' => 'Minimal tanda jadi adalah Rp 1.000.000.',
+            'bookingFee.max' => 'Maksimal tanda jadi adalah Rp 500.000.000.',
+            'expiresAt.after' => 'Tanggal kedaluwarsa booking harus di masa depan.',
+            'expiresAt.before_or_equal' => 'Masa berlaku booking maksimal 30 hari dari sekarang.',
         ]);
 
         $data = [
             'vehicle_id' => $validated['vehicleId'],
-            'customer_id' => $validated['customerId'] ?? null,
+            'customer_id' => $isCustomer ? $user->customerProfile?->id : ($validated['customerId'] ?? null),
             'quotation_id' => $validated['quotationId'] ?? null,
-            'booking_fee' => $validated['bookingFee'],
+            'booking_fee' => $validated['bookingFee'] ?? 5000000,
             'expires_at' => $validated['expiresAt'] ?? null,
             'notes' => $validated['notes'] ?? null,
         ];
 
-        $booking = $this->bookingService->createBooking($data, $request->user());
-
-        // Pemicu Deteksi Bentrok: Tandai sesi test drive / janji temu masa depan pada unit ini
-        \App\Models\TestDrive::where('vehicle_id', $validated['vehicleId'])
-            ->whereIn('status', ['REQUESTED', 'CONFIRMED'])
-            ->where('scheduled_date', '>=', now())
-            ->update(['has_conflict_alert' => true]);
+        $booking = $this->bookingService->createBooking($data, $user);
 
         return response()->json([
             'success' => true,
@@ -221,12 +284,31 @@ class SalesController extends Controller
     public function cancelBooking(Request $request, int $id): JsonResponse
     {
         $validated = $request->validate([
-            'reason' => 'nullable|string',
+            'reason' => 'nullable|string|max:500',
         ]);
+
+        $user = $request->user();
+        if ($user && $user->role === 'CUSTOMER') {
+            $existing = Booking::with('customer')->findOrFail($id);
+            if ($existing->customer?->user_id !== $user->id) {
+                return response()->json([
+                    'success' => false,
+                    'statusCode' => 403,
+                    'message' => 'Anda tidak memiliki izin untuk aksi ini.',
+                ], 403);
+            }
+            if (in_array($existing->status, ['CANCELLED', 'COMPLETED', 'CONVERTED_TO_ORDER', 'EXPIRED'], true)) {
+                return response()->json([
+                    'success' => false,
+                    'statusCode' => 422,
+                    'message' => 'Status transaksi tidak dapat dibatalkan.',
+                ], 422);
+            }
+        }
 
         $booking = $this->bookingService->cancelBooking(
             $id,
-            $request->user(),
+            $user,
             $validated['reason'] ?? null
         );
 
@@ -254,40 +336,138 @@ class SalesController extends Controller
 
     public function getSalesOrders(Request $request): JsonResponse
     {
+        $user = $request->user();
+
+        $summaryQuery = SalesOrder::query();
+        if ($user && $user->role === 'CUSTOMER') {
+            $summaryQuery->whereHas('customer', function ($q) use ($user) {
+                $q->where('user_id', $user->id);
+            });
+        }
+
+        $summaryRow = $summaryQuery->selectRaw("
+            COUNT(*) as total,
+            SUM(CASE WHEN status = 'CONFIRMED' THEN 1 ELSE 0 END) as confirmed,
+            SUM(CASE WHEN status = 'PAID' THEN 1 ELSE 0 END) as paid,
+            SUM(CASE WHEN status = 'DELIVERED' THEN 1 ELSE 0 END) as delivered
+        ")->first();
+
         $query = SalesOrder::with([
             'customer',
             'vehicle.variant.model.brand',
-            'vehicle.statusHistories',
             'sales',
             'onlineSales',
             'offlineSales',
-            'booking.quotation.lead',
+            'payments.refund',
             'financing',
-            'tradeIn',
-            'payments',
+            'tradeIn.inboundProcurement',
         ]);
 
-        $user = $request->user();
         if ($user && $user->role === 'CUSTOMER') {
             $query->whereHas('customer', function ($q) use ($user) {
                 $q->where('user_id', $user->id);
             });
         }
 
-        if ($request->filled('status')) {
-            $query->where('status', $request->query('status'));
+        $statusFilter = $request->query('status');
+        if ($request->filled('status') && $statusFilter !== 'ALL') {
+            $query->where('status', $statusFilter);
         }
 
-        $orders = $query->orderBy('id', 'desc')->get();
+        $cashierStatus = $request->query('cashierStatus');
+        if ($request->filled('cashierStatus')) {
+            $query->where('status', '!=', 'CANCELLED');
+            switch ($cashierStatus) {
+                case 'ALL':
+                    // Exclude fully settled (PAID/DELIVERED with outstanding_balance <= 0 and no PENDING_VERIFICATION payment)
+                    $query->where(function ($q) {
+                        $q->whereNotIn('status', ['PAID', 'DELIVERED'])
+                            ->orWhere('outstanding_balance', '>', 0)
+                            ->orWhereHas('payments', fn ($pq) => $pq->where('status', 'PENDING_VERIFICATION'));
+                    });
+                    break;
+                case 'PENDING_VERIF':
+                    $query->whereHas('payments', fn ($pq) => $pq->where('status', 'PENDING_VERIFICATION'));
+                    break;
+                case 'OUTSTANDING':
+                    $query->where('outstanding_balance', '>', 0);
+                    break;
+                case 'PAID':
+                    $query->where('status', 'PAID');
+                    break;
+                case 'COMMISSION_ACCRUED':
+                    $query->where('commission_status', 'ACCRUED');
+                    break;
+                case 'DELIVERED':
+                    $query->where('status', 'DELIVERED');
+                    break;
+            }
+        }
+
+        $channelFilter = $request->query('channel');
+        if ($request->filled('channel') && $channelFilter !== 'ALL') {
+            if ($channelFilter === 'ONLINE') {
+                $query->where('channel_source', '!=', 'OFFLINE_WALKIN')
+                    ->whereNotNull('online_sales_id');
+            } elseif (in_array($channelFilter, ['WALK_IN', 'OFFLINE'], true)) {
+                $query->where(function ($q) {
+                    $q->where('channel_source', 'OFFLINE_WALKIN')
+                        ->orWhereNull('online_sales_id');
+                });
+            }
+        }
+
+        if ($request->filled('search')) {
+            $search = trim((string) $request->query('search'));
+            $query->where(function ($q) use ($search) {
+                $like = "%{$search}%";
+                $q->where('order_number', 'like', $like)
+                    ->orWhereHas('customer', function ($cq) use ($like) {
+                        $cq->where('full_name', 'like', $like)
+                            ->orWhere('phone', 'like', $like);
+                    })
+                    ->orWhereHas('vehicle', function ($vq) use ($like) {
+                        $vq->where('plate_number', 'like', $like)
+                            ->orWhere('vin', 'like', $like)
+                            ->orWhereHas('variant', function ($varq) use ($like) {
+                                $varq->where('name', 'like', $like)
+                                    ->orWhereHas('model', function ($mq) use ($like) {
+                                        $mq->where('name', 'like', $like)
+                                            ->orWhereHas('brand', function ($bq) use ($like) {
+                                                $bq->where('name', 'like', $like);
+                                            });
+                                    });
+                            });
+                    });
+            });
+        }
+
+        $rawPerPage = $request->query('per_page', $request->query('limit', 10));
+        $perPage = max(1, min(100, (int) $rawPerPage));
+        $page = max(1, (int) $request->query('page', 1));
+
+        $paginator = $query->orderBy('id', 'desc')->paginate($perPage, ['*'], 'page', $page);
 
         return response()->json([
             'success' => true,
             'statusCode' => 200,
-            'data' => $orders,
+            'data' => $paginator->items(),
+            'meta' => [
+                'currentPage' => $paginator->currentPage(),
+                'perPage' => $paginator->perPage(),
+                'total' => $paginator->total(),
+                'lastPage' => $paginator->lastPage(),
+            ],
+            'summary' => [
+                'total' => (int) ($summaryRow->total ?? 0),
+                'confirmed' => (int) ($summaryRow->confirmed ?? 0),
+                'paid' => (int) ($summaryRow->paid ?? 0),
+                'delivered' => (int) ($summaryRow->delivered ?? 0),
+            ],
         ]);
     }
 
-    public function getSalesOrderById(int $id): JsonResponse
+    public function getSalesOrderById(Request $request, int $id): JsonResponse
     {
         $order = SalesOrder::with([
             'customer',
@@ -303,6 +483,17 @@ class SalesController extends Controller
             'handover',
         ])->findOrFail($id);
 
+        $user = $request->user();
+        if ($user && $user->role === 'CUSTOMER') {
+            if ((int) ($order->customer?->user_id ?? 0) !== (int) $user->id) {
+                return response()->json([
+                    'success' => false,
+                    'statusCode' => 403,
+                    'message' => 'Akses ditolak.',
+                ], 403);
+            }
+        }
+
         return response()->json([
             'success' => true,
             'statusCode' => 200,
@@ -313,16 +504,30 @@ class SalesController extends Controller
     public function createSalesOrder(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'bookingId' => 'required|exists:bookings,id',
-            'additionalCosts' => 'nullable|numeric',
-            'salesId' => 'nullable|exists:users,id',
+            'bookingId' => 'required|integer|min:1|exists:bookings,id',
+            'additionalCosts' => 'nullable|numeric|min:0',
+            'salesId' => 'nullable|integer|min:1|exists:users,id',
             'commissionRate' => 'nullable|numeric|min:0|max:10',
             'commissionOnlinePercent' => 'nullable|numeric|min:0|max:100',
-            'orderNotes' => 'nullable|string',
+            'orderNotes' => 'nullable|string|max:1000',
+            'webChatRoomId' => 'nullable|integer|min:1|exists:web_chat_rooms,id',
         ]);
 
         return DB::transaction(function () use ($validated, $request) {
-            $booking = Booking::with(['vehicle', 'customer', 'quotation.lead'])->lockForUpdate()->findOrFail($validated['bookingId']);
+            $booking = Booking::with(['vehicle', 'customer', 'quotation.lead', 'salesOrder'])
+                ->lockForUpdate()
+                ->findOrFail($validated['bookingId']);
+
+            if (
+                in_array($booking->status, ['CANCELLED', 'EXPIRED', 'CONVERTED_TO_ORDER'], true) ||
+                $booking->salesOrder !== null
+            ) {
+                return response()->json([
+                    'success' => false,
+                    'statusCode' => 422,
+                    'message' => 'Booking ini sudah diterbitkan SPK atau tidak valid.',
+                ], 422);
+            }
 
             $dateStr = now()->format('Ymd');
             $randSuffix = str_pad((string) mt_rand(1000, 9999), 4, '0', STR_PAD_LEFT);
@@ -340,7 +545,7 @@ class SalesController extends Controller
             // Deteksi Asal Kanal & Penugasan Komisi Sales Online vs Sales Offline
             $lead = $booking->quotation?->lead;
             $leadSource = $lead?->source ?? 'WALK_IN';
-            $isOnlineOrigin = in_array($leadSource, ['WEBSITE_CATALOG', 'AI_ASSISTANT', 'WHATSAPP_INQUIRY', 'SOCIAL_MEDIA'], true);
+            $isOnlineOrigin = in_array($leadSource, ['WEBSITE_CATALOG', 'AI_ASSISTANT', 'WHATSAPP_INQUIRY', 'SOCIAL_MEDIA', 'ONLINE_INQUIRY'], true) || !empty($validated['webChatRoomId']);
 
             $offlineSalesId = $validated['salesId'] ?? $request->user()->id;
             $onlineSalesId = null;
@@ -350,7 +555,7 @@ class SalesController extends Controller
 
             if ($isOnlineOrigin) {
                 $channelSource = 'ONLINE_INQUIRY';
-                $onlineSalesId = $lead?->assigned_sales_id;
+                $onlineSalesId = $lead?->assigned_sales_id ?? $request->user()->id;
                 // Default preset: 20% Online : 80% Offline (bisa di-override dari request)
                 $onPercent = isset($validated['commissionOnlinePercent']) ? (float) $validated['commissionOnlinePercent'] : 20.0;
                 $offPercent = max(0, 100.0 - $onPercent);
@@ -391,6 +596,38 @@ class SalesController extends Controller
 
             $booking->update(['status' => 'CONVERTED_TO_ORDER']);
 
+            AuditLog::create([
+                'user_id' => $request->user()->id,
+                'action' => 'CREATE_SALES_ORDER',
+                'module' => 'SALES',
+                'record_id' => $order->id,
+                'payload' => json_encode([
+                    'orderNumber' => $order->order_number,
+                    'bookingId' => $booking->id,
+                    'metadata' => [
+                        'orderNotes' => $validated['orderNotes'] ?? null,
+                    ],
+                ]),
+                'ip_address' => $request->ip(),
+            ]);
+
+            if (!empty($validated['webChatRoomId'])) {
+                $chatRoom = \App\Models\WebChatRoom::find($validated['webChatRoomId']);
+                if ($chatRoom) {
+                    $chatRoom->update([
+                        'sales_order_id' => $order->id,
+                        'status' => 'CONVERTED_LEAD',
+                        'admin_id' => $chatRoom->admin_id ?? $request->user()->id,
+                    ]);
+                    \App\Models\WebChatMessage::create([
+                        'room_id' => $chatRoom->id,
+                        'sender_type' => 'SYSTEM',
+                        'message' => "Diskusi telah diteruskan ke Dokumen Transaksi #{$order->order_number}",
+                        'is_read' => true,
+                    ]);
+                }
+            }
+
             return response()->json([
                 'success' => true,
                 'statusCode' => 201,
@@ -401,15 +638,39 @@ class SalesController extends Controller
 
     public function updateSalesOrderStatus(Request $request, int $id): JsonResponse
     {
+        $isCancelled = $request->input('status') === 'CANCELLED';
         $validated = $request->validate([
             'status' => 'required|in:DRAFT,CONFIRMED,PROCESSING_FINANCE,PAID,DELIVERED,CANCELLED',
-            'notes' => 'nullable|string',
+            'notes' => $isCancelled
+                ? 'required|string|min:5|max:1000'
+                : 'nullable|string|max:1000',
         ]);
 
         return DB::transaction(function () use ($id, $validated, $request) {
             $order = SalesOrder::with(['vehicle', 'customer', 'booking.quotation.lead'])->lockForUpdate()->findOrFail($id);
             $oldStatus = $order->status;
             $newStatus = $validated['status'];
+
+            $allowedTransitions = [
+                'DRAFT' => ['CONFIRMED', 'CANCELLED'],
+                'CONFIRMED' => ['PROCESSING_FINANCE', 'PAID', 'CANCELLED'],
+                'PROCESSING_FINANCE' => ['PAID', 'CANCELLED'],
+                'PAID' => ['DELIVERED', 'CANCELLED'],
+                'DELIVERED' => [],
+                'CANCELLED' => [],
+            ];
+
+            $allowedNext = $allowedTransitions[$oldStatus] ?? [];
+            if (!in_array($newStatus, $allowedNext, true)) {
+                return response()->json([
+                    'success' => false,
+                    'statusCode' => 422,
+                    'message' => 'Transisi status SPK tidak diizinkan.',
+                    'errors' => [
+                        'status' => ["Transisi dari {$oldStatus} ke {$newStatus} tidak valid."],
+                    ],
+                ], 422);
+            }
 
             $order->update([
                 'status' => $newStatus,
@@ -438,6 +699,7 @@ class SalesController extends Controller
                 } else {
                     $activeLead = Lead::where('customer_id', $order->customer_id)
                         ->where('interested_vehicle_id', $order->vehicle_id)
+                        ->orderByDesc('id')
                         ->first();
                     if ($activeLead) {
                         $activeLead->update(['status' => 'SOLD']);

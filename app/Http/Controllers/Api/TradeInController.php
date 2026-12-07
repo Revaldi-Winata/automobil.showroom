@@ -20,13 +20,29 @@ class TradeInController extends Controller
      */
     public function index(Request $request): JsonResponse
     {
+        $user = $request->user();
+
+        $summaryQuery = TradeInRecord::query();
+        if ($user && $user->role === 'CUSTOMER') {
+            $summaryQuery->whereHas('salesOrder.customer', function ($q) use ($user) {
+                $q->where('user_id', $user->id);
+            });
+        }
+
+        $summaryRow = $summaryQuery->selectRaw("
+            COUNT(*) as total,
+            SUM(CASE WHEN status = 'PENDING_INSPECTION' THEN 1 ELSE 0 END) as pending_inspection,
+            SUM(CASE WHEN status = 'APPRAISED' THEN 1 ELSE 0 END) as appraised,
+            SUM(CASE WHEN status = 'ACCEPTED' THEN 1 ELSE 0 END) as accepted,
+            SUM(CASE WHEN status = 'REJECTED' THEN 1 ELSE 0 END) as rejected
+        ")->first();
+
         $query = TradeInRecord::with([
             'salesOrder.customer',
             'salesOrder.vehicle.variant.model.brand',
             'inboundProcurement',
         ]);
 
-        $user = $request->user();
         if ($user && $user->role === 'CUSTOMER') {
             $query->whereHas('salesOrder.customer', function ($q) use ($user) {
                 $q->where('user_id', $user->id);
@@ -38,7 +54,7 @@ class TradeInController extends Controller
         }
 
         if ($request->filled('search')) {
-            $s = trim($request->query('search'));
+            $s = trim((string) $request->query('search'));
             $query->where(function ($q) use ($s) {
                 $q->where('vehicle_brand', 'like', "%{$s}%")
                     ->orWhere('vehicle_model', 'like', "%{$s}%")
@@ -52,14 +68,28 @@ class TradeInController extends Controller
             });
         }
 
-        $items = $query->orderBy('id', 'desc')->get();
+        $perPage = min(100, max(1, (int) ($request->query('limit') ?? $request->query('per_page') ?? 10)));
+        $paginator = $query->orderBy('id', 'desc')->paginate($perPage);
 
         return response()->json([
             'success' => true,
             'statusCode' => 200,
             'data' => [
-                'items' => $items,
-                'total' => $items->count(),
+                'items' => $paginator->items(),
+                'total' => $paginator->total(),
+                'meta' => [
+                    'currentPage' => $paginator->currentPage(),
+                    'perPage' => $paginator->perPage(),
+                    'total' => $paginator->total(),
+                    'lastPage' => $paginator->lastPage(),
+                ],
+                'summary' => [
+                    'total' => (int) ($summaryRow->total ?? 0),
+                    'pendingInspection' => (int) ($summaryRow->pending_inspection ?? 0),
+                    'appraised' => (int) ($summaryRow->appraised ?? 0),
+                    'accepted' => (int) ($summaryRow->accepted ?? 0),
+                    'rejected' => (int) ($summaryRow->rejected ?? 0),
+                ],
             ],
         ]);
     }
@@ -67,13 +97,30 @@ class TradeInController extends Controller
     /**
      * Mengambil rincian detail lembar taksiran unit trade-in.
      */
-    public function show(int $id): JsonResponse
+    public function show(Request $request, int $id): JsonResponse
     {
+        $user = $request->user();
+        if ($user && $user->role === 'WORKSHOP_STAFF') {
+            return response()->json([
+                'success' => false,
+                'statusCode' => 403,
+                'message' => 'Anda tidak memiliki akses ke detail taksiran tukar tambah.',
+            ], 403);
+        }
+
         $record = TradeInRecord::with([
             'salesOrder.customer',
             'salesOrder.vehicle.variant.model.brand',
             'inboundProcurement',
         ])->findOrFail($id);
+
+        if ($user && $user->role === 'CUSTOMER' && $record->salesOrder?->customer?->user_id !== $user->id) {
+            return response()->json([
+                'success' => false,
+                'statusCode' => 403,
+                'message' => 'Anda hanya dapat melihat taksiran tukar tambah milik Anda sendiri.',
+            ], 403);
+        }
 
         return response()->json([
             'success' => true,
@@ -91,8 +138,8 @@ class TradeInController extends Controller
             'salesOrderId' => 'required|exists:sales_orders,id',
             'vehicleBrand' => 'required|string|max:100',
             'vehicleModel' => 'required|string|max:100',
-            'manufactureYear' => 'required|integer',
-            'odometerReading' => 'required|integer',
+            'manufactureYear' => 'required|integer|min:1980|max:2030',
+            'odometerReading' => 'required|integer|min:0',
             'licensePlate' => 'required|string|max:20',
             'variantId' => 'nullable|exists:vehicle_variants,id',
             'vin' => 'nullable|string|max:50',
@@ -102,6 +149,24 @@ class TradeInController extends Controller
             'inspectionReport' => 'nullable|string',
             'appraisedValue' => 'nullable|numeric|min:0',
         ]);
+
+        $user = $request->user();
+        $order = SalesOrder::with('customer')->find($validated['salesOrderId']);
+        if ($order && $user && $user->role === 'CUSTOMER' && (int) ($order->customer?->user_id ?? 0) !== (int) $user->id) {
+            return response()->json([
+                'success' => false,
+                'statusCode' => 403,
+                'message' => 'Anda hanya dapat mengajukan tukar tambah untuk Sales Order milik Anda sendiri.',
+            ], 403);
+        }
+
+        if (!$order || in_array($order->status, ['CANCELLED', 'PAID', 'REFUNDED'])) {
+            return response()->json([
+                'success' => false,
+                'statusCode' => 422,
+                'message' => 'Sales Order tidak aktif atau sudah lunas/dibatalkan.',
+            ], 422);
+        }
 
         $existing = TradeInRecord::where('sales_order_id', $validated['salesOrderId'])->first();
         if ($existing && $existing->status === 'ACCEPTED') {
@@ -131,12 +196,14 @@ class TradeInController extends Controller
             ]
         );
 
+        $statusCode = $record->wasRecentlyCreated ? 201 : 200;
+
         return response()->json([
             'success' => true,
-            'statusCode' => 201,
+            'statusCode' => $statusCode,
             'message' => 'Permintaan tukar tambah berhasil dicatat dan masuk antrean inspeksi lapangan.',
-            'data' => $record->load(['salesOrder.customer', 'salesOrder.vehicle']),
-        ], 201);
+            'data' => $record->load(['salesOrder.customer', 'salesOrder.vehicle.variant.model.brand', 'inboundProcurement']),
+        ], $statusCode);
     }
 
     /**
@@ -148,8 +215,8 @@ class TradeInController extends Controller
             'salesOrderId' => 'required|exists:sales_orders,id',
             'vehicleBrand' => 'required|string|max:100',
             'vehicleModel' => 'required|string|max:100',
-            'manufactureYear' => 'required|integer',
-            'odometerReading' => 'required|integer',
+            'manufactureYear' => 'required|integer|min:1980|max:2030',
+            'odometerReading' => 'required|integer|min:0',
             'licensePlate' => 'required|string|max:20',
             'variantId' => 'nullable|exists:vehicle_variants,id',
             'vin' => 'nullable|string|max:50',
@@ -159,6 +226,24 @@ class TradeInController extends Controller
             'inspectionReport' => 'nullable|string',
             'appraisedValue' => 'required|numeric|min:0',
         ]);
+
+        $user = $request->user();
+        $order = SalesOrder::with('customer')->find($validated['salesOrderId']);
+        if ($order && $user && $user->role === 'CUSTOMER' && (int) ($order->customer?->user_id ?? 0) !== (int) $user->id) {
+            return response()->json([
+                'success' => false,
+                'statusCode' => 403,
+                'message' => 'Anda hanya dapat mengajukan tukar tambah untuk Sales Order milik Anda sendiri.',
+            ], 403);
+        }
+
+        if (!$order || in_array($order->status, ['CANCELLED', 'PAID', 'REFUNDED'])) {
+            return response()->json([
+                'success' => false,
+                'statusCode' => 422,
+                'message' => 'Sales Order tidak aktif atau sudah lunas/dibatalkan.',
+            ], 422);
+        }
 
         $existing = TradeInRecord::where('sales_order_id', $validated['salesOrderId'])->first();
         if ($existing && $existing->status === 'ACCEPTED') {
@@ -188,12 +273,14 @@ class TradeInController extends Controller
             ]
         );
 
+        $statusCode = $record->wasRecentlyCreated ? 201 : 200;
+
         return response()->json([
             'success' => true,
-            'statusCode' => 201,
+            'statusCode' => $statusCode,
             'message' => 'Data appraisal berhasil dicatat berstatus APPRAISED menunggu persetujuan manager.',
-            'data' => $record->load(['salesOrder.customer', 'salesOrder.vehicle']),
-        ], 201);
+            'data' => $record->load(['salesOrder.customer', 'salesOrder.vehicle.variant.model.brand', 'inboundProcurement']),
+        ], $statusCode);
     }
 
     /**
@@ -223,11 +310,27 @@ class TradeInController extends Controller
 
         return DB::transaction(function () use ($id, $validated, $user) {
             $record = TradeInRecord::lockForUpdate()->findOrFail($id);
+
+            if (in_array($record->status, ['ACCEPTED', 'REJECTED'])) {
+                return response()->json([
+                    'success' => false,
+                    'statusCode' => 422,
+                    'message' => 'Status taksiran sudah diproses sebelumnya.',
+                ], 422);
+            }
+
+            $order = SalesOrder::lockForUpdate()->find($record->sales_order_id);
+            if (!$order || in_array($order->status, ['CANCELLED', 'PAID', 'REFUNDED'])) {
+                return response()->json([
+                    'success' => false,
+                    'statusCode' => 422,
+                    'message' => 'Sales Order tidak aktif atau sudah lunas/dibatalkan.',
+                ], 422);
+            }
+
             $newStatus = $validated['approved'] ? 'ACCEPTED' : 'REJECTED';
 
             $record->status = $newStatus;
-
-            $order = SalesOrder::lockForUpdate()->find($record->sales_order_id);
 
             if ($validated['approved']) {
                 // 1. Rekonsiliasi Atomik Saldo Tagihan SPK

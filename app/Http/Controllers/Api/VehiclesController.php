@@ -61,6 +61,14 @@ class VehiclesController extends Controller
             $query->where('ownership_type', $request->query('ownershipType'));
         }
 
+        if ($request->filled('conditionType')) {
+            $query->where('condition_type', $request->query('conditionType'));
+        }
+
+        if ($request->filled('platePolicy')) {
+            $query->where('plate_policy', $request->query('platePolicy'));
+        }
+
         if ($request->filled('minPrice')) {
             $query->where('price', '>=', $request->query('minPrice'));
         }
@@ -85,7 +93,7 @@ class VehiclesController extends Controller
         }
 
         $page = max(1, (int) $request->query('page', 1));
-        $limit = min(100, max(1, (int) $request->query('limit', 12)));
+        $limit = min(100, max(1, (int) $request->query('limit', 15)));
 
         $isStaff = $user && in_array($user->role, ['ADMIN', 'SALES', 'SALES_MANAGER', 'INVENTORY_STAFF', 'FINANCE_STAFF', 'WORKSHOP_STAFF', 'MANAGEMENT'], true);
 
@@ -96,6 +104,15 @@ class VehiclesController extends Controller
             ->get();
 
         $items = $rawVehicles->map(fn (Vehicle $v) => $this->formatVehicle($v, $isStaff))->values();
+
+        $summaryRow = Vehicle::query()
+            ->selectRaw("
+                COUNT(*) as total,
+                COALESCE(SUM(CASE WHEN status = 'AVAILABLE' THEN 1 ELSE 0 END), 0) as available,
+                COALESCE(SUM(CASE WHEN status = 'RESERVED' THEN 1 ELSE 0 END), 0) as reserved,
+                COALESCE(SUM(CASE WHEN status = 'SOLD' THEN 1 ELSE 0 END), 0) as sold
+            ")
+            ->first();
 
         return response()->json([
             'success' => true,
@@ -108,6 +125,12 @@ class VehiclesController extends Controller
                     'page' => $page,
                     'limit' => $limit,
                     'totalPages' => (int) ceil($total / $limit),
+                ],
+                'summary' => [
+                    'total' => (int) ($summaryRow->total ?? 0),
+                    'available' => (int) ($summaryRow->available ?? 0),
+                    'reserved' => (int) ($summaryRow->reserved ?? 0),
+                    'sold' => (int) ($summaryRow->sold ?? 0),
                 ],
             ],
         ]);
@@ -196,9 +219,9 @@ class VehiclesController extends Controller
             'engineNumber' => 'required|string|max:50|unique:vehicles,engine_number',
             'plateNumber' => 'nullable|string|max:20',
             'color' => 'required|string|max:50',
-            'odometer' => 'nullable|integer',
-            'manufactureYear' => 'required|integer',
-            'price' => 'required|numeric',
+            'odometer' => 'nullable|integer|min:0',
+            'manufactureYear' => 'required|integer|min:1900|max:2100',
+            'price' => 'required|numeric|min:0',
             'description' => 'nullable|string',
             'photos' => 'nullable|array',
         ]);

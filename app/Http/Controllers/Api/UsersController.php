@@ -58,7 +58,7 @@ class UsersController extends Controller
             'fullName' => 'required|string|max:150',
             'email' => 'required|email|max:191|unique:users,email',
             'password' => 'required|string|min:6',
-            'phone' => 'nullable|string|max:30',
+            'phone' => ['nullable', 'string', 'max:30', 'regex:/^[0-9]+$/'],
             'role' => 'required|in:CUSTOMER,SALES,SALES_MANAGER,INVENTORY_STAFF,SPARE_PART_STAFF,FINANCE_STAFF,WORKSHOP_STAFF,ADMIN,MANAGEMENT',
             'isActive' => 'nullable|boolean',
         ]);
@@ -94,11 +94,29 @@ class UsersController extends Controller
 
         $validated = $request->validate([
             'fullName' => 'nullable|string|max:150',
-            'phone' => 'nullable|string|max:30',
+            'phone' => ['nullable', 'string', 'max:30', 'regex:/^[0-9]+$/'],
             'role' => 'nullable|in:CUSTOMER,SALES,SALES_MANAGER,INVENTORY_STAFF,SPARE_PART_STAFF,FINANCE_STAFF,WORKSHOP_STAFF,ADMIN,MANAGEMENT',
             'isActive' => 'nullable|boolean',
             'password' => 'nullable|string|min:6',
         ]);
+
+        // Self-lockout guard: prevent active admin from deactivating or changing their own role
+        if ($request->user() && $request->user()->id === $user->id) {
+            if (array_key_exists('isActive', $validated) && $validated['isActive'] === false) {
+                return response()->json([
+                    'success' => false,
+                    'statusCode' => 422,
+                    'message' => 'Anda tidak dapat menonaktifkan akun sendiri.',
+                ], 422);
+            }
+            if (isset($validated['role']) && $validated['role'] !== $user->role) {
+                return response()->json([
+                    'success' => false,
+                    'statusCode' => 422,
+                    'message' => 'Anda tidak dapat mengubah peran akun sendiri.',
+                ], 422);
+            }
+        }
 
         if (isset($validated['fullName'])) {
             $user->full_name = $validated['fullName'];

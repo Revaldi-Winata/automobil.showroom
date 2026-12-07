@@ -2,133 +2,140 @@
 
 namespace App\Services;
 
-use App\Models\FollowUp;
-use App\Models\Lead;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
- * Service Analisis & Prediksi Machine Learning untuk CRM & Sales Pipeline Showroom.
- * 
- * Menerapkan Multivariate Logistic Scoring Classifier & Propensity Scoring
- * untuk memprediksi probabilitas konversi prospek (Win Probability), mendeteksi
- * risiko churn (Drop-off Risk), dan memberikan rekomendasi keputusan strategis showroom.
+ * Service Analitik CRM & Sales Pipeline Showroom.
+ *
+ * Menghitung metrik KPI showroom, funnel konversi, distribusi saluran,
+ * tren follow-up 7 hari, serta daftar prospek prioritas & risiko tidak aktif
+ * menggunakan aturan bisnis deterministik.
  */
 class CrmMlPredictiveService
 {
+    private const ACTIVE_STAGES = [
+        'LEAD',
+        'INQUIRY',
+        'CONTACTED',
+        'INTERESTED',
+        'NEGOTIATION',
+        'BOOKING',
+    ];
+
+    private const STAGE_LABELS = [
+        'LEAD' => 'Prospek Baru',
+        'INQUIRY' => 'Peminat Awal',
+        'CONTACTED' => 'Terkontak',
+        'INTERESTED' => 'Minat Kuat',
+        'NEGOTIATION' => 'Negosiasi',
+        'BOOKING' => 'Booking Unit',
+        'SOLD' => 'Terjual (Won)',
+        'LOST' => 'Gagal (Lost)',
+    ];
+
+    private const CHANNEL_LABELS = [
+        'WALK_IN' => 'Tamu Showroom',
+        'WEBSITE_CATALOG' => 'Katalog Web',
+        'AI_ASSISTANT' => 'Konsultasi AI',
+        'PHONE_INQUIRY' => 'Telepon Masuk',
+        'WHATSAPP_INQUIRY' => 'WhatsApp Gateway',
+        'EXHIBITION_EVENT' => 'Pameran / Event',
+        'CORPORATE_OUTBOUND' => 'Korporasi / Outbound',
+        'SOCIAL_MEDIA' => 'Media Sosial',
+        'REFERRAL' => 'Rekomendasi',
+    ];
+
     /**
-     * Menghasilkan metrik analitik CRM, visualisasi data, dan inferensi ML berdasarkan periode.
-     * 
-     * @param string $period 'today' | 'week' | 'month' | 'all'
+     * Menghasilkan metrik analitik CRM, visualisasi data, dan insight bisnis berdasarkan periode.
+     *
+     * @param string   $period  'today' | 'week' | 'month' | 'all'
      * @param int|null $salesId Filter opsional berdasarkan sales rep
      */
     public function getAnalyticsAndPredictions(string $period = 'all', ?int $salesId = null): array
     {
         $startDate = $this->resolveStartDate($period);
 
-        // 1. Query Prospek dalam periode
-        $leadsQuery = Lead::with(['customer', 'assignedSales', 'interestedVehicle.variant.model.brand', 'followUps']);
-        if ($salesId) {
-            $leadsQuery->where('assigned_sales_id', $salesId);
-        }
-        if ($startDate) {
-            $leadsQuery->where('created_at', '>=', $startDate);
-        }
-        $leads = $leadsQuery->get();
+        // Query 1: Prospek dalam periode beserta relasi ringkas (tanpa N+1)
+        $leads = DB::table('leads')
+            ->leftJoin('customers', 'leads.customer_id', '=', 'customers.id')
+            ->leftJoin('users as sales', 'leads.assigned_sales_id', '=', 'sales.id')
+            ->leftJoin('vehicles', 'leads.interested_vehicle_id', '=', 'vehicles.id')
+            ->leftJoin('vehicle_variants', 'vehicles.variant_id', '=', 'vehicle_variants.id')
+            ->leftJoin('vehicle_models', 'vehicle_variants.model_id', '=', 'vehicle_models.id')
+            ->leftJoin('brands', 'vehicle_models.brand_id', '=', 'brands.id')
+            ->when($salesId !== null, fn ($q) => $q->where('leads.assigned_sales_id', $salesId))
+            ->when($startDate !== null, fn ($q) => $q->where('leads.created_at', '>=', $startDate))
+            ->select([
+                'leads.id',
+                'leads.lead_code',
+                'leads.status',
+                'leads.source',
+                'leads.priority_score',
+                'leads.budget_range',
+                'leads.updated_at',
+                'customers.full_name as customer_name',
+                'sales.full_name as assigned_sales_name',
+                'vehicles.id as vehicle_id',
+                'vehicles.price as vehicle_price',
+                'brands.name as brand_name',
+                'vehicle_models.name as model_name',
+            ])
+            ->get();
 
-        // Query Follow-ups dalam periode
-        $followUpsQuery = FollowUp::query();
-        if ($startDate) {
-            $followUpsQuery->where('scheduled_date', '>=', $startDate);
-        }
-        if ($salesId) {
-            $followUpsQuery->whereHas('lead', fn($q) => $q->where('assigned_sales_id', $salesId));
-        }
-        $followUps = $followUpsQuery->get();
+        // Query 2: Jumlah follow-up selesai per lead (untuk daftar prospek prioritas & risiko)
+        $completedFuByLead = $leads->isNotEmpty()
+            ? DB::table('follow_ups')
+                ->where(function ($q) {
+                    $q->where('is_completed', true)
+                        ->orWhereNotNull('actual_date');
+                })
+                ->whereIn('lead_id', $leads->pluck('id')->all())
+                ->select('lead_id', DB::raw('COUNT(*) as total'))
+                ->groupBy('lead_id')
+                ->pluck('total', 'lead_id')
+            : collect();
 
-        // 2. Metrik Utama (Showroom KPIs)
+        // Query 3: Agregasi Follow-up dalam periode terpilih
+        $followUpsStats = DB::table('follow_ups')
+            ->when($salesId !== null, function ($q) use ($salesId) {
+                $q->join('leads', 'follow_ups.lead_id', '=', 'leads.id')
+                    ->where('leads.assigned_sales_id', $salesId);
+            })
+            ->when($startDate !== null, fn ($q) => $q->where('follow_ups.scheduled_date', '>=', $startDate))
+            ->selectRaw('COUNT(*) as total_count, COALESCE(SUM(CASE WHEN follow_ups.is_completed = 1 OR follow_ups.actual_date IS NOT NULL THEN 1 ELSE 0 END), 0) as completed_count')
+            ->first();
+
+        // Query 4: Follow-up 7 hari kalender terakhir (selalu 7 hari penuh, hanya difilter salesId)
+        $trendStart = Carbon::today()->subDays(6)->startOfDay();
+        $trendEnd = Carbon::today()->endOfDay();
+        $trendFollowUps = DB::table('follow_ups')
+            ->when($salesId !== null, function ($q) use ($salesId) {
+                $q->join('leads', 'follow_ups.lead_id', '=', 'leads.id')
+                    ->where('leads.assigned_sales_id', $salesId);
+            })
+            ->whereBetween('follow_ups.scheduled_date', [$trendStart, $trendEnd])
+            ->select([
+                'follow_ups.scheduled_date',
+                'follow_ups.is_completed',
+                'follow_ups.actual_date',
+            ])
+            ->get();
+
+        // Hitung Metrik Utama
         $totalLeads = $leads->count();
-        $activeStages = ['LEAD', 'INQUIRY', 'CONTACTED', 'INTERESTED', 'NEGOTIATION', 'BOOKING'];
-        $activeLeads = $leads->whereIn('status', $activeStages);
-        $soldLeads = $leads->where('status', 'SOLD');
-        $lostLeads = $leads->where('status', 'LOST');
-
-        $soldCount = $soldLeads->count();
-        $lostCount = $lostLeads->count();
+        $activeLeads = $leads->whereIn('status', self::ACTIVE_STAGES);
+        $soldCount = $leads->where('status', 'SOLD')->count();
+        $lostCount = $leads->where('status', 'LOST')->count();
         $closedCount = $soldCount + $lostCount;
         $conversionRate = $closedCount > 0 ? round(($soldCount / $closedCount) * 100, 1) : 0.0;
 
-        $completedFollowUps = $followUps->filter(fn($fu) => $fu->is_completed || !empty($fu->actual_date))->count();
-        $totalFollowUps = $followUps->count();
+        $totalFollowUps = (int) ($followUpsStats->total_count ?? 0);
+        $completedFollowUps = (int) ($followUpsStats->completed_count ?? 0);
         $completionRate = $totalFollowUps > 0 ? round(($completedFollowUps / $totalFollowUps) * 100, 1) : 0.0;
 
-        // Total Estimasi Nilai Pipeline (OTR)
-        $pipelineValue = $activeLeads->sum(function ($lead) {
-            if ($lead->interestedVehicle && $lead->interestedVehicle->price) {
-                return (float) $lead->interestedVehicle->price;
-            }
-            if ($lead->budget_range) {
-                return (float) $lead->budget_range;
-            }
-            return 350000000.0; // Default estimasi unit rata-rata showroom
-        });
-
-        // 3. Data Funnel Konversi Penjualan
-        $allStages = ['LEAD', 'INQUIRY', 'CONTACTED', 'INTERESTED', 'NEGOTIATION', 'BOOKING', 'SOLD', 'LOST'];
-        $stageLabels = [
-            'LEAD' => 'Prospek Baru',
-            'INQUIRY' => 'Peminat Awal',
-            'CONTACTED' => 'Terkontak',
-            'INTERESTED' => 'Minat Kuat',
-            'NEGOTIATION' => 'Negosiasi',
-            'BOOKING' => 'Booking Unit',
-            'SOLD' => 'Terjual (Won)',
-            'LOST' => 'Gagal (Lost)',
-        ];
-
-        $funnelData = [];
-        foreach ($allStages as $st) {
-            $count = $leads->where('status', $st)->count();
-            $funnelData[] = [
-                'stage' => $st,
-                'label' => $stageLabels[$st],
-                'count' => $count,
-                'percentage' => $totalLeads > 0 ? round(($count / $totalLeads) * 100, 1) : 0,
-            ];
-        }
-
-        // 4. Data Distribusi Saluran (Source Breakdown)
-        $channelLabels = [
-            'WALK_IN' => 'Tamu Showroom',
-            'WEBSITE_CATALOG' => 'Katalog Web',
-            'WHATSAPP_INQUIRY' => 'WhatsApp Gateway',
-            'AI_ASSISTANT' => 'Konsultasi AI',
-            'PHONE_INQUIRY' => 'Telepon Masuk',
-            'REFERRAL' => 'Rekomendasi',
-        ];
-
-        $channelGrouped = $leads->groupBy('source');
-        $channelData = [];
-        foreach ($channelGrouped as $srcKey => $srcLeads) {
-            $cCount = $srcLeads->count();
-            $cWon = $srcLeads->where('status', 'SOLD')->count();
-            $channelData[] = [
-                'channelKey' => $srcKey,
-                'name' => $channelLabels[$srcKey] ?? str_replace('_', ' ', $srcKey),
-                'count' => $cCount,
-                'percentage' => $totalLeads > 0 ? round(($cCount / $totalLeads) * 100, 1) : 0,
-                'conversionRate' => $cCount > 0 ? round(($cWon / $cCount) * 100, 1) : 0,
-            ];
-        }
-
-        // Urutkan channel dari volume terbesar
-        usort($channelData, fn($a, $b) => $b['count'] <=> $a['count']);
-
-        // 5. Tren Aktivitas Harian (7 titik waktu terakhir)
-        $activityTrends = $this->generateActivityTrends($followUps);
-
-        // 6. MACHINE LEARNING ENGINE: Propensity Scoring & Predictive Insights
-        $mlResults = $this->runMlPropensityClassifier($activeLeads);
+        $pipelineValue = (float) $activeLeads->sum(fn (object $lead) => $this->resolveLeadPipelineValue($lead));
 
         return [
             'period' => $period,
@@ -143,208 +150,211 @@ class CrmMlPredictiveService
                 'completedFollowUps' => $completedFollowUps,
                 'completionRate' => $completionRate,
             ],
-            'funnelData' => $funnelData,
-            'channelData' => $channelData,
-            'activityTrends' => $activityTrends,
-            'mlIntelligence' => $mlResults,
+            'funnelData' => $this->buildFunnelData($leads, $totalLeads),
+            'channelData' => $this->buildChannelData($leads, $totalLeads),
+            'activityTrends' => $this->generateActivityTrends($trendFollowUps),
+            'insights' => $this->buildBusinessInsights(
+                $activeLeads,
+                $completedFuByLead,
+                $completionRate,
+                $totalFollowUps
+            ),
         ];
     }
 
     /**
-     * Mesin Klasifikasi Machine Learning:
-     * Menghitung probabilitas konversi (0-100%) untuk setiap prospek aktif
-     * menggunakan pembobotan vektor logistik multidimensi (Logistic Sigmoid Propensity Model).
+     * Menentukan estimasi nilai pipeline (OTR) per prospek aktif tanpa fallback hardcoded.
      */
-    protected function runMlPropensityClassifier(Collection $activeLeads): array
+    protected function resolveLeadPipelineValue(object $lead): float
     {
-        $scoredLeads = [];
-        $highRiskCount = 0;
-        $highWinCount = 0;
+        if ($lead->vehicle_id !== null && is_numeric($lead->vehicle_price) && (float) $lead->vehicle_price > 0) {
+            return (float) $lead->vehicle_price;
+        }
 
-        foreach ($activeLeads as $lead) {
-            // Bobot 1: Intensitas Sumber Pemasaran (Source Intent Weight)
-            $sourceWeights = [
-                'WALK_IN' => 0.88,
-                'REFERRAL' => 0.82,
-                'WHATSAPP_INQUIRY' => 0.65,
-                'WEBSITE_CATALOG' => 0.60,
-                'AI_ASSISTANT' => 0.58,
-                'PHONE_INQUIRY' => 0.50,
-            ];
-            $wSource = $sourceWeights[$lead->source] ?? 0.50;
+        if (is_numeric($lead->budget_range) && (float) $lead->budget_range > 0) {
+            return (float) $lead->budget_range;
+        }
 
-            // Bobot 2: Kemajuan Tahapan Pipeline (Stage Velocity Weight)
-            $stageWeights = [
-                'LEAD' => 0.20,
-                'INQUIRY' => 0.35,
-                'CONTACTED' => 0.45,
-                'INTERESTED' => 0.65,
-                'NEGOTIATION' => 0.82,
-                'BOOKING' => 0.94,
-            ];
-            $wStage = $stageWeights[$lead->status] ?? 0.30;
+        return 0.0;
+    }
 
-            // Bobot 3: Skala Prioritas Sales Rep (1=Biasa, 2=Potensial, 3=Prioritas)
-            $pScore = (int) ($lead->priority_score ?? 1);
-            $wPriority = $pScore === 3 ? 0.90 : ($pScore === 2 ? 0.65 : 0.40);
-
-            // Bobot 4: Frekuensi & Keaktifan Follow-up (Engagement Recency)
-            $completedFuCount = $lead->followUps ? $lead->followUps->filter(fn($fu) => $fu->is_completed || !empty($fu->actual_date))->count() : 0;
-            $wEngagement = min(1.0, 0.30 + ($completedFuCount * 0.20));
-
-            // Bobot 5: Faktor Peluruhan Waktu (Time Decay Factor)
-            // Prospek yang tidak memiliki interaksi lebih dari 3 hari mendapatkan penalti eksponensial
-            $daysSinceUpdated = Carbon::parse($lead->updated_at)->diffInDays(now());
-            $timeDecayPenalty = max(0.40, 1.0 - ($daysSinceUpdated * 0.08));
-
-            // Logit score z = linear combination of normalized features
-            // z = beta_0 + sum(beta_i * x_i)
-            $z = (-2.5) +
-                 (1.8 * $wStage) +
-                 (1.4 * $wSource) +
-                 (1.1 * $wPriority) +
-                 (1.2 * $wEngagement * $timeDecayPenalty);
-
-            // Fungsi Sigmoid Logistik: P = 1 / (1 + e^-z)
-            $probability = 1.0 / (1.0 + exp(-$z));
-            $probabilityPercentage = round($probability * 100, 1);
-
-            // Tentukan Segmentasi ML
-            if ($probabilityPercentage >= 70.0) {
-                $segment = 'HOT_OPPORTUNITY';
-                $segmentLabel = 'Peluang Emas (Hot)';
-                $highWinCount++;
-            } elseif ($probabilityPercentage >= 40.0) {
-                $segment = 'WARM_PROSPECT';
-                $segmentLabel = 'Prospek Hangat';
-            } else {
-                $segment = 'COLD_DROP_OFF_RISK';
-                $segmentLabel = 'Risiko Churn Tinggi';
-                $highRiskCount++;
-            }
-
-            // Rekomendasi Preskriptif AI berdasarkan status dan recency
-            $recommendation = $this->generatePrescriptiveRecommendation($lead, $probabilityPercentage, $daysSinceUpdated);
-
-            $scoredLeads[] = [
-                'id' => $lead->id,
-                'leadCode' => $lead->lead_code,
-                'customerName' => $lead->customer?->full_name ?? 'Tamu Showroom',
-                'customerPhone' => $lead->customer?->phone ?? '-',
-                'stage' => $lead->status,
-                'source' => $lead->source,
-                'priorityScore' => $lead->priority_score,
-                'vehicleName' => $lead->interestedVehicle
-                    ? ($lead->interestedVehicle->variant->model->brand->name ?? '') . ' ' . ($lead->interestedVehicle->variant->model->name ?? '')
-                    : 'Tanya Umum',
-                'winProbability' => $probabilityPercentage,
-                'segment' => $segment,
-                'segmentLabel' => $segmentLabel,
-                'daysInactive' => $daysSinceUpdated,
-                'completedInteractions' => $completedFuCount,
-                'recommendation' => $recommendation,
-                'assignedSalesName' => $lead->assignedSales?->full_name ?? 'Belum Ditugaskan',
+    /**
+     * Membangun data funnel untuk seluruh 8 tahap pipeline wajib.
+     */
+    protected function buildFunnelData(Collection $leads, int $totalLeads): array
+    {
+        $funnelData = [];
+        foreach (self::STAGE_LABELS as $stage => $label) {
+            $count = $leads->where('status', $stage)->count();
+            $funnelData[] = [
+                'stage' => $stage,
+                'label' => $label,
+                'count' => $count,
+                'percentage' => $totalLeads > 0 ? round(($count / $totalLeads) * 100, 1) : 0.0,
             ];
         }
 
-        // Urutkan peluang emas teratas
-        usort($scoredLeads, fn($a, $b) => $b['winProbability'] <=> $a['winProbability']);
+        return $funnelData;
+    }
 
-        // Hasilkan Rekomendasi Keputusan Tingkat Showroom (Executive Decision Insights)
-        $executiveDecisions = $this->generateExecutiveInsights(
-            $activeLeads->count(),
-            $highWinCount,
-            $highRiskCount,
-            $scoredLeads
-        );
+    /**
+     * Membangun distribusi saluran pemasaran berdasarkan seluruh enum LeadSource.
+     */
+    protected function buildChannelData(Collection $leads, int $totalLeads): array
+    {
+        $channelData = [];
+        foreach ($leads->groupBy('source') as $srcKey => $srcLeads) {
+            $count = $srcLeads->count();
+            $wonCount = $srcLeads->where('status', 'SOLD')->count();
+            $channelData[] = [
+                'channelKey' => $srcKey,
+                'name' => self::CHANNEL_LABELS[$srcKey] ?? str_replace('_', ' ', (string) $srcKey),
+                'count' => $count,
+                'percentage' => $totalLeads > 0 ? round(($count / $totalLeads) * 100, 1) : 0.0,
+                'conversionRate' => $count > 0 ? round(($wonCount / $count) * 100, 1) : 0.0,
+            ];
+        }
+
+        usort($channelData, fn (array $a, array $b) => $b['count'] <=> $a['count']);
+
+        return $channelData;
+    }
+
+    /**
+     * Membangun daftar Peluang Prioritas, Risiko Tidak Aktif, dan Summary Cards deterministik.
+     */
+    protected function buildBusinessInsights(
+        Collection $activeLeads,
+        Collection $completedFuByLead,
+        float $completionRate,
+        int $totalFollowUps
+    ): array {
+        $now = now();
+
+        $formattedLeads = $activeLeads->map(function (object $lead) use ($completedFuByLead, $now) {
+            $daysInactive = (int) Carbon::parse($lead->updated_at)->diffInDays($now);
+            $vehicleName = trim(($lead->brand_name ?? '') . ' ' . ($lead->model_name ?? ''));
+
+            return [
+                'id' => (int) $lead->id,
+                'leadCode' => $lead->lead_code,
+                'customerName' => $lead->customer_name ?? 'Tamu Showroom',
+                'stage' => $lead->status,
+                'stageLabel' => self::STAGE_LABELS[$lead->status] ?? $lead->status,
+                'source' => $lead->source,
+                'vehicleName' => $vehicleName !== '' ? $vehicleName : 'Tanya Umum',
+                'daysInactive' => $daysInactive,
+                'completedInteractions' => (int) ($completedFuByLead[$lead->id] ?? 0),
+                'assignedSalesName' => $lead->assigned_sales_name ?? 'Belum Ditugaskan',
+                '_priorityScore' => (int) ($lead->priority_score ?? 1),
+                '_updatedAt' => (string) $lead->updated_at,
+            ];
+        });
+
+        // Peluang Prioritas: tahap NEGOTIATION atau BOOKING, urut priority_score desc lalu updated_at desc
+        $allPriority = $formattedLeads
+            ->filter(fn (array $item) => in_array($item['stage'], ['NEGOTIATION', 'BOOKING'], true))
+            ->sort(function (array $a, array $b) {
+                $scoreCmp = $b['_priorityScore'] <=> $a['_priorityScore'];
+                if ($scoreCmp !== 0) {
+                    return $scoreCmp;
+                }
+
+                return strcmp($b['_updatedAt'], $a['_updatedAt']);
+            })
+            ->values();
+
+        $priorityOpportunitiesCount = $allPriority->count();
+        $priorityOpportunities = $allPriority
+            ->take(5)
+            ->map(fn (array $item) => $this->stripInternalKeys($item))
+            ->values()
+            ->all();
+
+        // Risiko Tidak Aktif: daysInactive >= 4 hari, urut daysInactive desc
+        $allAtRisk = $formattedLeads
+            ->filter(fn (array $item) => $item['daysInactive'] >= 4)
+            ->sortByDesc('daysInactive')
+            ->values();
+
+        $atRiskCount = $allAtRisk->count();
+        $atRiskLeads = $allAtRisk
+            ->take(5)
+            ->map(fn (array $item) => $this->stripInternalKeys($item))
+            ->values()
+            ->all();
+
+        // Summary Cards deterministik (maksimal 3 kartu)
+        $summaryCards = [];
+        if ($priorityOpportunitiesCount > 0) {
+            $summaryCards[] = [
+                'type' => 'POSITIVE',
+                'title' => "{$priorityOpportunitiesCount} Prospek Siap Closing",
+                'description' => "Terdapat {$priorityOpportunitiesCount} prospek aktif pada tahap Negosiasi atau Booking.",
+                'actionText' => 'Prioritaskan Tindak Lanjut',
+            ];
+        }
+
+        if ($atRiskCount > 0) {
+            $summaryCards[] = [
+                'type' => 'WARNING',
+                'title' => "{$atRiskCount} Prospek Berisiko Tidak Aktif",
+                'description' => "Terdapat {$atRiskCount} prospek aktif tanpa aktivitas >= 4 hari.",
+                'actionText' => 'Jadwalkan Follow-Up',
+            ];
+        }
+
+        if ($completionRate < 70 && $totalFollowUps > 0) {
+            $summaryCards[] = [
+                'type' => 'INFO',
+                'title' => "Kepatuhan Follow-Up {$completionRate}%",
+                'description' => 'Penyelesaian kontak di bawah target 70% pada periode ini.',
+                'actionText' => 'Evaluasi Jadwal Tim',
+            ];
+        }
 
         return [
-            'modelArchitecture' => 'Multivariate Logistic Scoring Classifier (Automotive Propensity v2.4)',
-            'totalActiveEvaluated' => count($scoredLeads),
-            'hotOpportunitiesCount' => $highWinCount,
-            'highRiskDropOffCount' => $highRiskCount,
-            'topOpportunities' => array_slice($scoredLeads, 0, 5),
-            'criticalRiskLeads' => array_values(array_filter($scoredLeads, fn($l) => $l['segment'] === 'COLD_DROP_OFF_RISK')),
-            'executiveDecisions' => $executiveDecisions,
+            'priorityOpportunitiesCount' => $priorityOpportunitiesCount,
+            'atRiskCount' => $atRiskCount,
+            'priorityOpportunities' => $priorityOpportunities,
+            'atRiskLeads' => $atRiskLeads,
+            'summaryCards' => $summaryCards,
         ];
     }
 
     /**
-     * Rekomendasi Preskriptif individual per prospek.
+     * Menghapus field internal pengurutan sebelum dikembalikan ke response JSON.
      */
-    protected function generatePrescriptiveRecommendation(Lead $lead, float $prob, int $daysInactive): string
+    protected function stripInternalKeys(array $item): array
     {
-        if ($prob >= 80.0) {
-            return "Probabilitas transaksi sangat tinggi ({$prob}%). Ajukan penawaran SPK definitif atau lock tanda jadi sebelum akhir pekan.";
-        }
-        if ($lead->status === 'NEGOTIATION' && $daysInactive >= 2) {
-            return "Tahap negosiasi terhambat {$daysInactive} hari tanpa follow-up. Berikan simulasi leasing bersaing atau promo bonus aksesoris.";
-        }
-        if ($lead->source === 'WALK_IN' && $prob >= 60.0) {
-            return "Tamu showroom berpotensi tinggi. Hubungi kembali untuk menjadwalkan uji kendara (Test Drive) unit idaman.";
-        }
-        if ($daysInactive >= 4) {
-            return "Peringatan Churn: Prospek tidak aktif {$daysInactive} hari. Kirimkan pesan re-engagement via WhatsApp atau tawarkan konsultasi trade-in.";
-        }
-        return "Pertahankan ritme follow-up berkala dan gali preferensi warna serta rencana metode pembayaran.";
+        unset($item['_priorityScore'], $item['_updatedAt']);
+
+        return $item;
     }
 
     /**
-     * Rekomendasi Strategis untuk Pengambilan Keputusan Pemilik Showroom & Sales Manager.
-     */
-    protected function generateExecutiveInsights(int $totalActive, int $hotCount, int $riskCount, array $scoredLeads): array
-    {
-        $insights = [];
-
-        if ($hotCount > 0) {
-            $insights[] = [
-                'type' => 'POSITIVE',
-                'title' => "Terdapat {$hotCount} Prospek Emas Siap Konversi",
-                'description' => "Model ML mendeteksi {$hotCount} prospek dengan probabilitas konversi >70%. Fokuskan 70% kapasitas sales rep senior untuk menutup transaksi ini dalam 48 jam.",
-                'actionText' => 'Prioritaskan Closing',
-            ];
-        }
-
-        if ($riskCount > 0) {
-            $insights[] = [
-                'type' => 'WARNING',
-                'title' => "Peringatan Dini: {$riskCount} Prospek Terancam Lepas (Churn)",
-                'description' => "Sebanyak {$riskCount} prospek menunjukkan sinyal dingin (tanpa kontak >3 hari atau status jalan di tempat). Jadwalkan intervensi follow-up sebelum prospek beralih ke dealer lain.",
-                'actionText' => 'Tindak Lanjut Serentak',
-            ];
-        }
-
-        $insights[] = [
-            'type' => 'STRATEGY',
-            'title' => 'Efisiensi Kanal Penjualan Showroom',
-            'description' => 'Saluran Walk-In dan WhatsApp Gateway menghasilkan skor intensitas beli 42% lebih tinggi dibanding panggilan dingin. Pertahankan respons awal di bawah 15 menit untuk mengunci kepuasan prospek.',
-            'actionText' => 'Optimalkan SLA Respons',
-        ];
-
-        return $insights;
-    }
-
-    /**
-     * Tren aktivitas follow-up 7 hari terakhir.
+     * Tren aktivitas follow-up 7 hari kalender terakhir.
      */
     protected function generateActivityTrends(Collection $followUps): array
     {
+        $groupedByDate = $followUps->groupBy(
+            fn (object $fu) => Carbon::parse($fu->scheduled_date)->format('Y-m-d')
+        );
+
         $trends = [];
         for ($i = 6; $i >= 0; $i--) {
             $date = Carbon::today()->subDays($i);
             $dateStr = $date->format('Y-m-d');
-            $dayLabel = $date->translatedFormat('D, d M');
-
-            $dayFUs = $followUps->filter(function ($fu) use ($dateStr) {
-                return Carbon::parse($fu->scheduled_date)->format('Y-m-d') === $dateStr;
-            });
+            $dayFUs = $groupedByDate->get($dateStr, collect());
 
             $planned = $dayFUs->count();
-            $completed = $dayFUs->filter(fn($fu) => $fu->is_completed || !empty($fu->actual_date))->count();
+            $completed = $dayFUs->filter(
+                fn (object $fu) => (bool) $fu->is_completed || !empty($fu->actual_date)
+            )->count();
 
             $trends[] = [
                 'date' => $dateStr,
-                'label' => $dayLabel,
+                'label' => $date->translatedFormat('D, d M'),
                 'planned' => $planned,
                 'completed' => $completed,
             ];
@@ -366,4 +376,3 @@ class CrmMlPredictiveService
         };
     }
 }
-

@@ -37,6 +37,16 @@ class WorkshopController extends Controller
         }
     }
 
+    protected function checkWorkshopCustomerReadAccess(Request $request): void
+    {
+        $user = $request->user();
+        $allowed = ['WORKSHOP_STAFF', 'FINANCE_STAFF', 'ADMIN', 'MANAGEMENT', 'CUSTOMER'];
+
+        if (!$user || !$user->hasRole(...$allowed)) {
+            throw new AccessDeniedHttpException('Anda tidak memiliki wewenang mengakses data bengkel ini.');
+        }
+    }
+
     public function summary(): JsonResponse
     {
         $inQueue = WorkOrder::whereIn('status', ['TICKET_REGISTERED', 'REQUESTED', 'REGISTERED'])->count();
@@ -167,6 +177,68 @@ class WorkshopController extends Controller
         ]);
     }
 
+    public function exportAnalytics(Request $request, \App\Services\AnalyticsExportService $exportService)
+    {
+        $this->checkWorkshopAccess($request);
+
+        $validated = $request->validate([
+            'format' => ['nullable', 'string', 'in:csv,xlsx'],
+            'date_from' => ['nullable', 'date'],
+            'date_to' => ['nullable', 'date', 'after:date_from'],
+            'sections' => ['nullable', 'array'],
+            'sections.*' => ['string'],
+        ]);
+
+        $format = $validated['format'] ?? 'csv';
+        $selectedSections = $validated['sections'] ?? [];
+
+        $payload = $this->analytics($request)->getData(true)['data'] ?? [];
+
+        $availableSections = [
+            'status_breakdown' => [
+                'label' => 'Work Order Status Breakdown',
+                'columns' => ['Status', 'Count'],
+                'rows' => collect($payload['statusBreakdown'] ?? [])->map(fn ($v, $k) => [(string) $k, $v])->values()->all(),
+            ],
+            'service_types' => [
+                'label' => 'Service Type Breakdown',
+                'columns' => ['Service Type', 'Count'],
+                'rows' => collect($payload['serviceTypeBreakdown'] ?? [])->map(fn ($v, $k) => [(string) $k, $v])->values()->all(),
+            ],
+            'mechanics_performance' => [
+                'label' => 'Mechanics Performance',
+                'columns' => ['Mechanic Name', 'Status', 'KPI Points', 'Completed Orders', 'Active Orders'],
+                'rows' => collect($payload['mechanicsPerformance'] ?? [])->map(fn ($m) => [
+                    $m['name'] ?? '-',
+                    $m['status'] ?? '-',
+                    $m['kpi_points'] ?? 0,
+                    $m['completed_count'] ?? 0,
+                    $m['active_count'] ?? 0,
+                ])->values()->all(),
+            ],
+            'monthly_revenue' => [
+                'label' => 'Monthly Workshop Revenue',
+                'columns' => ['Period', 'Total Orders', 'Labor Cost', 'Parts Cost', 'Total Revenue'],
+                'rows' => collect($payload['monthlyRevenue'] ?? [])->map(fn ($r) => [
+                    $r['period'] ?? '-',
+                    $r['total_orders'] ?? 0,
+                    $r['total_labor'] ?? 0,
+                    $r['total_parts'] ?? 0,
+                    $r['total_revenue'] ?? 0,
+                ])->values()->all(),
+            ],
+        ];
+
+        return $exportService->export(
+            'workshop',
+            $format,
+            $selectedSections,
+            $availableSections,
+            ['date_from' => $validated['date_from'] ?? null, 'date_to' => $validated['date_to'] ?? null],
+            $request->user()
+        );
+    }
+
     public function getMechanics(): JsonResponse
     {
         $mechanics = Mechanic::where('status', '!=', 'INACTIVE')
@@ -195,7 +267,8 @@ class WorkshopController extends Controller
 
     public function getWorkOrders(Request $request): JsonResponse
     {
-        $this->checkWorkshopAccess($request, true);
+        $this->checkWorkshopCustomerReadAccess($request);
+        $user = $request->user();
 
         $query = WorkOrder::with([
             'customer.user',
@@ -206,6 +279,10 @@ class WorkshopController extends Controller
             'partsUsed.sparePart',
             'payments.verifiedBy',
         ]);
+
+        if ($user && $user->role === 'CUSTOMER') {
+            $query->whereHas('customer', fn ($q) => $q->where('user_id', $user->id));
+        }
 
         if ($request->filled('status') && $request->query('status') !== 'ALL') {
             $status = $request->query('status');
@@ -272,7 +349,8 @@ class WorkshopController extends Controller
 
     public function getWorkOrderById(Request $request, int $id): JsonResponse
     {
-        $this->checkWorkshopAccess($request, true);
+        $this->checkWorkshopCustomerReadAccess($request);
+        $user = $request->user();
 
         $workOrder = WorkOrder::with([
             'customer.user',
@@ -284,6 +362,10 @@ class WorkshopController extends Controller
             'payments.verifiedBy',
             'evaluations',
         ])->findOrFail($id);
+
+        if ($user && $user->role === 'CUSTOMER' && (int) ($workOrder->customer?->user_id ?? 0) !== (int) $user->id) {
+            throw new AccessDeniedHttpException('Anda tidak memiliki akses ke Work Order ini.');
+        }
 
         return response()->json([
             'success' => true,
@@ -297,12 +379,14 @@ class WorkshopController extends Controller
      */
     public function getServiceLogs(Request $request): JsonResponse
     {
-        $this->checkWorkshopAccess($request, true);
+        $this->checkWorkshopCustomerReadAccess($request);
+        $user = $request->user();
 
         $filters = [
             'search' => $request->query('search'),
             'mechanic_id' => $request->query('mechanicId'),
             'service_type' => $request->query('serviceType'),
+            'customer_user_id' => $user && $user->role === 'CUSTOMER' ? $user->id : null,
         ];
 
         $logs = $this->workshopService->getServiceLogs($filters);
@@ -326,14 +410,14 @@ class WorkshopController extends Controller
             'serviceType' => 'nullable|in:AFTERSALES_SHOWROOM,GENERAL_SERVICE_EXTERNAL,INTERNAL_RECONDITION',
             'customerId' => 'nullable|exists:customers,id',
             'customerName' => 'nullable|string|max:150',
-            'customerPhone' => 'nullable|string|max:30',
+            'customerPhone' => ['nullable', 'string', 'max:30', 'regex:/^[0-9]+$/'],
             'vehicleId' => 'nullable|exists:vehicles,id',
             'externalVehicleName' => 'nullable|string|max:150',
             'externalLicensePlate' => 'nullable|string|max:30',
             'mechanicId' => 'nullable|exists:mechanics,id',
             'mechanicIds' => 'nullable|array',
             'mechanicIds.*' => 'exists:mechanics,id',
-            'currentMileage' => 'nullable|integer',
+            'currentMileage' => 'nullable|integer|min:0',
             'customerComplaint' => 'nullable|string',
             'notes' => 'nullable|string',
             'parkingBayLocation' => 'nullable|string|max:50',
@@ -387,7 +471,7 @@ class WorkshopController extends Controller
             'mechanicId' => 'nullable|exists:mechanics,id',
             'mechanicIds' => 'nullable|array',
             'mechanicIds.*' => 'exists:mechanics,id',
-            'currentMileage' => 'nullable|integer',
+            'currentMileage' => 'nullable|integer|min:0',
             'pitLocation' => 'nullable|string|max:50',
         ]);
 
@@ -483,7 +567,14 @@ class WorkshopController extends Controller
      */
     public function getInvoice(Request $request, int $id): JsonResponse
     {
-        $this->checkWorkshopAccess($request, true);
+        $this->checkWorkshopCustomerReadAccess($request);
+        $user = $request->user();
+        if ($user && $user->role === 'CUSTOMER') {
+            $wo = WorkOrder::with('customer')->findOrFail($id);
+            if ((int) ($wo->customer?->user_id ?? 0) !== (int) $user->id) {
+                throw new AccessDeniedHttpException('Anda tidak memiliki akses ke invoice bengkel ini.');
+            }
+        }
 
         $invoiceData = $this->workshopService->getInvoicePrintData($id);
 
@@ -569,7 +660,7 @@ class WorkshopController extends Controller
         $validated = $request->validate([
             'customerId' => 'nullable|exists:customers,id',
             'customerName' => 'nullable|string|max:150',
-            'customerPhone' => 'nullable|string|max:30',
+            'customerPhone' => ['nullable', 'string', 'max:30', 'regex:/^[0-9]+$/'],
             'vehicleId' => 'nullable|exists:vehicles,id',
             'externalVehicleName' => 'nullable|string|max:150',
             'externalLicensePlate' => 'nullable|string|max:30',
@@ -578,7 +669,7 @@ class WorkshopController extends Controller
             'mechanicId' => 'nullable|exists:mechanics,id',
             'mechanicIds' => 'nullable|array',
             'mechanicIds.*' => 'exists:mechanics,id',
-            'currentMileage' => 'nullable|integer',
+            'currentMileage' => 'nullable|integer|min:0',
             'customerComplaint' => 'required|string',
             'scheduledDate' => 'nullable|date',
             'laborCost' => 'nullable|numeric|min:0',
@@ -678,7 +769,7 @@ class WorkshopController extends Controller
                 'id' => $v->id,
                 'salesOrderId' => $so->id,
                 'orderNumber' => $so->order_number,
-                'name' => trim("{$brand} {$model} {$variant} ({$v->year})"),
+                'name' => trim("{$brand} {$model} {$variant} ({$v->manufacture_year})"),
                 'plateNumber' => $v->plate_number ?? '-',
                 'vin' => $v->vin,
                 'hasActiveWarranty' => (bool) $activeWarranty,
@@ -718,16 +809,43 @@ class WorkshopController extends Controller
     {
         $user = $request->user();
 
+        if ($request->filled('reservationDate') && ! $request->filled('preferredDate')) {
+            $request->merge(['preferredDate' => $request->input('reservationDate')]);
+        }
+        if ($request->filled('reservationTime') && ! $request->filled('preferredTime')) {
+            $request->merge(['preferredTime' => $request->input('reservationTime')]);
+        }
+        if ($request->filled('serviceType') && ! in_array($request->input('serviceType'), ['GENERAL_SERVICE_EXTERNAL', 'AFTERSALES_SHOWROOM'], true) && ! $request->filled('complaint')) {
+            $request->merge([
+                'complaint' => $request->input('serviceType'),
+                'serviceType' => $request->filled('vehicleId') ? 'AFTERSALES_SHOWROOM' : 'GENERAL_SERVICE_EXTERNAL',
+            ]);
+        }
+
         $validated = $request->validate([
             'serviceType' => 'nullable|in:GENERAL_SERVICE_EXTERNAL,AFTERSALES_SHOWROOM',
             'vehicleId' => 'nullable|exists:vehicles,id',
             'vehicleName' => 'required_without:vehicleId|nullable|string|max:150',
             'licensePlate' => 'required_without:vehicleId|nullable|string|max:30',
-            'customerPhone' => 'nullable|string|max:30',
+            'customerPhone' => ['nullable', 'string', 'max:30', 'regex:/^[0-9]+$/'],
             'preferredDate' => 'required|date|after_or_equal:today',
-            'preferredTime' => 'required|string|max:10',
+            'preferredTime' => ['required', 'string', 'regex:/^([01]\d|2[0-3]):[0-5]\d$/'],
             'complaint' => 'required|string|max:1000',
         ]);
+
+        [$hour, $minute] = array_map('intval', explode(':', $validated['preferredTime']));
+        $totalMinutes = $hour * 60 + $minute;
+        if ($totalMinutes < 480 || $totalMinutes > 1020) {
+            return response()->json([
+                'success' => false,
+                'statusCode' => 422,
+                'message' => 'Jam reservasi servis hanya tersedia pada jam operasional 08:00 - 17:00 WIB.',
+                'errors' => [
+                    'preferredTime' => ['Jam reservasi servis harus di antara 08:00 sampai 17:00 WIB.'],
+                    'reservationTime' => ['Jam reservasi servis harus di antara 08:00 sampai 17:00 WIB.'],
+                ],
+            ], 422);
+        }
 
         $customer = Customer::firstOrCreate(
             ['user_id' => $user->id],
@@ -750,7 +868,7 @@ class WorkshopController extends Controller
             $vehicle = Vehicle::with(['variant.model.brand', 'warranties'])->findOrFail($vehicleId);
             $brand = $vehicle->variant?->model?->brand?->name ?? '';
             $model = $vehicle->variant?->model?->name ?? '';
-            $vehicleName = trim("{$brand} {$model} ({$vehicle->year})");
+            $vehicleName = trim("{$brand} {$model} ({$vehicle->manufacture_year})");
             $licensePlate = $vehicle->plate_number ?: ($licensePlate ?: $vehicle->vin);
             $isWarranty = Warranty::where('vehicle_id', $vehicle->id)
                 ->where('status', 'ACTIVE')
@@ -801,8 +919,12 @@ class WorkshopController extends Controller
             ->where('user_id', $request->user()->id)
             ->firstOrFail();
 
-        if ($reservation->status === 'CHECKED_IN') {
-            throw new BadRequestHttpException('Reservasi yang sudah check-in di bengkel tidak dapat dibatalkan dari akun.');
+        if ($reservation->status !== 'PENDING') {
+            return response()->json([
+                'success' => false,
+                'statusCode' => 422,
+                'message' => 'Status transaksi tidak dapat dibatalkan.',
+            ], 422);
         }
 
         $reservation->update(['status' => 'CANCELLED']);
@@ -820,9 +942,13 @@ class WorkshopController extends Controller
      */
     public function getReservations(Request $request): JsonResponse
     {
-        $this->checkWorkshopAccess($request);
+        $this->checkWorkshopCustomerReadAccess($request);
+        $user = $request->user();
 
         $query = ServiceReservation::with(['customer', 'vehicle.variant.model.brand', 'workOrder']);
+        if ($user && $user->role === 'CUSTOMER') {
+            $query->where('user_id', $user->id);
+        }
 
         if ($request->filled('status') && $request->query('status') !== 'ALL') {
             $query->where('status', $request->query('status'));
